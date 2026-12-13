@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>*siete — Presentación Ejecutiva para Inversionistas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --royal-950: #2A0845;
+      --royal-800: #4A148C;
+      --purple-vibrant: #8E24AA;
+      --gold-warm: #E6D35C;
+      --bg-warm: #F7F6F9;
+      --surface-lav: #EFEBF5;
+      --ink-dark: #1A1625;
+      --ink-muted: #6E6A7C;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #140724;
+      color: #1A1625;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+    .font-editorial { font-family: 'Fraunces', Georgia, serif; }
+    .font-instrument { font-family: 'Instrument Serif', Georgia, serif; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .hero-royal {
+      background: radial-gradient(circle at 86% 14%, rgba(142, 36, 170, 0.48) 0%, transparent 46%),
+                  linear-gradient(148deg, #2A0845 0%, #3E0F6E 55%, #4A148C 100%);
+    }
+    .light-slide {
+      background: radial-gradient(circle at 94% 6%, rgba(142, 36, 170, 0.12) 0%, rgba(230, 211, 92, 0.08) 24%, #F7F6F9 52%);
+    }
+    .siete-card {
+      background: #FFFFFF;
+      border-radius: 18px;
+      box-shadow: 0 8px 24px rgba(42, 8, 69, 0.06);
+      border: 1px solid rgba(74, 20, 140, 0.07);
+    }
+
+    /* Modo Presentación en Pantalla */
+    .deck-viewport {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 18px 18px 76px;
+    }
+    .slide {
+      display: none;
+      width: 1280px;
+      height: 720px;
+      max-width: 100%;
+      border-radius: 24px;
+      overflow: hidden;
+      position: relative;
+      box-shadow: 0 32px 80px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(230, 211, 92, 0.22);
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 40px 52px 34px;
+    }
+    .slide.active { display: flex; }
+
+    /* Barra flotante de control */
+    .deck-controls {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(14px);
+      border-radius: 9999px;
+      padding: 8px 16px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      z-index: 50;
+    }
+
+    /* Exportación PDF exacta 16:9 (1280x720 -> 13.333in x 7.5in) */
+    @page {
+      size: 13.333in 7.5in;
+      margin: 0;
+    }
+    @media print {
+      * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      body { background: #FFFFFF !important; margin: 0 !important; }
+      .deck-controls { display: none !important; }
+      .deck-viewport {
+        display: block !important;
+        padding: 0 !important;
+        min-height: auto !important;
+      }
+      .slide {
+        display: flex !important;
+        width: 13.333in !important;
+        height: 7.5in !important;
+        max-width: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        page-break-after: always !important;
+        break-after: page !important;
+        margin: 0 !important;
+      }
+      .slide:last-of-type {
+        page-break-after: auto !important;
+        break-after: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck-viewport" id="deck">
+
+    <!-- ==================== SLIDE 1: PORTADA ==================== -->
+    <section class="slide active hero-royal text-white">
+      <div class="flex items-center justify-between">
+        <div class="inline-flex items-center gap-2">
+          <svg viewBox="0 0 24 24" class="w-8 h-8" fill="none" stroke="#E6D35C" stroke-width="2.6" stroke-linecap="round">
+            <line x1="12" y1="3" x2="12" y2="21"/><line x1="4.2" y1="7.5" x2="19.8" y2="16.5"/><line x1="19.8" y1="7.5" x2="4.2" y2="16.5"/>
+          </svg>
+          <span class="font-editorial font-bold text-4xl text-[#E6D35C] tracking-tight">siete</span>
+        </div>
+        <span class="px-4 py-1.5 rounded-full bg-white/10 border border-white/20 text-xs font-bold text-purple-100 uppercase tracking-wider">
+          Pitch Deck Inversionistas · Venezuela 2026
+        </span>
+      </div>
+
+      <div class="grid grid-cols-12 gap-8 items-center my-auto">
+        <div class="col-span-7 space-y-5">
+          <span class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#E6D35C]/20 border border-[#E6D35C]/40 text-xs font-bold text-[#E6D35C]">
+            <span class="w-2 h-2 rounded-full bg-[#E6D35C]"></span>
+            Red FinTech de Autoservicio para Estaciones de Servicio PDV
+          </span>
+          <h1 class="font-editorial text-[68px] font-bold leading-[1.0] tracking-tight text-[#E6D35C]">
+            A un toque.
+          </h1>
+          <p class="text-lg text-purple-100/90 leading-relaxed max-w-2xl">
+            Transformamos el tráfico cautivo diario de las <strong class="text-[#E6D35C]">Estaciones de Servicio</strong> en un ecosistema rentable de <strong class="text-white">pagos de combustible, entretenimiento oficial (EL ARREJUNTAO) y recargas digitales</strong>, sincronizado por QR con nuestra App Móvil.
+          </p>
+        </div>
+
+        <div class="col-span-5 grid grid-cols-2 gap-3.5">
+          <div class="rounded-[20px] bg-white/15 border border-[#E6D35C]/60 p-5">
+            <div class="text-[11px] font-bold uppercase text-[#E6D35C]">Precio Software &amp; App</div>
+            <div class="text-3xl font-extrabold text-white tabular-nums mt-1">$85K</div>
+            <div class="text-xs text-purple-100 mt-1">Activo tecnológico aportado</div>
+          </div>
+          <div class="rounded-[20px] bg-white/10 border border-white/15 p-5">
+            <div class="text-[11px] font-bold uppercase text-purple-200">Inversión Fase 1</div>
+            <div class="text-3xl font-extrabold text-[#E6D35C] tabular-nums mt-1">$135K</div>
+            <div class="text-xs text-purple-200/80 mt-1">20 E/S + Software a Prod.</div>
+          </div>
+          <div class="rounded-[20px] bg-white/10 border border-white/15 p-5">
+            <div class="text-[11px] font-bold uppercase text-purple-200">EBITDA Anual (20u)</div>
+            <div class="text-3xl font-extrabold text-[#4ADE80] tabular-nums mt-1">$195K</div>
+            <div class="text-xs text-purple-200/80 mt-1">Incluye equipo devs &amp; nube</div>
+          </div>
+          <div class="rounded-[20px] bg-white/10 border border-white/15 p-5">
+            <div class="text-[11px] font-bold uppercase text-purple-200">Payback Base</div>
+            <div class="text-3xl font-extrabold text-white tabular-nums mt-1">~8,3 m</div>
+            <div class="text-xs text-purple-200/80 mt-1">ROI anual proyectado 144%</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-4 border-t border-white/15 text-xs text-purple-200/80">
+        <span>AsteriscoSiete (*siete) · Producto Ancla: EL ARREJUNTAO (Lotería de Cojedes · RUNLOT 2026)</span>
+        <span class="font-bold text-[#E6D35C]">Confidencial · 01 / 13</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 2: EL PROBLEMA ==================== -->
+    <section class="slide light-slide">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="text-xs font-extrabold uppercase tracking-wider text-[#8E24AA]">01 · El Problema y la Oportunidad</div>
+          <h2 class="text-4xl font-extrabold text-[#1A1625] mt-1">
+            Miles de vehículos al día, <span class="font-instrument italic text-[#8E24AA] text-[46px] font-normal">cero monetización digital</span>
+          </h2>
+        </div>
+        <span class="px-4 py-1.5 rounded-full bg-[#EFEBF5] text-[#4A148C] text-xs font-extrabold">Mercado Venezuela</span>
+      </div>
+
+      <div class="grid grid-cols-12 gap-5 my-auto">
+        <div class="col-span-7 grid grid-cols-2 gap-4">
+          <div class="siete-card p-5 space-y-2">
+            <div class="w-10 h-10 rounded-xl bg-red-50 text-red-600 font-extrabold flex items-center justify-center text-lg">01</div>
+            <div class="text-base font-extrabold text-[#1A1625]">Colas por pagos lentos</div>
+            <p class="text-xs text-[#6E6A7C] leading-relaxed">Validación manual de capturas de Pago Móvil y pocos puntos de venta congestionan las islas y reducen la rotación diaria de vehículos.</p>
+          </div>
+          <div class="siete-card p-5 space-y-2">
+            <div class="w-10 h-10 rounded-xl bg-purple-50 text-[#8E24AA] font-extrabold flex items-center justify-center text-lg">02</div>
+            <div class="text-base font-extrabold text-[#1A1625]">Tráfico cautivo sin aprovechar</div>
+            <p class="text-xs text-[#6E6A7C] leading-relaxed">Cada estación recibe entre 800 y 2.500 conductores diarios con 6–12 minutos de espera, sin un punto integrado de lotería ni recargas.</p>
+          </div>
+          <div class="siete-card p-5 space-y-2">
+            <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 font-extrabold flex items-center justify-center text-lg">03</div>
+            <div class="text-base font-extrabold text-[#1A1625]">Fugas de conciliación</div>
+            <p class="text-xs text-[#6E6A7C] leading-relaxed">Cuadres manuales entre turnos, efectivo deteriorado, tasa BCV fluctuante y cuentas bancarias sin trazabilidad por surtidor.</p>
+          </div>
+          <div class="siete-card p-5 space-y-2">
+            <div class="w-10 h-10 rounded-xl bg-indigo-50 text-[#4A148C] font-extrabold flex items-center justify-center text-lg">04</div>
+            <div class="text-base font-extrabold text-[#1A1625]">Alto costo de captación (CAC)</div>
+            <p class="text-xs text-[#6E6A7C] leading-relaxed">Adquirir usuarios digitales con pauta paga cuesta $4–$10 USD/usuario. Un kiosco en pista adquiere clientes orgánicamente a costo casi cero.</p>
+          </div>
+        </div>
+
+        <div class="col-span-5 hero-royal rounded-[22px] p-6 text-white flex flex-col justify-between">
+          <div>
+            <div class="text-xs font-bold uppercase tracking-wider text-[#E6D35C]">Tamaño de la Oportunidad</div>
+            <div class="text-2xl font-extrabold mt-2 leading-tight">La infraestructura física más visitada de Venezuela</div>
+          </div>
+          <div class="space-y-4 my-4">
+            <div class="rounded-2xl bg-white/10 border border-white/15 p-4 flex items-center justify-between">
+              <span class="text-xs text-purple-100">Estaciones de servicio activas en VE</span>
+              <span class="text-2xl font-extrabold text-[#E6D35C] tabular-nums">+1.600</span>
+            </div>
+            <div class="rounded-2xl bg-white/10 border border-white/15 p-4 flex items-center justify-between">
+              <span class="text-xs text-purple-100">Vehículos / mes en 20 estaciones</span>
+              <span class="text-2xl font-extrabold text-white tabular-nums">660.000</span>
+            </div>
+            <div class="rounded-2xl bg-white/10 border border-white/15 p-4 flex items-center justify-between">
+              <span class="text-xs text-purple-100">Adopción objetivo para punto de equilibrio</span>
+              <span class="text-2xl font-extrabold text-[#4ADE80] tabular-nums">&lt; 5%</span>
+            </div>
+          </div>
+          <div class="text-[11px] text-purple-200/85">Con solo el 12% de adopción vehicular en 20 estaciones generamos $720K+ GMV mensual.</div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-3 border-t border-[#EFEBF5] text-xs text-[#6E6A7C]">
+        <span>*siete — Propuesta de Negocio e Inversión</span>
+        <span class="font-bold text-[#4A148C]">02 / 13</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 3: LA SOLUCIÓN *siete ==================== -->
+    <section class="slide light-slide">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="text-xs font-extrabold uppercase tracking-wider text-[#8E24AA]">02 · La Solución Omnicanal</div>
+          <h2 class="text-4xl font-extrabold text-[#1A1625] mt-1">
+            Kiosco POS + App Móvil <span class="font-instrument italic text-[#8E24AA] text-[46px] font-normal">casados por QR</span>
+          </h2>
+        </div>
+        <span class="px-4 py-1.5 rounded-full bg-[#2A0845] text-[#E6D35C] text-xs font-extrabold">4 Verticales Aisladas</span>
+      </div>
+
+      <div class="grid grid-cols-4 gap-4 my-auto">
+        <div class="siete-card p-5 flex flex-col justify-between space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-[#8E24AA]">01</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-[#EFEBF5] text-[#4A148C] text-[10px] font-bold">PRIORIDAD #1</span>
+          </div>
+          <div>
+            <div class="text-xl font-extrabold text-[#1A1625]">Conecta QR</div>
+            <p class="text-xs text-[#6E6A7C] mt-2 leading-relaxed">El usuario escanea el QR dinámico en pista (2 segundos) y vincula su Billetera *siete. Luego sigue jugando y recargando 24/7 desde su teléfono.</p>
+          </div>
+          <div class="rounded-xl bg-[#FAF6E6] border border-[#E6D35C]/60 px-3 py-2 text-[11px] font-bold text-[#2A0845]">Retención + LTV x5 sin CAC</div>
+        </div>
+
+        <div class="siete-card p-5 border-2 border-[#E6D35C] flex flex-col justify-between space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-[#4A148C]">02</span>
+            <img src="/demo/app-movil/logo-pdvsa.png" alt="PDVSA" class="h-8 object-contain" />
+          </div>
+          <div>
+            <div class="text-xl font-extrabold text-[#4A148C]">Combustible PDV</div>
+            <p class="text-xs text-[#6E6A7C] mt-2 leading-relaxed">Selección de bomba 01–08, monto en Bs., 8 métodos de pago venezolanos (Pago Móvil, C2P, Transferencia, PIN Pad, Biopago, Zelle, USDT, Cashea) y ticket 80mm con QR.</p>
+          </div>
+          <div class="rounded-xl bg-[#EFEBF5] px-3 py-2 text-[11px] font-bold text-[#4A148C]">Tráfico diario ancla asegurado</div>
+        </div>
+
+        <div class="hero-royal text-white rounded-[20px] p-5 flex flex-col justify-between space-y-4 shadow-xl">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-[#E6D35C]">03</span>
+            <img src="/demo/app-movil/logo-el-arrejuntao.png" alt="EL ARREJUNTAO" class="h-8 object-contain" />
+          </div>
+          <div>
+            <div class="text-xl font-extrabold text-[#E6D35C]">EL ARREJUNTAO</div>
+            <p class="text-xs text-purple-100/90 mt-2 leading-relaxed">Lotería oficial (Lotería de Cojedes · RUNLOT 2026): 77 Animalitos (40x1), Triple A/B (600x1), Triple+Signo (6.000x1), Arrimao y El Pegadito (60.000x1).</p>
+          </div>
+          <div class="rounded-xl bg-white/15 border border-[#E6D35C]/40 px-3 py-2 text-[11px] font-bold text-[#E6D35C]">Motor principal de utilidad (26% neto)</div>
+        </div>
+
+        <div class="siete-card p-5 flex flex-col justify-between space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-[#8E24AA]">04</span>
+            <img src="/demo/app-movil/logo-recargas-siete.svg" alt="Recarga / TV" class="w-8 h-8 object-contain" />
+          </div>
+          <div>
+            <div class="text-xl font-extrabold text-[#1A1625]">Recarga / TV</div>
+            <p class="text-xs text-[#6E6A7C] mt-2 leading-relaxed">Telefonía (Movistar, Digitel, Movilnet), TV/Fibra (SimpleTV, Inter, Fibex) y servicios (Corpoelec, Hidrocapital, CANTV) con Circuit Breaker automático.</p>
+          </div>
+          <div class="rounded-xl bg-[#F7F6F9] px-3 py-2 text-[11px] font-bold text-[#6E6A7C]">Recurrencia semanal en App y Kiosco</div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-3 border-t border-[#EFEBF5] text-xs text-[#6E6A7C]">
+        <span>Separación contable estricta por servicio · Tasa BCV sincronizada en tiempo real</span>
+        <span class="font-bold text-[#4A148C]">03 / 13</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 4: PRODUCTO YA CONSTRUIDO ==================== -->
+    <section class="slide hero-royal text-white">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="text-xs font-extrabold uppercase tracking-wider text-[#E6D35C]">03 · Producto Listo para Piloto</div>
+          <h2 class="text-4xl font-extrabold text-white mt-1">
+            No es una idea en papel: <span class="font-editorial text-[#E6D35C]">ya está funcionando en vivo</span>
+          </h2>
+        </div>
+        <span class="px-4 py-1.5 rounded-full bg-[#4ADE80]/20 border border-[#4ADE80]/40 text-xs font-extrabold text-[#4ADE80]">MVP Operativo 100%</span>
+      </div>
+
+      <div class="grid grid-cols-12 gap-5 my-auto items-stretch">
+        <div class="col-span-5 rounded-[22px] bg-white/10 border border-white/15 p-5 flex flex-col justify-between space-y-3">
+          <div class="text-xs font-extrabold uppercase text-[#E6D35C]">Ecosistema Desarrollado</div>
+          <ul class="space-y-2.5 text-xs text-purple-100">
+            <li class="flex items-start gap-2"><span class="text-[#4ADE80] font-bold">✓</span><span><strong>App Móvil PWA (*siete):</strong> Diseño editorial aprobado, menús aislados por servicio, flujo copiar-y-subir comprobante estilo Farmatodo y registro opcional con Google.</span></li>
+            <li class="flex items-start gap-2"><span class="text-[#4ADE80] font-bold">✓</span><span><strong>Kiosco Punto de Venta (POS):</strong> Comanda multi-ítem en Bs., teclado táctil, emisión de ticket térmico 80mm con QR y auto-limpieza de sesión en 15s.</span></li>
+            <li class="flex items-start gap-2"><span class="text-[#4ADE80] font-bold">✓</span><span><strong>Integración Oficial EL ARREJUNTAO:</strong> Los 77 animalitos oficiales, 12 medallones zodiacales y conexión en vivo a resultados de <code>elarrejuntao.com</code>.</span></li>
+            <li class="flex items-start gap-2"><span class="text-[#4ADE80] font-bold">✓</span><span><strong>Arquitectura Empresarial:</strong> Monorepo TypeScript, Prisma/PostgreSQL, Redis, Hardware Bridge (80mm / PIN Pad / Escáner 2D) y Backoffice remoto.</span></li>
+          </ul>
+        </div>
+
+        <div class="col-span-7 grid grid-cols-2 gap-4">
+          <div class="rounded-[22px] bg-white text-[#1A1625] p-5 flex flex-col justify-between shadow-2xl">
+            <div class="flex items-center justify-between">
+              <img src="/demo/app-movil/logo-pdvsa.png" alt="PDVSA" class="h-8 object-contain" />
+              <span class="px-2.5 py-0.5 rounded-full bg-[#EFEBF5] text-[#4A148C] text-[10px] font-bold">Combustible</span>
+            </div>
+            <img src="/demo/app-movil/banner-pdv.png" alt="Estación PDV" class="w-full h-28 object-cover rounded-xl my-2.5" />
+            <div>
+              <div class="text-lg font-extrabold">Pago de <span class="font-instrument italic text-[#8E24AA] text-2xl font-normal">Gasolina</span></div>
+              <div class="text-[11px] text-[#6E6A7C]">Bombas 01–08 · 8 métodos de pago · Liquidación directa a la estación</div>
+            </div>
+          </div>
+
+          <div class="rounded-[22px] bg-[#160A26] border border-[#E6D35C]/40 p-5 flex flex-col justify-between shadow-2xl">
+            <div class="flex items-center justify-between">
+              <img src="/demo/app-movil/logo-el-arrejuntao.png" alt="EL ARREJUNTAO" class="h-10 object-contain" />
+              <span class="px-2.5 py-0.5 rounded-full bg-[#E6D35C] text-[#2A0845] text-[10px] font-extrabold">60.000 x 1</span>
+            </div>
+            <div class="grid grid-cols-4 gap-2 my-3">
+              <div class="rounded-xl bg-[#22103B] p-1.5 text-center"><img src="/demo/app-movil/animales-thumb/5.png" class="w-10 h-10 mx-auto object-contain" /><div class="text-[9px] text-[#4ADE80] font-bold">#05 León</div></div>
+              <div class="rounded-xl bg-[#22103B] p-1.5 text-center"><img src="/demo/app-movil/animales-thumb/12.png" class="w-10 h-10 mx-auto object-contain" /><div class="text-[9px] text-[#4ADE80] font-bold">#12 Caballo</div></div>
+              <div class="rounded-xl bg-[#22103B] p-1.5 text-center"><img src="/demo/app-movil/animales-thumb/21.png" class="w-10 h-10 mx-auto object-contain" /><div class="text-[9px] text-[#4ADE80] font-bold">#21 Gallo</div></div>
+              <div class="rounded-xl bg-[#22103B] p-1.5 text-center"><img src="/demo/app-movil/animales-thumb/75.png" class="w-10 h-10 mx-auto object-contain" /><div class="text-[9px] text-[#E6D35C] font-bold">#75 Bestia</div></div>
+            </div>
+            <div>
+              <div class="text-base font-extrabold text-white">77 Animalitos + 5 Modalidades</div>
+              <div class="text-[11px] text-purple-200/80">Resultados en vivo 5 veces al día · Lotería de Cojedes</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-3 border-t border-white/15 text-xs text-purple-200/80">
+        <span>Riesgo tecnológico minimizado: inversión dirigida a hardware, permisos y despliegue comercial</span>
+        <span class="font-bold text-[#E6D35C]">04 / 13</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 5: MODELO DE NEGOCIO ==================== -->
+    <section class="slide light-slide">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="text-xs font-extrabold uppercase tracking-wider text-[#8E24AA]">04 · Modelo de Negocio</div>
+          <h2 class="text-4xl font-extrabold text-[#1A1625] mt-1">
+            4 Motores de Ingreso + <span class="font-instrument italic text-[#8E24AA] text-[46px] font-normal">Cero CAPEX para la Estación</span>
+          </h2>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-12 gap-5 my-auto">
+        <div class="col-span-8 siete-card overflow-hidden">
+          <table class="w-full text-left text-xs">
+            <thead class="hero-royal text-white">
+              <tr>
+                <th class="py-3.5 px-4 font-bold">Fuente de Ingreso</th>
+                <th class="py-3.5 px-3 font-bold">Esquema Comercial</th>
+                <th class="py-3.5 px-3 font-bold">Margen / Fee</th>
+                <th class="py-3.5 px-4 font-bold text-right">Ingreso Neto / Kiosco</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#EFEBF5]">
+              <tr>
+                <td class="py-3.5 px-4 font-extrabold text-[#2A0845]">1. Combustible PDV</td>
+                <td class="py-3.5 px-3 text-[#6E6A7C]">Pasarela autoservicio ($28K GMV/mes)</td>
+                <td class="py-3.5 px-3 font-bold text-[#4A148C]">0,80% fee</td>
+                <td class="py-3.5 px-4 text-right font-extrabold tabular-nums text-[#1A1625]">$224 / mes</td>
+              </tr>
+              <tr class="bg-[#FAF6E6]/60">
+                <td class="py-3.5 px-4 font-extrabold text-[#2A0845]">2. EL ARREJUNTAO</td>
+                <td class="py-3.5 px-3 text-[#6E6A7C]">Kiosco + App QR ($3,800 venta/mes)</td>
+                <td class="py-3.5 px-3 font-extrabold text-[#8E24AA]">26% neto</td>
+                <td class="py-3.5 px-4 text-right font-extrabold tabular-nums text-[#4A148C]">$988 / mes</td>
+              </tr>
+              <tr>
+                <td class="py-3.5 px-4 font-extrabold text-[#2A0845]">3. Recargas / TV</td>
+                <td class="py-3.5 px-3 text-[#6E6A7C]">Movistar, Digitel, SimpleTV ($4,200/mes)</td>
+                <td class="py-3.5 px-3 font-bold text-[#4A148C]">4,2% neto</td>
+                <td class="py-3.5 px-4 text-right font-extrabold tabular-nums text-[#1A1625]">$176 / mes</td>
+              </tr>
+              <tr>
+                <td class="py-3.5 px-4 font-extrabold text-[#2A0845]">4. Publicidad DOOH</td>
+                <td class="py-3.5 px-3 text-[#6E6A7C]">2 anunciantes locales en pantalla reposo</td>
+                <td class="py-3.5 px-3 font-bold text-[#4A148C]">85% margen</td>
+                <td class="py-3.5 px-4 text-right font-extrabold tabular-nums text-[#1A1625]">$190 / mes</td>
+              </tr>
+              <tr class="bg-[#EFEBF5]">
+                <td colspan="3" class="py-3.5 px-4 font-extrabold text-[#2A0845] uppercase">Ingreso Neto Total Mensual por Kiosco (Escenario Base)</td>
+                <td class="py-3.5 px-4 text-right text-base font-extrabold tabular-nums text-[#4A148C]">$1,578 / mes</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="col-span-4 space-y-4">
+          <div class="hero-royal rounded-[20px] p-5 text-white space-y-2.5">
+            <div class="text-xs font-extrabold uppercase text-[#E6D35C]">Propuesta al Concesionario E/S</div>
+            <div class="text-lg font-extrabold leading-snug">Instalamos sin costo en solo 0,6 m²</div>
+            <ul class="text-xs text-purple-100 space-y-1.5">
+              <li>• Liquidación directa de gasolina a su banco.</li>
+              <li>• Menos colas = más litros despachados/día.</li>
+              <li>• Ingreso pasivo extra: <strong>$100 fijo + 6% rev-share</strong> (~$172/mes por estación).</li>
+            </ul>
+          </div>
+          <div class="siete-card p-5">
+            <div class="text-xs font-bold uppercase text-[#8E24AA]">Efecto Multiplicador QR</div>
+            <div class="text-sm font-extrabold text-[#1A1625] mt-1">1 Kiosco = 400+ nuevos usuarios App/mes</div>
+            <p class="text-xs text-[#6E6A7C] mt-1 leading-relaxed">Cada conductor que casa su App en pista sigue comprando EL ARREJUNTAO y recargas toda la semana desde su casa.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-3 border-t border-[#EFEBF5] text-xs text-[#6E6A7C]">
+        <span>Contribución Neta por Kiosco tras OPEX directo ($181) y Rev-Share ($72): <strong>$1,325 USD / mes</strong></span>
+        <span class="font-bold text-[#4A148C]">05 / 13</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 6 (NUEVA): EVALUACIÓN & PRECIO DEL SOFTWARE, APP Y SISTEMA ==================== -->
+    <section class="slide light-slide">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="text-xs font-extrabold uppercase tracking-wider text-[#8E24AA]">05 · Evaluación Tecnológica &amp; Propiedad Intelectual</div>
+          <h2 class="text-4xl font-extrabold text-[#1A1625] mt-1">
+            Precio del Sistema, <span class="font-instrument italic text-[#8E24AA] text-[46px] font-normal">App Móvil y Software</span>
+          </h2>
+        </div>
+        <span class="px-4 py-1.5 rounded-full bg-[#2A0845] text-[#E6D35C] text-xs font-extrabold tabular-nums">Activo IP Aportado: $85,000 USD</span>
+      </div>
+
+      <div class="grid grid-cols-12 gap-5 my-auto items-stretch">
+        <!-- Valoración del Software ya Desarrollado (Aporte Capitalizable) -->
+        <div class="col-span-7 siete-card p-5 flex flex-col justify-between">
+          <div>
+            <div class="text-xs font-extrabold uppercase text-[#4A148C] mb-3">1. Precio / Valoración del Software Ya Construido (Aporte Pre-Money)</div>
+            <table class="w-full text-left text-xs">
+              <thead class="border-b border-[#EFEBF5] text-[#6E6A7C] uppercase text-[10px]">
+                <tr>
+                  <th class="py-1.5">Módulo Desarrollado</th>
+                  <th class="py-1.5">Estado</th>
+                  <th class="py-1.5 text-right">Precio / Valor</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[#EFEBF5]">
+                <tr><td class="py-2.5 font-bold text-[#1A1625]">App Móvil *siete (PWA, 4 menús, pagos, Google Auth)</td><td class="py-2.5 text-emerald-700 font-bold">Aprobado</td><td class="py-2.5 text-right font-extrabold tabular-nums">$22,000</td></tr>
+                <tr><td class="py-2.5 font-bold text-[#1A1625]">Kiosco POS Táctil (comanda Bs., teclado, 80mm QR)</td><td class="py-2.5 text-emerald-700 font-bold">Operativo</td><td class="py-2.5 text-right font-extrabold tabular-nums">$16,000</td></tr>
+                <tr><td class="py-2.5 font-bold text-[#1A1625]">Backend FinTech (TS, PostgreSQL, Redis, HMAC, C.Breaker)</td><td class="py-2.5 text-[#4A148C] font-bold">Arquitectura</td><td class="py-2.5 text-right font-extrabold tabular-nums">$24,000</td></tr>
+                <tr><td class="py-2.5 font-bold text-[#1A1625]">Hardware Bridge Local (:9100 — 80mm, QR 2D, PIN Pad)</td><td class="py-2.5 text-[#4A148C] font-bold">Construido</td><td class="py-2.5 text-right font-extrabold tabular-nums">$11,000</td></tr>
+                <tr><td class="py-2.5 font-bold text-[#1A1625]">Backoffice + EL ARREJUNTAO (77 animalitos + API vivo)</td><td class="py-2.5 text-emerald-700 font-bold">Operativo</td><td class="py-2.5 text-right font-extrabold tabular-nums">$12,000</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="mt-3 rounded-xl hero-royal text-white px-4 py-2.5 flex items-center justify-between">
+            <span class="text-xs font-bold uppercase text-purple-200">Precio Total del Ecosistema Software &amp; App</span>
+            <span class="text-xl font-extrabold text-[#E6D35C] tabular-nums">$85,000 USD</span>
+          </div>
+        </div>
+
+        <!-- CAPEX Paso a Producción + OPEX Mensual de Ingeniería -->
+        <div class="col-span-5 flex flex-col justify-between gap-4">
+          <div class="siete-card p-5 space-y-2">
+            <div class="text-xs font-extrabold uppercase text-[#8E24AA]">2. Inversión de Software a Producción (Fase 1)</div>
+            <div class="space-y-1.5 text-xs">
+              <div class="flex justify-between"><span>APIs Bancarias (C2P, Biopago BDV, PIN Pad PCI)</span><strong class="tabular-nums">$7,500</strong></div>
+              <div class="flex justify-between"><span>APIs Operadoras + Facturación Digital SENIAT</span><strong class="tabular-nums">$4,000</strong></div>
+              <div class="flex justify-between"><span>Publicación Google Play + Apple App Store + Push</span><strong class="tabular-nums">$3,500</strong></div>
+              <div class="flex justify-between"><span>Cloud HA (BD/Redis/WAF/SSL) + Pentesting QA</span><strong class="tabular-nums">$5,000</strong></div>
+              <div class="flex justify-between pt-2 border-t border-[#EFEBF5] text-sm font-extrabold text-[#4A148C]"><span>Total Software a Producción</span><span class="tabular-nums">$20,000</span></div>
+            </div>
+          </div>
+
+          <div class="siete-card p-5 space-y-2 border-2 border-[#E6D35C]/70 bg-[#FAF6E6]/40">
+            <div class="text-xs font-extrabold uppercase text-[#2A0845]">3. OPEX Mensual de Ingeniería, App &amp; Nube</div>
+            <div class="space-y-1.5 text-xs">
+              <div class="flex justify-between"><span>Equipo Desarrollo &amp; DevOps (2 Devs Fase 1)</span><strong class="tabular-nums">$3,200 / mes</strong></div>
+              <div class="flex justify-between"><span>Cloud HA (Servidores, PostgreSQL, Redis, CDN)</span><strong class="tabular-nums">$550 / mes</strong></div>
+              <div class="flex justify-between"><span>SMS OTP, Push, Sentry, Apple/Google Fees</span><strong class="tabular-nums">$300 / mes</strong></div>
+              <div class="flex justify-between pt-2 border-t border-[#E6D35C]/40 text-sm font-extrabold text-[#2A0845]"><span>Total OPEX Tech Incluido</span><span class="tabular-nums">$4,050 / mes</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-3 border-t border-[#EFEBF5] text-xs text-[#6E6A7C]">
+        <span>Para accionistas: el software ($85K) se capitaliza como aporte en especie o puede licenciarse vía SaaS corporativo</span>
+        <span class="font-bold text-[#4A148C]">06 / 13</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 7: GASTOS CAPEX & OPEX ==================== -->
+    <section class="slide light-slide">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="text-xs font-extrabold uppercase tracking-wider text-[#8E24AA]">06 · Estructura Completa de Costos</div>
+          <h2 class="text-4xl font-extrabold text-[#1A1625] mt-1">
+            CAPEX por Kiosco <span class="font-instrument italic text-[#8E24AA] text-[46px] font-normal">y OPEX Consolidado</span>
+          </h2>
+        </div>
+        <span class="px-4 py-1.5 rounded-full bg-[#EFEBF5] text-[#4A148C] text-xs font-extrabold tabular-nums">Llave en mano: $3,080 USD</span>
+      </div>
+
+      <div class="grid grid-cols-12 gap-5 my-auto">
+        <div class="col-span-7 siete-card p-5">
+          <div class="text-xs font-extrabold uppercase text-[#4A148C] mb-3">Desglose CAPEX Unitario por Kiosco Industrial (USD)</div>
+          <div class="grid grid-cols-2 gap-x-6 gap-y-2 text-xs">
+            <div class="flex justify-between border-b border-[#EFEBF5] pb-1.5"><span>Gabinete metálico industrial *siete</span><strong class="tabular-nums">$680</strong></div>
+            <div class="flex justify-between border-b border-[#EFEBF5] pb-1.5"><span>Pantalla táctil 24"–27" (≥500 nits)</span><strong class="tabular-nums">$540</strong></div>
+            <div class="flex justify-between border-b border-[#EFEBF5] pb-1.5"><span>Mini-PC Industrial Fanless (8GB/256)</span><strong class="tabular-nums">$290</strong></div>
+            <div class="flex justify-between border-b border-[#EFEBF5] pb-1.5"><span>PIN Pad PCI-PTS (EMV / NFC)</span><strong class="tabular-nums">$280</strong></div>
+            <div class="flex justify-between border-b border-[#EFEBF5] pb-1.5"><span>Impresora Térmica 80mm Auto-corte</span><strong class="tabular-nums">$240</strong></div>
+            <div class="flex justify-between border-b border-[#EFEBF5] pb-1.5"><span>UPS Online 1000VA + Protector</span><strong class="tabular-nums">$195</strong></div>
+            <div class="flex justify-between border-b border-[#EFEBF5] pb-1.5"><span>Router 4G LTE Dual-SIM Industrial</span><strong class="tabular-nums">$145</strong></div>
+            <div class="flex justify-between border-b border-[#EFEBF5] pb-1.5"><span>Escáner QR 2D Empotrado</span><strong class="tabular-nums">$110</strong></div>
+            <div class="flex justify-between border-b border-[#EFEBF5] pb-1.5"><span>Instalación eléctrica, anclaje y vinil</span><strong class="tabular-nums">$320</strong></div>
+            <div class="flex justify-between border-b border-[#EFEBF5] pb-1.5"><span>Logística, nacionalización y 10%</span><strong class="tabular-nums">$280</strong></div>
+          </div>
+          <div class="mt-4 rounded-xl hero-royal text-white px-4 py-2.5 flex items-center justify-between">
+            <span class="text-xs font-bold uppercase text-purple-200">Total CAPEX Unitario Instalado</span>
+            <span class="text-xl font-extrabold text-[#E6D35C] tabular-nums">$3,080 USD</span>
+          </div>
+        </div>
+
+        <div class="col-span-5 space-y-4">
+          <div class="siete-card p-5 space-y-2">
+            <div class="text-xs font-extrabold uppercase text-[#8E24AA]">OPEX Directo por Kiosco / Mes</div>
+            <div class="space-y-1.5 text-xs">
+              <div class="flex justify-between"><span>Conectividad 4G Dual-SIM (Movistar+Digitel)</span><strong class="tabular-nums">$28</strong></div>
+              <div class="flex justify-between"><span>Rollos térmicos 80mm (~12/mes)</span><strong class="tabular-nums">$18</strong></div>
+              <div class="flex justify-between"><span>Mantenimiento preventivo y seguro</span><strong class="tabular-nums">$35</strong></div>
+              <div class="flex justify-between"><span>Canon base de espacio en E/S</span><strong class="tabular-nums">$100</strong></div>
+              <div class="flex justify-between pt-2 border-t border-[#EFEBF5] text-sm font-extrabold text-[#4A148C]"><span>Total OPEX Directo / Kiosco</span><span class="tabular-nums">$181 / mes</span></div>
+            </div>
+          </div>
+
+          <div class="siete-card p-5 space-y-2">
+            <div class="text-xs font-extrabold uppercase text-[#8E24AA]">OPEX Central Mensual (Fase 1 · 20 E/S)</div>
+            <div class="space-y-1.5 text-xs">
+              <div class="flex justify-between"><span class="font-bold text-[#4A148C]">Equipo Software / App + Cloud HA / SaaS</span><strong class="tabular-nums text-[#4A148C]">$4,050</strong></div>
+              <div class="flex justify-between"><span>Soporte técnico de campo + NOC</span><strong class="tabular-nums">$2,000</strong></div>
+              <div class="flex justify-between"><span>Comercial, conciliación y tesorería</span><strong class="tabular-nums">$2,200</strong></div>
+              <div class="flex justify-between"><span>Contabilidad, fiscal, LC/FT y legal</span><strong class="tabular-nums">$900</strong></div>
+              <div class="flex justify-between"><span>Marketing &amp; activaciones en pista</span><strong class="tabular-nums">$1,100</strong></div>
+              <div class="flex justify-between pt-2 border-t border-[#EFEBF5] text-sm font-extrabold text-[#4A148C]"><span>Total OPEX Central (Con Tech)</span><span class="tabular-nums">$10,250 / mes</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-3 border-t border-[#EFEBF5] text-xs text-[#6E6A7C]">
+        <span>En compras ≥50 unidades el CAPEX unitario baja ~8% ($2,834 USD/kiosco) · OPEX incluye equipo de desarrollo completo</span>
+        <span class="font-bold text-[#4A148C]">07 / 13</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 8: INVERSIÓN POR ESCALA ==================== -->
+    <section class="slide light-slide">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="text-xs font-extrabold uppercase tracking-wider text-[#8E24AA]">07 · Requerimiento de Capital (Todo Incluido)</div>
+          <h2 class="text-4xl font-extrabold text-[#1A1625] mt-1">
+            Despliegue Modular <span class="font-instrument italic text-[#8E24AA] text-[46px] font-normal">Hardware + Software + App</span>
+          </h2>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-5 my-auto">
+        <!-- Piloto 5 -->
+        <div class="siete-card p-6 flex flex-col justify-between space-y-4">
+          <div>
+            <span class="px-3 py-1 rounded-full bg-[#EFEBF5] text-[#4A148C] text-[11px] font-extrabold">TRAMO 1 · PILOTO</span>
+            <div class="text-2xl font-extrabold text-[#1A1625] mt-2">5 Estaciones</div>
+            <div class="text-4xl font-extrabold text-[#4A148C] tabular-nums mt-1">$55,000</div>
+          </div>
+          <div class="space-y-1.5 text-xs text-[#6E6A7C]">
+            <div class="flex justify-between"><span>Hardware + instalación + 10% rep.</span><strong class="text-[#1A1625]">$17,000</strong></div>
+            <div class="flex justify-between"><span class="font-bold text-[#4A148C]">Software, App Stores &amp; APIs Prod.</span><strong class="text-[#4A148C]">$14,000</strong></div>
+            <div class="flex justify-between"><span>Permisología y legal</span><strong class="text-[#1A1625]">$4,500</strong></div>
+            <div class="flex justify-between"><span>Marketing en pista</span><strong class="text-[#1A1625]">$3,500</strong></div>
+            <div class="flex justify-between"><span>Capital de Trabajo (3m + liquidez)</span><strong class="text-[#1A1625]">$16,000</strong></div>
+          </div>
+          <div class="rounded-xl bg-[#F7F6F9] p-3 text-xs font-bold text-[#4A148C]">EBITDA: $1,505/mes · Piloto autosustentable con equipo Tech</div>
+        </div>
+
+        <!-- Fase 1 (Recomendada) -->
+        <div class="hero-royal text-white rounded-[22px] p-6 flex flex-col justify-between space-y-4 shadow-2xl border-2 border-[#E6D35C]">
+          <div>
+            <span class="px-3 py-1 rounded-full bg-[#E6D35C] text-[#2A0845] text-[11px] font-extrabold">FASE 1 · RECOMENDADA</span>
+            <div class="text-2xl font-extrabold text-white mt-2">20 Estaciones</div>
+            <div class="text-4xl font-extrabold text-[#E6D35C] tabular-nums mt-1">$135,000</div>
+          </div>
+          <div class="space-y-1.5 text-xs text-purple-100">
+            <div class="flex justify-between"><span>Hardware + instalación + repuestos</span><strong>$67,100</strong></div>
+            <div class="flex justify-between"><span class="text-[#E6D35C] font-bold">Software, App Stores &amp; APIs Prod.</span><strong class="text-[#E6D35C]">$20,000</strong></div>
+            <div class="flex justify-between"><span>Permisología multimunicipio</span><strong>$6,500</strong></div>
+            <div class="flex justify-between"><span>Marketing en pista y bonos QR</span><strong>$9,000</strong></div>
+            <div class="flex justify-between"><span>Capital de Trabajo (3m + liquidez)</span><strong>$32,400</strong></div>
+          </div>
+          <div class="rounded-xl bg-white/15 border border-[#E6D35C]/40 p-3 text-xs font-bold text-[#E6D35C]">EBITDA: $16,250/mes ($195K/año) · Payback ~8,3 meses</div>
+        </div>
+
+        <!-- Escala 50 -->
+        <div class="siete-card p-6 flex flex-col justify-between space-y-4">
+          <div>
+            <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-extrabold">FASE 2 · ESCALA NACIONAL</span>
+            <div class="text-2xl font-extrabold text-[#1A1625] mt-2">50 Estaciones</div>
+            <div class="text-4xl font-extrabold text-[#4A148C] tabular-nums mt-1">$265,000</div>
+          </div>
+          <div class="space-y-1.5 text-xs text-[#6E6A7C]">
+            <div class="flex justify-between"><span>Hardware (-8% vol.) + repuestos</span><strong class="text-[#1A1625]">$153,680</strong></div>
+            <div class="flex justify-between"><span class="font-bold text-[#4A148C]">Software, App, BI &amp; Multi-AZ Cloud</span><strong class="text-[#4A148C]">$28,000</strong></div>
+            <div class="flex justify-between"><span>Permisología nacional</span><strong class="text-[#1A1625]">$9,500</strong></div>
+            <div class="flex justify-between"><span>Marketing nacional</span><strong class="text-[#1A1625]">$18,000</strong></div>
+            <div class="flex justify-between"><span>Capital de Trabajo (3m + liquidez)</span><strong class="text-[#1A1625]">$55,820</strong></div>
+          </div>
+          <div class="rounded-xl bg-emerald-50 p-3 text-xs font-bold text-emerald-800">EBITDA: $46,800/mes ($561.6K/año) · Payback ~5,7 meses</div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-3 border-t border-[#EFEBF5] text-xs text-[#6E6A7C]">
+        <span>Presupuesto integral 100% blindado: incluye activos físicos, salida a producción del software y 3 meses de pista</span>
+        <span class="font-bold text-[#4A148C]">08 / 13</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 9: PROYECCIÓN FINANCIERA & ROI ==================== -->
+    <section class="slide light-slide">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="text-xs font-extrabold uppercase tracking-wider text-[#8E24AA]">08 · Proyección Financiera &amp; Sensibilidad</div>
+          <h2 class="text-4xl font-extrabold text-[#1A1625] mt-1">
+            Rentabilidad Real <span class="font-instrument italic text-[#8E24AA] text-[46px] font-normal">con Equipo de Software Incluido</span>
+          </h2>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-12 gap-5 my-auto items-stretch">
+        <!-- Gráfico de Barras SVG EBITDA Anualizado -->
+        <div class="col-span-6 siete-card p-6 flex flex-col justify-between">
+          <div class="text-xs font-extrabold uppercase text-[#4A148C]">EBITDA Anualizado Proyectado (USD · Post-OPEX Tech)</div>
+          <svg viewBox="0 0 460 245" class="w-full h-56 mt-2">
+            <line x1="40" y1="205" x2="440" y2="205" stroke="#EFEBF5" stroke-width="2"/>
+            <line x1="40" y1="150" x2="440" y2="150" stroke="#EFEBF5" stroke-dasharray="4 4"/>
+            <line x1="40" y1="95" x2="440" y2="95" stroke="#EFEBF5" stroke-dasharray="4 4"/>
+            <line x1="40" y1="40" x2="440" y2="40" stroke="#EFEBF5" stroke-dasharray="4 4"/>
+            <!-- Barra 1: Piloto 5u ($18.1K) -->
+            <rect x="75" y="191" width="76" height="14" rx="6" fill="#8E24AA"/>
+            <text x="113" y="182" text-anchor="middle" font-size="13" font-weight="800" fill="#4A148C">$18.1K</text>
+            <text x="113" y="226" text-anchor="middle" font-size="12" font-weight="700" fill="#6E6A7C">Piloto (5 E/S)</text>
+            <!-- Barra 2: Fase 1 20u ($195K) -->
+            <rect x="195" y="137" width="76" height="68" rx="10" fill="#4A148C"/>
+            <text x="233" y="127" text-anchor="middle" font-size="14" font-weight="800" fill="#4A148C">$195.0K</text>
+            <text x="233" y="226" text-anchor="middle" font-size="12" font-weight="700" fill="#1A1625">Fase 1 (20 E/S)</text>
+            <!-- Barra 3: Escala 50u ($561.6K) -->
+            <defs>
+              <linearGradient id="goldBar" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#E6D35C"/>
+                <stop offset="100%" stop-color="#C8A227"/>
+              </linearGradient>
+            </defs>
+            <rect x="315" y="38" width="76" height="167" rx="10" fill="url(#goldBar)"/>
+            <text x="353" y="28" text-anchor="middle" font-size="15" font-weight="800" fill="#2A0845">$561.6K</text>
+            <text x="353" y="226" text-anchor="middle" font-size="12" font-weight="700" fill="#2A0845">Escala (50 E/S)</text>
+          </svg>
+          <div class="text-[11px] text-[#6E6A7C]">Apalancamiento de software: una misma plataforma tecnológica escala de 5 a 50+ estaciones multiplicando márgenes.</div>
+        </div>
+
+        <!-- Sensibilidad Fase 1 (20 Kioscos) -->
+        <div class="col-span-6 flex flex-col justify-between gap-4">
+          <div class="siete-card p-5">
+            <div class="text-xs font-extrabold uppercase text-[#4A148C] mb-3">Sensibilidad — Fase 1 (20 Kioscos · Inversión $135K)</div>
+            <table class="w-full text-left text-xs">
+              <thead class="border-b border-[#EFEBF5] text-[#6E6A7C] uppercase text-[10px]">
+                <tr>
+                  <th class="py-2">Escenario</th>
+                  <th class="py-2">EBITDA / Mes</th>
+                  <th class="py-2">EBITDA / Año</th>
+                  <th class="py-2 text-right">Payback</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[#EFEBF5] tabular-nums">
+                <tr>
+                  <td class="py-3 font-bold text-[#6E6A7C]">Conservador (-30%)</td>
+                  <td class="py-3 font-bold">$8,310</td>
+                  <td class="py-3 font-bold">$99,720</td>
+                  <td class="py-3 text-right font-extrabold text-[#4A148C]">16,2 meses</td>
+                </tr>
+                <tr class="bg-[#FAF6E6]/70">
+                  <td class="py-3 font-extrabold text-[#2A0845]">Base (Central)</td>
+                  <td class="py-3 font-extrabold text-[#4A148C]">$16,250</td>
+                  <td class="py-3 font-extrabold text-[#4A148C]">$195,000</td>
+                  <td class="py-3 text-right font-extrabold text-[#2A0845]">8,3 meses</td>
+                </tr>
+                <tr>
+                  <td class="py-3 font-bold text-emerald-700">Optimista (+30%)</td>
+                  <td class="py-3 font-bold text-emerald-700">$24,190</td>
+                  <td class="py-3 font-bold text-emerald-700">$290,280</td>
+                  <td class="py-3 text-right font-extrabold text-emerald-700">5,6 meses</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="grid grid-cols-3 gap-3">
+            <div class="hero-royal rounded-[18px] p-4 text-white text-center">
+              <div class="text-[10px] text-purple-200 uppercase">Margen EBITDA</div>
+              <div class="text-2xl font-extrabold text-[#E6D35C] tabular-nums mt-1">51,5%</div>
+              <div class="text-[10px] text-purple-200">Post-OPEX Tech</div>
+            </div>
+            <div class="siete-card p-4 text-center">
+              <div class="text-[10px] text-[#6E6A7C] uppercase">Punto Equilibrio</div>
+              <div class="text-2xl font-extrabold text-[#4A148C] tabular-nums mt-1">8 E/S</div>
+              <div class="text-[10px] text-[#6E6A7C]">Cubre devs + central</div>
+            </div>
+            <div class="siete-card p-4 text-center">
+              <div class="text-[10px] text-[#6E6A7C] uppercase">ROI Año 1 (20u)</div>
+              <div class="text-2xl font-extrabold text-emerald-600 tabular-nums mt-1">144%</div>
+              <div class="text-[10px] text-[#6E6A7C]">Escenario Base</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-3 border-t border-[#EFEBF5] text-xs text-[#6E6A7C]">
+        <span>Proyecciones en USD indexadas a Tasa BCV oficial · Sin deuda financiera</span>
+        <span class="font-bold text-[#4A148C]">09 / 13</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 9: PERMISOLOGÍA EN VENEZUELA ==================== -->
+    <section class="slide light-slide">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="text-xs font-extrabold uppercase tracking-wider text-[#8E24AA]">08 · Permisología &amp; Cumplimiento</div>
+          <h2 class="text-4xl font-extrabold text-[#1A1625] mt-1">
+            Blindaje Regulatorio <span class="font-instrument italic text-[#8E24AA] text-[46px] font-normal">en Venezuela</span>
+          </h2>
+        </div>
+        <span class="px-4 py-1.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold">RUNLOT 2026 &amp; SENCAMER en marcha</span>
+      </div>
+
+      <div class="grid grid-cols-3 gap-4 my-auto">
+        <div class="siete-card p-4 space-y-2">
+          <div class="flex justify-between items-center"><span class="text-xs font-extrabold text-[#4A148C]">1. CONALOT / RUNLOT</span><span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">VIGENTE</span></div>
+          <p class="text-xs text-[#6E6A7C] leading-relaxed">Licencias activas <strong>CNL-JL-2026-0000066</strong> y <strong>CNL-0PJ-2026-000025</strong> con Lotería de Cojedes para <strong>EL ARREJUNTAO</strong>. Solo requiere adenda de canal Kiosco/App.</p>
+        </div>
+
+        <div class="siete-card p-4 space-y-2">
+          <div class="flex justify-between items-center"><span class="text-xs font-extrabold text-[#4A148C]">2. PDVSA / Concesionarios E/S</span><span class="px-2 py-0.5 rounded-full bg-[#EFEBF5] text-[#4A148C] text-[10px] font-bold">2–4 SEM</span></div>
+          <p class="text-xs text-[#6E6A7C] leading-relaxed">Contrato de comodato por espacio con concesionarios. Ubicación obligatoria en <strong>área no clasificada</strong> (≥6m de surtidores, norma PDVSA SI-S-04, puesta a tierra).</p>
+        </div>
+
+        <div class="siete-card p-4 space-y-2">
+          <div class="flex justify-between items-center"><span class="text-xs font-extrabold text-[#4A148C]">3. SENIAT &amp; Facturación</span><span class="px-2 py-0.5 rounded-full bg-[#EFEBF5] text-[#4A148C] text-[10px] font-bold">2–4 SEM</span></div>
+          <p class="text-xs text-[#6E6A7C] leading-relaxed">Objeto social tecnológico/comercial en SAREN, RIF vigente e integración con <strong>Imprenta Digital autorizada</strong> (Providencia SNAT/2024/000102) + retención de juegos.</p>
+        </div>
+
+        <div class="siete-card p-4 space-y-2">
+          <div class="flex justify-between items-center"><span class="text-xs font-extrabold text-[#4A148C]">4. SUDEBAN / Banca / PCI-DSS</span><span class="px-2 py-0.5 rounded-full bg-[#FAF6E6] text-[#2A0845] text-[10px] font-bold">3–6 SEM</span></div>
+          <p class="text-xs text-[#6E6A7C] leading-relaxed">Adquirencia PCI-PTS vía banco local (BDV, Banesco, Mercantil, Bancamiga) para PIN Pad, API Pago Móvil C2P y Biopago BDV + cumplimiento <strong>KYC / LC-FT</strong> por cédula.</p>
+        </div>
+
+        <div class="siete-card p-4 space-y-2">
+          <div class="flex justify-between items-center"><span class="text-xs font-extrabold text-[#4A148C]">5. SENCAMER &amp; CONATEL</span><span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">EN PROCESO</span></div>
+          <p class="text-xs text-[#6E6A7C] leading-relaxed">Certificación de calidad <strong>SENCAMER</strong> y uso de routers 4G LTE ya homologados comercialmente ante <strong>CONATEL</strong> para despliegue rápido sin trabas aduanales.</p>
+        </div>
+
+        <div class="siete-card p-4 space-y-2">
+          <div class="flex justify-between items-center"><span class="text-xs font-extrabold text-[#4A148C]">6. Alcaldía &amp; Bomberos</span><span class="px-2 py-0.5 rounded-full bg-[#EFEBF5] text-[#4A148C] text-[10px] font-bold">2–4 SEM</span></div>
+          <p class="text-xs text-[#6E6A7C] leading-relaxed">Conformidad de uso en cada municipio del piloto, inspección de riesgo eléctrico por Bomberos y permiso de publicidad digital DOOH al comercializar pautas.</p>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-3 border-t border-[#EFEBF5] text-xs text-[#6E6A7C]">
+        <span>Operación 100% libre de efectivo físico dentro del kiosco → máxima seguridad patrimonial y trazabilidad bancaria</span>
+        <span class="font-bold text-[#4A148C]">10 / 13</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 10: ARQUITECTURA & RIESGOS ==================== -->
+    <section class="slide hero-royal text-white">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="text-xs font-extrabold uppercase tracking-wider text-[#E6D35C]">09 · Ingeniería para Venezuela</div>
+          <h2 class="text-4xl font-extrabold text-white mt-1">
+            Diseñado para operar <span class="font-editorial text-[#E6D35C]">24/7 sin caídas</span>
+          </h2>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-12 gap-5 my-auto">
+        <div class="col-span-6 space-y-3">
+          <div class="rounded-[18px] bg-white/10 border border-white/15 p-4">
+            <div class="text-xs font-extrabold text-[#E6D35C] uppercase">Resiliencia Eléctrica y Conectividad</div>
+            <p class="text-xs text-purple-100 mt-1 leading-relaxed">UPS industrial 1000VA (30–40 min de autonomía) + Router 4G LTE Dual-SIM con failover automático entre Movistar y Digitel.</p>
+          </div>
+          <div class="rounded-[18px] bg-white/10 border border-white/15 p-4">
+            <div class="text-xs font-extrabold text-[#E6D35C] uppercase">Integridad Financiera (Zero Doble Cobro)</div>
+            <p class="text-xs text-purple-100 mt-1 leading-relaxed">Cada transacción lleva <code>Idempotency-Key</code> único, validación HMAC en webhooks bancarios y libro mayor auditable en PostgreSQL.</p>
+          </div>
+          <div class="rounded-[18px] bg-white/10 border border-white/15 p-4">
+            <div class="text-xs font-extrabold text-[#E6D35C] uppercase">Circuit Breaker &amp; Control Remoto</div>
+            <p class="text-xs text-purple-100 mt-1 leading-relaxed">Si una operadora de recargas falla, el sistema la aísla automáticamente sin afectar Combustible ni EL ARREJUNTAO. Tasa BCV actualizada por WebSocket en 1 clic.</p>
+          </div>
+        </div>
+
+        <div class="col-span-6 rounded-[22px] bg-white text-[#1A1625] p-6 flex flex-col justify-between">
+          <div class="text-xs font-extrabold uppercase text-[#8E24AA]">Matriz de Mitigación de Riesgos Clave</div>
+          <div class="space-y-3 my-3 text-xs">
+            <div class="flex items-start gap-3 border-b border-[#EFEBF5] pb-2.5">
+              <span class="px-2 py-0.5 rounded bg-red-100 text-red-700 font-bold shrink-0">Cambiario</span>
+              <span class="text-[#6E6A7C]">Precios indexados a tasa BCV en vivo + liquidación diaria automatizada a cuentas de cada vertical.</span>
+            </div>
+            <div class="flex items-start gap-3 border-b border-[#EFEBF5] pb-2.5">
+              <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold shrink-0">Seguridad</span>
+              <span class="text-[#6E6A7C]">Cero manejo de efectivo en el tótem, acero anclado al piso, cierre automático de sesión en 15s y cámaras 24h de la E/S.</span>
+            </div>
+            <div class="flex items-start gap-3 border-b border-[#EFEBF5] pb-2.5">
+              <span class="px-2 py-0.5 rounded bg-purple-100 text-[#4A148C] font-bold shrink-0">Lotería</span>
+              <span class="text-[#6E6A7C]">Respaldo institucional de Lotería de Cojedes + motor de topes dinámicos de apuesta por número y sorteo.</span>
+            </div>
+            <div class="flex items-start gap-3">
+              <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold shrink-0">Hardware</span>
+              <span class="text-[#6E6A7C]">Stock 10% de repuestos en caliente + alertas tempranas de papel y latencia vía Heartbeat cada 30s al NOC.</span>
+            </div>
+          </div>
+          <div class="rounded-xl bg-[#EFEBF5] px-4 py-2.5 text-xs font-extrabold text-[#4A148C]">SLA Objetivo de Disponibilidad en Pista: 99,2%</div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-3 border-t border-white/15 text-xs text-purple-200/80">
+        <span>Hardware Bridge Local (localhost:9100) desacoplado de la UI para máxima estabilidad</span>
+        <span class="font-bold text-[#E6D35C]">11 / 13</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 11: HOJA DE RUTA ==================== -->
+    <section class="slide light-slide">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="text-xs font-extrabold uppercase tracking-wider text-[#8E24AA]">10 · Plan de Ejecución</div>
+          <h2 class="text-4xl font-extrabold text-[#1A1625] mt-1">
+            Hoja de Ruta <span class="font-instrument italic text-[#8E24AA] text-[46px] font-normal">a 12 Meses</span>
+          </h2>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-4 gap-4 my-auto">
+        <div class="siete-card p-5 border-t-4 border-[#E6D35C] space-y-3">
+          <div class="text-xs font-extrabold text-[#8E24AA]">MESES 1 – 2</div>
+          <div class="text-lg font-extrabold text-[#1A1625]">Piloto 5 E/S</div>
+          <ul class="text-xs text-[#6E6A7C] space-y-1.5">
+            <li>• Firma de 5 estaciones en Caracas / Valencia.</li>
+            <li>• Homologación bancaria C2P + PIN Pad.</li>
+            <li>• Instalación y puesta en marcha de 5 kioscos.</li>
+            <li>• Activación en pista con promotores *siete.</li>
+          </ul>
+        </div>
+
+        <div class="siete-card p-5 border-t-4 border-[#8E24AA] space-y-3">
+          <div class="text-xs font-extrabold text-[#8E24AA]">MESES 3 – 5</div>
+          <div class="text-lg font-extrabold text-[#1A1625]">Validación KPIs</div>
+          <ul class="text-xs text-[#6E6A7C] space-y-1.5">
+            <li>• Meta: ≥100 tx/día por kiosco.</li>
+            <li>• Conversión ≥25% de usuarios a App QR.</li>
+            <li>• Conciliación diaria 100% automatizada.</li>
+            <li>• Liberación de Tramo 2 por hitos cumplidos.</li>
+          </ul>
+        </div>
+
+        <div class="siete-card p-5 border-t-4 border-[#4A148C] space-y-3">
+          <div class="text-xs font-extrabold text-[#8E24AA]">MESES 6 – 9</div>
+          <div class="text-lg font-extrabold text-[#1A1625]">Fase 1 · 20 E/S</div>
+          <ul class="text-xs text-[#6E6A7C] space-y-1.5">
+            <li>• Expansión a Aragua, Carabobo y Anzoátegui.</li>
+            <li>• Lanzamiento de red publicitaria DOOH.</li>
+            <li>• Meta: $16.2K EBITDA mensual (con equipo Tech).</li>
+            <li>• Base activa &gt;45.000 usuarios App *siete.</li>
+          </ul>
+        </div>
+
+        <div class="hero-royal text-white rounded-[20px] p-5 space-y-3 shadow-lg">
+          <div class="text-xs font-extrabold text-[#E6D35C]">MESES 10 – 12</div>
+          <div class="text-lg font-extrabold text-white">Escala · 50 E/S</div>
+          <ul class="text-xs text-purple-100 space-y-1.5">
+            <li>• Red nacional consolidada en 8 estados.</li>
+            <li>• Nuevas verticales: RCV Express y peajes.</li>
+            <li>• Meta: $46.8K EBITDA mensual ($561.6K/año).</li>
+            <li>• &gt;150.000 usuarios en Billetera *siete.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-3 border-t border-[#EFEBF5] text-xs text-[#6E6A7C]">
+        <span>Desembolso disciplinado atado a tracción comprobada en campo</span>
+        <span class="font-bold text-[#4A148C]">12 / 13</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 13: CAP TABLE & OFERTA PARA ACCIONISTAS ==================== -->
+    <section class="slide hero-royal text-white">
+      <div class="flex items-center justify-between">
+        <div class="inline-flex items-center gap-2">
+          <svg viewBox="0 0 24 24" class="w-7 h-7" fill="none" stroke="#E6D35C" stroke-width="2.6" stroke-linecap="round">
+            <line x1="12" y1="3" x2="12" y2="21"/><line x1="4.2" y1="7.5" x2="19.8" y2="16.5"/><line x1="19.8" y1="7.5" x2="4.2" y2="16.5"/>
+          </svg>
+          <span class="font-editorial font-bold text-3xl text-[#E6D35C]">siete</span>
+        </div>
+        <span class="px-4 py-1.5 rounded-full bg-[#E6D35C] text-[#2A0845] text-xs font-extrabold">Capitalización &amp; Estructura Accionaria</span>
+      </div>
+
+      <div class="grid grid-cols-12 gap-6 items-center my-auto">
+        <!-- Columna Izquierda: Cap Table con Precio del Software explícito -->
+        <div class="col-span-7 rounded-[22px] bg-white text-[#1A1625] p-5 shadow-2xl space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="text-xs font-extrabold uppercase text-[#8E24AA]">Estructura de Capitalización (Fase 1 · 20 E/S)</div>
+            <span class="px-2.5 py-0.5 rounded-full bg-[#EFEBF5] text-[#4A148C] text-[10px] font-extrabold">Post-Money: $415,000</span>
+          </div>
+          <table class="w-full text-left text-xs">
+            <thead class="border-b border-[#EFEBF5] text-[#6E6A7C] uppercase text-[10px]">
+              <tr>
+                <th class="py-1.5">Aporte Capitalizado</th>
+                <th class="py-1.5 text-right">Piloto ($55K)</th>
+                <th class="py-1.5 text-right">Fase 1 ($135K)</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#EFEBF5] tabular-nums">
+              <tr><td class="py-2.5 font-bold">Fundadores · Precio Software &amp; App</td><td class="py-2.5 text-right font-bold">$85,000 (25,4%)</td><td class="py-2.5 text-right font-bold">$85,000 (20,5%)</td></tr>
+              <tr><td class="py-2.5 font-bold">Fundadores · Licencias RUNLOT &amp; Marca</td><td class="py-2.5 text-right font-bold">$195,000 (58,2%)</td><td class="py-2.5 text-right font-bold">$195,000 (47,0%)</td></tr>
+              <tr class="bg-[#F7F6F9]"><td class="py-2.5 font-extrabold text-[#4A148C]">Subtotal Fundadores (Pre-Money)</td><td class="py-2.5 text-right font-extrabold text-[#4A148C]">$280,000 (83,6%)</td><td class="py-2.5 text-right font-extrabold text-[#4A148C]">$280,000 (67,5%)</td></tr>
+              <tr class="bg-[#FAF6E6]"><td class="py-2.5 font-extrabold text-[#2A0845]">Accionistas Inversionistas (Efectivo)</td><td class="py-2.5 text-right font-extrabold text-[#2A0845]">$55,000 (16,4%)</td><td class="py-2.5 text-right font-extrabold text-[#2A0845]">$135,000 (32,5%)</td></tr>
+              <tr class="bg-[#EFEBF5]"><td class="py-2.5 font-extrabold text-[#2A0845]">TOTAL CAPITAL SOCIAL (POST-MONEY)</td><td class="py-2.5 text-right font-extrabold text-[#2A0845]">$335,000 (100%)</td><td class="py-2.5 text-right font-extrabold text-[#2A0845]">$415,000 (100%)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Columna Derecha: 3 Opciones Claras de Entrada -->
+        <div class="col-span-5 space-y-3">
+          <div class="rounded-[18px] bg-white/10 border border-white/20 p-4 space-y-1">
+            <div class="text-xs font-extrabold uppercase text-[#E6D35C]">Opción A · Equity Directo</div>
+            <p class="text-xs text-purple-100 leading-relaxed"><strong>16,4%</strong> con Tramo Piloto ($55K) o <strong>32,5%</strong> en Fase 1 ($135K) con asiento en junta y dividendos sobre $195K/año EBITDA.</p>
+          </div>
+          <div class="rounded-[18px] bg-white/15 border-2 border-[#E6D35C] p-4 space-y-1">
+            <div class="text-xs font-extrabold uppercase text-[#E6D35C]">Opción B · Revenue Share Preferente</div>
+            <p class="text-xs text-purple-100 leading-relaxed">Inversionista recibe <strong>70% de utilidad neta del lote hasta recuperar 100% del capital</strong>; luego reparto <strong>50/50</strong> (o conversión con 20% desc.).</p>
+          </div>
+          <div class="rounded-[18px] bg-white/10 border border-white/20 p-4 space-y-1">
+            <div class="text-xs font-extrabold uppercase text-purple-200">Opción C · Compra / Licencia SaaS del Software</div>
+            <p class="text-xs text-purple-100 leading-relaxed">En sociedad 100% efectivo, la operadora capitaliza/compra el <strong>Software &amp; App ($85,000)</strong> o paga licencia SaaS ($2,500/mes + $35/u).</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-4 border-t border-white/15 text-xs text-purple-200/85">
+        <span>¿Listo para probar el Kiosco POS y la App Móvil en vivo? Solicita una sesión demostrativa hoy.</span>
+        <span class="font-bold text-[#E6D35C]">13 / 13</span>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- BARRA DE NAVEGACIÓN INTERACTIVA -->
+  <div class="deck-controls">
+    <button onclick="prevSlide()" class="px-3.5 py-1.5 rounded-full bg-[#EFEBF5] hover:bg-[#E4DAF2] text-[#4A148C] font-extrabold text-xs cursor-pointer">← Anterior</button>
+    <span id="slide-indicator" class="text-xs font-extrabold text-[#2A0845] tabular-nums min-w-[64px] text-center">1 / 13</span>
+    <button onclick="nextSlide()" class="px-3.5 py-1.5 rounded-full bg-[#4A148C] hover:bg-[#3B0F70] text-white font-extrabold text-xs cursor-pointer">Siguiente →</button>
+    <button onclick="window.print()" class="px-3.5 py-1.5 rounded-full bg-[#E6D35C] text-[#2A0845] font-extrabold text-xs cursor-pointer">Imprimir / PDF</button>
+    <button onclick="toggleFs()" class="px-3 py-1.5 rounded-full bg-[#2A0845] text-white font-bold text-xs cursor-pointer">⛶</button>
+  </div>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    let idx = 0;
+
+    function showSlide(n) {
+      idx = Math.max(0, Math.min(slides.length - 1, n));
+      slides.forEach((s, i) => s.classList.toggle('active', i === idx));
+      document.getElementById('slide-indicator').textContent = `${idx + 1} / ${slides.length}`;
+    }
+    function nextSlide() { showSlide(idx + 1); }
+    function prevSlide() { showSlide(idx - 1); }
+    function toggleFs() {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+      else document.exitFullscreen?.().catch(() => {});
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); nextSlide(); }
+      if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prevSlide(); }
+      if (e.key === 'Home') showSlide(0);
+      if (e.key === 'End') showSlide(slides.length - 1);
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none">
+  <defs>
+    <linearGradient id="sieteCircleBg" x1="25" y1="20" x2="175" y2="180" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4A148C"/>
+      <stop offset="55%" stop-color="#2A0845"/>
+      <stop offset="100%" stop-color="#1D0533"/>
+    </linearGradient>
+    <linearGradient id="sieteGoldRing" x1="20" y1="15" x2="180" y2="185" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFF29C"/>
+      <stop offset="50%" stop-color="#E6D35C"/>
+      <stop offset="100%" stop-color="#C89F1D"/>
+    </linearGradient>
+    <linearGradient id="sieteScreenGrad" x1="75" y1="68" x2="138" y2="132" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F6E57A"/>
+      <stop offset="55%" stop-color="#E6D35C"/>
+      <stop offset="100%" stop-color="#D4A925"/>
+    </linearGradient>
+    <linearGradient id="sieteMagentaGrad" x1="40" y1="68" x2="88" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#B832D6"/>
+      <stop offset="100%" stop-color="#8E24AA"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Fondo 100% transparente fuera del medallón circular -->
+  <!-- Medallón circular Morado Real con aro Dorado *siete -->
+  <circle cx="100" cy="100" r="88" fill="url(#sieteCircleBg)" stroke="url(#sieteGoldRing)" stroke-width="10"/>
+  <circle cx="100" cy="100" r="81" stroke="#8E24AA" stroke-width="1.5" opacity="0.55"/>
+
+  <!-- Destellos blancos -->
+  <g fill="#FFFFFF">
+    <path d="M72 51 L74.2 56.8 L80 59 L74.2 61.2 L72 67 L69.8 61.2 L64 59 L69.8 56.8 Z"/>
+    <path d="M148 102 L150 107 L155 109 L150 111 L148 116 L146 111 L141 109 L146 107 Z"/>
+    <circle cx="111" cy="147" r="4.5" fill="#EFEBF5"/>
+  </g>
+
+  <!-- Rayo superior dorado -->
+  <path d="M96 31 L110 31 L102 49 L113 49 L89 77 L95 57 L84 57 Z" fill="url(#sieteGoldRing)"/>
+
+  <!-- Pantalla TV izquierda (estilo *siete morado + borde dorado) -->
+  <g>
+    <rect x="31" y="72" width="46" height="31" rx="4.5" fill="url(#sieteMagentaGrad)" stroke="#E6D35C" stroke-width="2.5"/>
+    <path d="M36 77 L46 77 L36 90 Z" fill="#FFFFFF" opacity="0.3"/>
+    <rect x="49" y="103" width="10" height="5" fill="#E6D35C"/>
+    <rect x="41" y="107.5" width="26" height="3.5" rx="1.75" fill="#E6D35C"/>
+  </g>
+
+  <!-- Smartphone inclinado al centro con pantalla dorada y rayo blanco -->
+  <g transform="rotate(38 105 104)">
+    <!-- Borde 3D dorado inferior -->
+    <rect x="76" y="47" width="58" height="114" rx="12" fill="#C89F1D"/>
+    <!-- Cuerpo blanco del smartphone -->
+    <rect x="78" y="45" width="56" height="112" rx="11.5" fill="#FFFFFF" stroke="#2A0845" stroke-width="2.2"/>
+    <!-- Parlante superior -->
+    <rect x="98" y="51" width="16" height="3" rx="1.5" fill="#2A0845"/>
+    <!-- Pantalla dorada *siete -->
+    <rect x="83" y="59" width="46" height="82" rx="3" fill="url(#sieteScreenGrad)" stroke="#2A0845" stroke-width="1.6"/>
+    <!-- Reflejo de cristal -->
+    <path d="M85 61 L104 61 L85 84 Z" fill="#FFFFFF" opacity="0.42"/>
+    <!-- Rayo blanco central en pantalla -->
+    <path d="M111 76 L94 103 L105 103 L99 124 L119 96 L108 96 Z" fill="#FFFFFF"/>
+    <!-- Botón Home -->
+    <circle cx="106" cy="149" r="3.6" fill="#2A0845"/>
+  </g>
+
+  <!-- Ondas Wi-Fi inferiores derechas en dorado *siete -->
+  <g stroke="url(#sieteGoldRing)" stroke-width="5" stroke-linecap="round" fill="none">
+    <path d="M123 128 C134 117 152 117 163 128"/>
+    <path d="M130 137 C137 130 149 130 156 137"/>
+    <path d="M136 146 C140 142 146 142 150 146"/>
+    <circle cx="143" cy="154" r="4" fill="#E6D35C" stroke="none"/>
+  </g>
+</svg>

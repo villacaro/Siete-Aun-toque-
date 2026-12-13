@@ -1,0 +1,905 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AsteriscoSiete *7 — Interfaz Múltiple Multiservicio &amp; EL ARREJUNTAO</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --brand-magenta: #a83c96;
+      --brand-violet: #6252a8;
+      --brand-amber: #f5a623;
+      --brand-amber-dark: #e08e0b;
+      --studio-bg: #e7eaf6;
+    }
+    body {
+      background: linear-gradient(135deg, #eceef8 0%, #e1e5f5 100%);
+      color: #1f2437;
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Inter, Roboto, sans-serif;
+    }
+    .purple-grad {
+      background: linear-gradient(160deg, #b03d96 0%, #7d49a6 52%, #5957ac 100%);
+    }
+    .purple-grad-h {
+      background: linear-gradient(90deg, #b03d96 0%, #6353a8 100%);
+    }
+    .amber-grad {
+      background: linear-gradient(135deg, #fdb833 0%, #f39c12 100%);
+    }
+    .gold-soft-grad {
+      background: linear-gradient(135deg, #fde28a 0%, #f7b733 100%);
+    }
+    .device-card {
+      background: #ffffff;
+      border-radius: 26px;
+      box-shadow: 0 18px 42px -14px rgba(89, 87, 172, 0.24), 0 0 0 1px rgba(99, 83, 168, 0.10);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .hero-phone {
+      border-radius: 38px;
+      box-shadow: 0 26px 60px -15px rgba(72, 52, 130, 0.35), 0 0 0 8px #1e1e26, 0 0 0 10px #8f96b2;
+      overflow: hidden;
+    }
+    .kiosk-touch {
+      transition: transform 0.08s ease, filter 0.12s ease;
+      user-select: none;
+    }
+    .kiosk-touch:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+    .pill-nav-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased m-0 p-0">
+  <div id="app" class="max-w-[1540px] mx-auto p-3 sm:p-5 space-y-4">
+
+    <!-- BARRA DE CONTROL SUPERIOR -->
+    <header class="bg-white/95 backdrop-blur rounded-2xl border border-purple-200/70 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl purple-grad text-white font-black text-lg flex items-center justify-center shadow shrink-0">
+          *7
+        </div>
+        <div class="min-w-0">
+          <div class="font-black text-slate-900 text-sm sm:text-base leading-tight truncate">
+            AsteriscoSiete *7 — Interfaz Múltiple Multiservicio
+          </div>
+          <div class="text-xs text-slate-500 truncate">
+            Combustible • <strong class="text-[#a83c96]">EL ARREJUNTAO</strong> • Recargas &amp; Servicios • Conversor <strong class="text-amber-600">Bs. ⇄ USD</strong> • Billetera QR • Analítica
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="px-3 py-1.5 rounded-full bg-purple-50 border border-purple-200 text-xs font-extrabold text-[#6252a8]">
+          Tasa BCV: Bs. <span id="hdr-bcv">52.45</span>/$
+        </span>
+        <button onclick="setLayout('MULTI')" id="btn-layout-MULTI"
+          class="kiosk-touch px-3.5 py-2 rounded-full text-xs font-extrabold cursor-pointer">
+          🧩 Vista Múltiple (Todos los Servicios)
+        </button>
+        <button onclick="setLayout('FOCUS')" id="btn-layout-FOCUS"
+          class="kiosk-touch px-3.5 py-2 rounded-full text-xs font-extrabold cursor-pointer">
+          🖥️ Modo Kiosco Táctil
+        </button>
+      </div>
+    </header>
+
+    <!-- ESCENARIO PRINCIPAL -->
+    <div id="main-stage"></div>
+
+    <!-- TOAST NOTIFICACIONES WEBSOCKET -->
+    <div id="ws-toast" class="fixed bottom-5 right-5 z-50 hidden max-w-sm rounded-full bg-[#1e1e26] text-white px-5 py-3 shadow-2xl text-xs font-bold border border-purple-400/40"></div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // DATA & ESTADO COMPARTIDO EN TIEMPO REAL ENTRE TODAS LAS PANTALLAS
+    // =========================================================================
+    const ANIMALITOS = [
+      { code: '00', name: 'Ballena', emoji: '🐋' }, { code: '0', name: 'Delfín', emoji: '🐬' },
+      { code: '01', name: 'Carnero', emoji: '🐏' }, { code: '02', name: 'Toro', emoji: '🐂' },
+      { code: '03', name: 'Ciempiés', emoji: '🐛' }, { code: '04', name: 'Alacrán', emoji: '🦂' },
+      { code: '05', name: 'León', emoji: '🦁' }, { code: '06', name: 'Rana', emoji: '🐸' },
+      { code: '07', name: 'Perico', emoji: '🦜' }, { code: '08', name: 'Ratón', emoji: '🐭' },
+      { code: '09', name: 'Águila', emoji: '🦅' }, { code: '10', name: 'Tigre', emoji: '🐯' },
+      { code: '11', name: 'Gato', emoji: '🐱' }, { code: '12', name: 'Caballo', emoji: '🐴' },
+      { code: '13', name: 'Mono', emoji: '🐒' }, { code: '14', name: 'Paloma', emoji: '🕊️' },
+      { code: '15', name: 'Zorro', emoji: '🦊' }, { code: '16', name: 'Oso', emoji: '🐻' },
+      { code: '17', name: 'Pavo', emoji: '🦃' }, { code: '18', name: 'Burro', emoji: '🫏' },
+      { code: '19', name: 'Chivo', emoji: '🐐' }, { code: '20', name: 'Cochino', emoji: '🐷' },
+      { code: '21', name: 'Gallo', emoji: '🐓' }, { code: '22', name: 'Camello', emoji: '🐪' },
+      { code: '23', name: 'Cebra', emoji: '🦓' }, { code: '24', name: 'Iguana', emoji: '🦎' },
+      { code: '25', name: 'Gallina', emoji: '🐔' }, { code: '26', name: 'Vaca', emoji: '🐄' },
+      { code: '27', name: 'Perro', emoji: '🐕' }, { code: '28', name: 'Zamuro', emoji: '🦅' },
+      { code: '29', name: 'Elefante', emoji: '🐘' }, { code: '30', name: 'Caimán', emoji: '🐊' },
+      { code: '31', name: 'Lapa', emoji: '🦫' }, { code: '32', name: 'Ardilla', emoji: '🐿️' },
+      { code: '33', name: 'Pescado', emoji: '🐟' }, { code: '34', name: 'Venado', emoji: '🦌' },
+      { code: '35', name: 'Jirafa', emoji: '🦒' }, { code: '36', name: 'Culebra', emoji: '🐍' }
+    ];
+
+    const DRAW_HOURS = ['10:00 AM', '12:00 PM', '01:00 PM', '04:00 PM', '06:00 PM', '07:00 PM'];
+
+    const PROVIDERS = [
+      { code: 'MOVISTAR', name: 'Movistar', desc: 'Recarga / Postpago', icon: '📶' },
+      { code: 'DIGITEL', name: 'Digitel', desc: 'Recarga 4G LTE', icon: '📱' },
+      { code: 'MOVILNET', name: 'Movilnet', desc: 'Prepago / Datos', icon: '📡' },
+      { code: 'SIMPLETV', name: 'SimpleTV', desc: 'Televisión Satelital', icon: '📺' },
+      { code: 'INTER', name: 'Inter Fibra', desc: 'Internet / Cable', icon: '🌐' },
+      { code: 'CORPOELEC', name: 'Corpoelec', desc: 'Servicio Eléctrico', icon: '⚡' }
+    ];
+
+    const state = {
+      layout: 'MULTI', // MULTI (todas las pantallas a la vez) | FOCUS (pantalla táctil ampliada)
+      focusScreen: 'ARREJUNTAO', // HUB | FUEL | ARREJUNTAO | SERVICES | WALLET | ANALYTICS
+      bcvRate: 52.45,
+      stationName: 'E/S Las Mercedes',
+      kioskId: 'KIOSK-CCS-001',
+      linkedUser: {
+        userId: 'usr-demo-001',
+        fullName: 'Carlos Mendoza',
+        phone: '+58 412-555-4821',
+        balanceBs: 14025.40
+      },
+      // Combustible (con monto en Bs. editable)
+      fuelPump: 3,
+      fuelType: 'GASOLINA_95',
+      fuelAmountBs: 786.75,
+      // Lotería EL ARREJUNTAO (con monto en Bs. editable)
+      arrejuntaoMode: 'ANIMALITOS', // ANIMALITOS | TRIPLE
+      selectedAnimals: ['05', '10', '21'],
+      tripleNumber: '742',
+      drawHour: '01:00 PM',
+      betAmountBs: 100.00,
+      // Servicios y Recargas (con Circuit Breaker y monto en Bs. editable)
+      serviceProvider: 'MOVISTAR',
+      serviceAccount: '04145558901',
+      serviceAmountBs: 250.00,
+      providerHealth: {
+        MOVISTAR: true, DIGITEL: true, MOVILNET: true,
+        SIMPLETV: true, INTER: true, CORPOELEC: true
+      },
+      // Pago seleccionado
+      paymentMethod: 'WALLET_BALANCE', // WALLET_BALANCE | PAGO_MOVIL_C2P | PINPAD_CARD | CRYPTO_USDT
+      // Último comprobante QR emitido
+      lastTicket: null,
+      // Historial de transacciones compartidas
+      transactions: [
+        { id: 'ARJ-882104', date: 'Hoy 08:25', category: 'EL ARREJUNTAO', detail: '05 León + 12 Caballo (01:00 PM)', method: 'Billetera *7', amountBs: 100.00, credit: false },
+        { id: 'AS7-104312', date: 'Hoy 08:18', category: 'COMBUSTIBLE', detail: 'Surtidor #2 • Gasolina 95 (40 L)', method: 'PIN Pad PCI', amountBs: 1049.00, credit: false },
+        { id: 'SRV-551902', date: 'Hoy 08:10', category: 'MOVISTAR', detail: 'Recarga 04145558901', method: 'Pago Móvil C2P', amountBs: 262.25, credit: false },
+        { id: 'WLT-900112', date: 'Hoy 08:02', category: 'RECARGA APP', detail: 'Abono Pago Móvil C2P', method: 'Bancaribe C2P', amountBs: 5000.00, credit: true }
+      ]
+    };
+
+    // =========================================================================
+    // HELPERS
+    // =========================================================================
+    function fmtBs(n) {
+      return Number(n || 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function bsToUsd(bs) {
+      return Number((Number(bs || 0) / state.bcvRate).toFixed(2));
+    }
+
+    function buildQrSvg(seedStr, size = 112) {
+      const cells = 21;
+      let hash = 2166136261;
+      for (let i = 0; i < seedStr.length; i++) {
+        hash ^= seedStr.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+      }
+      const rects = [];
+      const isFinder = (r, c) =>
+        (r < 7 && c < 7) || (r < 7 && c >= cells - 7) || (r >= cells - 7 && c < 7);
+      for (let r = 0; r < cells; r++) {
+        for (let c = 0; c < cells; c++) {
+          let dark = false;
+          if (isFinder(r, c)) {
+            const lr = r >= cells - 7 ? r - (cells - 7) : r;
+            const lc = c >= cells - 7 ? c - (cells - 7) : c;
+            dark = lr === 0 || lr === 6 || lc === 0 || lc === 6 || (lr >= 2 && lr <= 4 && lc >= 2 && lc <= 4);
+          } else {
+            dark = Math.abs(Math.imul(hash ^ (r * 31 + c * 17), 2654435761)) % 7 < 3;
+          }
+          if (dark) rects.push(`<rect x="${c + 1}" y="${r + 1}" width="1" height="1" fill="#4c3d8c"/>`);
+        }
+      }
+      return `<svg viewBox="0 0 ${cells + 2} ${cells + 2}" width="${size}" height="${size}" class="rounded-xl bg-white p-1 border border-purple-200">${rects.join('')}</svg>`;
+    }
+
+    let toastT = null;
+    function showToast(msg) {
+      const el = document.getElementById('ws-toast');
+      if (!el) return;
+      el.innerHTML = `<div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span><span>${msg}</span></div>`;
+      el.classList.remove('hidden');
+      clearTimeout(toastT);
+      toastT = setTimeout(() => el.classList.add('hidden'), 3600);
+    }
+
+    function getArrejuntaoInfo() {
+      if (state.arrejuntaoMode === 'TRIPLE') {
+        return {
+          mult: 600,
+          modality: 'TRIPLE ARREJUNTAO',
+          prizeBs: state.betAmountBs * 600,
+          summary: `Triple #${state.tripleNumber}`
+        };
+      }
+      const n = state.selectedAnimals.length;
+      const mult = n >= 3 ? 450 : n === 2 ? 120 : 30;
+      const modality = n >= 3 ? 'SÚPER ARREJUNTAO (3)' : n === 2 ? 'DOBLE (2)' : 'DIRECTO (1)';
+      const summary = state.selectedAnimals.map(c => {
+        const a = ANIMALITOS.find(x => x.code === c);
+        return a ? `${a.code} ${a.emoji} ${a.name}` : c;
+      }).join(' + ');
+      return { mult, modality, prizeBs: state.betAmountBs * mult, summary: summary || 'Elige 1–3' };
+    }
+
+    // =========================================================================
+    // ACCIONES INTERACTIVAS EN VIVO
+    // =========================================================================
+    function setLayout(mode) {
+      state.layout = mode;
+      render();
+    }
+
+    function openScreen(scr) {
+      state.focusScreen = scr;
+      state.layout = 'FOCUS';
+      render();
+    }
+
+    function updateBsField(field, value) {
+      const num = parseFloat(value);
+      const safe = !isNaN(num) && num >= 0 ? num : 0;
+      state[field] = safe;
+
+      // Actualizar contadores live sin perder el foco del input
+      if (field === 'fuelAmountBs') {
+        const u = document.getElementById('fuel-usd-live');
+        const l = document.getElementById('fuel-liters-live');
+        if (u) u.textContent = `$${bsToUsd(safe).toFixed(2)} USD`;
+        if (l) l.textContent = `~${(bsToUsd(safe) * 2).toFixed(1)} Litros`;
+      } else if (field === 'betAmountBs') {
+        const info = getArrejuntaoInfo();
+        const p = document.getElementById('arj-prize-live');
+        const u = document.getElementById('arj-usd-live');
+        if (p) p.textContent = `Bs. ${fmtBs(info.prizeBs)}`;
+        if (u) u.textContent = `$${bsToUsd(safe).toFixed(2)} USD`;
+      } else if (field === 'serviceAmountBs') {
+        const u = document.getElementById('srv-usd-live');
+        if (u) u.textContent = `$${bsToUsd(safe).toFixed(2)} USD`;
+      }
+    }
+
+    function toggleAnimal(code) {
+      const i = state.selectedAnimals.indexOf(code);
+      if (i >= 0) state.selectedAnimals.splice(i, 1);
+      else {
+        if (state.selectedAnimals.length >= 3) state.selectedAnimals.shift();
+        state.selectedAnimals.push(code);
+      }
+      render();
+    }
+
+    function randomArrejuntao() {
+      if (state.arrejuntaoMode === 'ANIMALITOS') {
+        const s = new Set();
+        while (s.size < 3) s.add(ANIMALITOS[Math.floor(Math.random() * ANIMALITOS.length)].code);
+        state.selectedAnimals = Array.from(s);
+      } else {
+        state.tripleNumber = String(Math.floor(100 + Math.random() * 900));
+      }
+      render();
+    }
+
+    function toggleProvider(code) {
+      state.providerHealth[code] = !state.providerHealth[code];
+      showToast(`Circuit Breaker: ${code} ${state.providerHealth[code] ? 'ONLINE' : 'DESHABILITADO (DOWN)'}`);
+      render();
+    }
+
+    function setBcvRate(val) {
+      const n = parseFloat(val);
+      if (!isNaN(n) && n > 0) {
+        state.bcvRate = Number(n.toFixed(2));
+        document.getElementById('hdr-bcv').textContent = state.bcvRate.toFixed(2);
+        showToast(`Tasa BCV actualizada a Bs. ${state.bcvRate.toFixed(2)}/$ en todas las pantallas`);
+        render();
+      }
+    }
+
+    function executeTransaction(type) {
+      let amountBs = 0, category = '', detail = '', prefix = 'AS7', extra = '';
+
+      if (type === 'FUEL') {
+        amountBs = state.fuelAmountBs;
+        category = 'COMBUSTIBLE';
+        detail = `Surtidor #${state.fuelPump} • ${state.fuelType.replace('_', ' ')} (~${(bsToUsd(amountBs)*2).toFixed(1)} L)`;
+        extra = 'QR válido para operador de pista';
+      } else if (type === 'ARREJUNTAO') {
+        if (state.arrejuntaoMode === 'ANIMALITOS' && state.selectedAnimals.length === 0) {
+          showToast('Selecciona al menos 1 animalito en EL ARREJUNTAO');
+          return;
+        }
+        const info = getArrejuntaoInfo();
+        amountBs = state.betAmountBs;
+        category = 'EL ARREJUNTAO';
+        prefix = 'ARJ';
+        detail = `${info.summary} • Sorteo ${state.drawHour}`;
+        extra = `Premio Potencial: Bs. ${fmtBs(info.prizeBs)} (x${info.mult})`;
+      } else if (type === 'SERVICES') {
+        if (!state.providerHealth[state.serviceProvider]) {
+          showToast(`Operadora ${state.serviceProvider} temporalmente deshabilitada`);
+          return;
+        }
+        amountBs = state.serviceAmountBs;
+        category = state.serviceProvider;
+        prefix = 'SRV';
+        detail = `${state.serviceProvider} • ${state.serviceAccount}`;
+        extra = 'Acreditado con Idempotency-Key';
+      }
+
+      if (amountBs <= 0) {
+        showToast('Coloca un monto mayor a Bs. 0,00');
+        return;
+      }
+
+      if (state.paymentMethod === 'WALLET_BALANCE') {
+        if (state.linkedUser.balanceBs < amountBs) {
+          showToast('Saldo insuficiente en Billetera *7 — cambia a Pago Móvil o PIN Pad');
+          return;
+        }
+        state.linkedUser.balanceBs = Number((state.linkedUser.balanceBs - amountBs).toFixed(2));
+      }
+
+      const code = `${prefix}-${Math.floor(100000 + Math.random() * 899999)}`;
+      const time = new Date().toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' });
+      const methodLabels = {
+        WALLET_BALANCE: 'Billetera *7',
+        PAGO_MOVIL_C2P: 'Pago Móvil C2P',
+        PINPAD_CARD: 'PIN Pad PCI',
+        CRYPTO_USDT: 'USDT / Zelle'
+      };
+
+      state.transactions.unshift({
+        id: code,
+        date: `Hoy ${time}`,
+        category,
+        detail,
+        method: methodLabels[state.paymentMethod],
+        amountBs,
+        credit: false
+      });
+
+      state.lastTicket = { code, category, detail, amountBs, method: methodLabels[state.paymentMethod], extra, time };
+      showToast(`✓ ${category} aprobado por Bs. ${fmtBs(amountBs)} • Ticket ${code}`);
+      render();
+    }
+
+    // Barra de estado superior estilo teléfono (10:30 AM • 100%)
+    function statusBar(dark = false) {
+      return `
+        <div class="px-4 pt-2.5 pb-1 flex items-center justify-between text-[10px] font-bold ${dark ? 'text-white/90' : 'text-slate-600'}">
+          <span>● ● ● 4G</span>
+          <span>10:30 AM</span>
+          <span>100% 🔋</span>
+        </div>
+      `;
+    }
+
+    // Barra inferior circular estilo la imagen de referencia (+ | Card | User | Settings | ...)
+    function bottomBar(activeKey, purpleStyle = false) {
+      const items = [
+        { k: 'HUB', icon: '＋', title: 'Menú' },
+        { k: 'FUEL', icon: '⛽', title: 'Combustible' },
+        { k: 'ARREJUNTAO', icon: '🎰', title: 'El Arrejuntao' },
+        { k: 'SERVICES', icon: '📱', title: 'Servicios' },
+        { k: 'ANALYTICS', icon: '📊', title: 'Resumen' }
+      ];
+      return `
+        <div class="mt-auto px-3 py-2.5 flex items-center justify-around border-t ${purpleStyle ? 'border-white/15 bg-black/10' : 'border-slate-100 bg-white'}">
+          ${items.map(it => {
+            const act = activeKey === it.k;
+            const cls = purpleStyle
+              ? (act ? 'bg-white text-[#6252a8] shadow' : 'bg-white/20 text-white')
+              : (act ? 'purple-grad text-white shadow' : 'bg-slate-100 text-slate-600');
+            return `<button onclick="openScreen('${it.k}')" title="${it.title}" class="kiosk-touch pill-nav-btn font-black cursor-pointer ${cls}">${it.icon}</button>`;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // LAS 7 PANTALLAS DEL SISTEMA MÚLTIPLE (FIEL A LA PALETA MORADO + DORADO)
+    // =========================================================================
+
+    // 1. PANTALLA SPLASH / ACCESO QR (Igual al teléfono grande de la izquierda)
+    function screenSplash() {
+      return `
+        <div class="hero-phone purple-grad text-white flex flex-col justify-between min-h-[540px]">
+          ${statusBar(true)}
+          <div class="px-6 py-6 flex-1 flex flex-col items-center justify-center text-center">
+            <div class="text-xs font-extrabold uppercase tracking-[0.22em] text-white/80">ESTACIÓN MULTISERVICIO</div>
+            <div class="text-2xl font-black tracking-wide mt-1">ASTERISCO *7</div>
+
+            <div class="my-6 w-24 h-24 rounded-3xl bg-white/15 border-2 border-white/30 flex items-center justify-center shadow-inner">
+              <span class="text-5xl font-black text-white">*7</span>
+            </div>
+
+            <div class="bg-white/15 rounded-2xl p-3 border border-white/20 mb-4">
+              <div class="text-[11px] font-bold text-amber-200 mb-1.5">Escanea con tu App Móvil (QR TTL 120s)</div>
+              <div class="flex justify-center">${buildQrSvg('KIOSK-CCS-001-' + state.bcvRate, 116)}</div>
+            </div>
+
+            <p class="text-xs text-white/85 leading-relaxed max-w-[220px]">
+              Combustible, <strong>EL ARREJUNTAO</strong>, recargas y pagos en <strong>Bolívares (Bs.)</strong> sincronizados en tiempo real.
+            </p>
+
+            <button onclick="openScreen('ARREJUNTAO')"
+              class="kiosk-touch mt-5 w-full amber-grad text-white font-black py-3 rounded-xl text-xs uppercase tracking-wider shadow-lg cursor-pointer">
+              COMENZAR • EL ARREJUNTAO
+            </button>
+          </div>
+          <div class="pb-3 text-center text-[10px] text-white/70 font-semibold">${state.stationName} • ${state.kioskId}</div>
+        </div>
+      `;
+    }
+
+    // 2. PANTALLA HUB MENÚ MULTISERVICIO (Igual a la tarjeta 3 de la fila superior)
+    function screenHub() {
+      const menu = [
+        { k: 'FUEL', label: '⛽ Pago de Combustible (Bs.)', sub: `Surtidor #${state.fuelPump}` },
+        { k: 'ARREJUNTAO', label: '🎰 Lotería EL ARREJUNTAO', sub: 'Animalitos x450 • Triple x600' },
+        { k: 'SERVICES', label: '📱 Recargas Telefónicas', sub: 'Movistar • Digitel • Movilnet' },
+        { k: 'SERVICES', label: '📺 TV, Internet & Servicios', sub: 'SimpleTV • Inter • Corpoelec' },
+        { k: 'WALLET', label: '💳 Billetera & Tarjetas *7', sub: 'Pago Móvil C2P • PIN Pad • USDT' },
+        { k: 'ANALYTICS', label: '📊 Conciliación & Tasa BCV', sub: `Bs. ${state.bcvRate.toFixed(2)} / USD` }
+      ];
+      return `
+        <div class="device-card">
+          ${statusBar(false)}
+          <div class="px-4 pt-2 pb-3 flex items-center justify-between">
+            <div class="flex items-center gap-2 min-w-0">
+              <div class="w-8 h-8 rounded-full purple-grad text-white font-black text-xs flex items-center justify-center shrink-0">CM</div>
+              <div class="min-w-0">
+                <div class="text-xs font-extrabold text-slate-900 truncate">${state.linkedUser.fullName}</div>
+                <div class="text-[10px] text-slate-400 truncate">${state.stationName}</div>
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-[10px] text-slate-400 font-bold">Saldo</div>
+              <div class="text-sm font-black text-[#f39c12]">Bs. ${fmtBs(state.linkedUser.balanceBs)}</div>
+            </div>
+          </div>
+
+          <div class="px-3 pb-3 flex-1 flex flex-col">
+            <div class="rounded-2xl overflow-hidden purple-grad divide-y divide-white/20 shadow-sm">
+              ${menu.map(m => `
+                <button onclick="openScreen('${m.k}')"
+                  class="kiosk-touch w-full px-3.5 py-2.5 text-left text-white hover:bg-white/10 flex items-center justify-between cursor-pointer">
+                  <div>
+                    <div class="text-xs font-extrabold leading-tight">${m.label}</div>
+                    <div class="text-[10px] text-white/75">${m.sub}</div>
+                  </div>
+                  <span class="text-amber-300 font-black text-xs">›</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+          ${bottomBar('HUB', false)}
+        </div>
+      `;
+    }
+
+    // 3. PANTALLA COMBUSTIBLE + CONVERSOR BS. ⇄ USD (Igual a la tarjeta conversor USD/UAH abajo-derecha)
+    function screenFuelConverter() {
+      const liters = (bsToUsd(state.fuelAmountBs) * 2).toFixed(1);
+      return `
+        <div class="device-card">
+          ${statusBar(false)}
+          <div class="px-4 pt-1 pb-2.5">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-black text-slate-800">⛽ Combustible • Surtidor</span>
+              <span class="text-[10px] font-extrabold text-[#a83c96] bg-purple-50 px-2 py-0.5 rounded-full">Isla ${Math.ceil(state.fuelPump/2)}</span>
+            </div>
+            <!-- Selector visual Surtidor 1..6 + Tipo -->
+            <div class="grid grid-cols-6 gap-1 mb-2">
+              ${[1,2,3,4,5,6].map(n => `
+                <button onclick="state.fuelPump=${n}; render();"
+                  class="kiosk-touch py-1 rounded-lg text-[11px] font-black border cursor-pointer ${state.fuelPump === n ? 'purple-grad text-white border-transparent' : 'bg-slate-50 text-slate-700 border-slate-200'}">#${n}</button>
+              `).join('')}
+            </div>
+            <div class="grid grid-cols-3 gap-1">
+              ${[['GASOLINA_95','95 Oct'],['GASOLINA_91','91 Oct'],['GASOIL_DIESEL','Gasoil']].map(([k,l]) => `
+                <button onclick="state.fuelType='${k}'; render();"
+                  class="kiosk-touch py-1 rounded-lg text-[10px] font-extrabold border cursor-pointer ${state.fuelType === k ? 'amber-grad text-white border-transparent' : 'bg-white text-slate-600 border-slate-200'}">${l}</button>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Bloque Púrpura Conversor Monto en Bs. ⇄ USD BCV -->
+          <div class="purple-grad text-white p-4 flex-1 flex flex-col justify-between space-y-2.5">
+            <div class="flex items-center justify-between text-[10px] text-white/80 font-bold">
+              <span>1 USD = Bs. ${state.bcvRate.toFixed(2)} (BCV)</span>
+              <span id="fuel-liters-live" class="text-amber-300 font-black">~${liters} Litros</span>
+            </div>
+
+            <div>
+              <label class="text-[10px] uppercase font-bold text-white/80">Colocar Monto en Bolívares (Bs.)</label>
+              <div class="relative mt-1 flex items-center">
+                <span class="absolute left-3 text-sm font-black text-amber-300">Bs.</span>
+                <input type="number" step="10" min="1" value="${state.fuelAmountBs}"
+                  oninput="updateBsField('fuelAmountBs', this.value)"
+                  class="w-full rounded-xl bg-white/15 border border-white/30 focus:border-amber-300 focus:outline-none pl-10 pr-3 py-2 text-lg font-black text-white" />
+              </div>
+              <div class="flex items-center justify-between mt-1.5 text-[11px]">
+                <span class="text-white/75">Equivalente Ref.</span>
+                <strong id="fuel-usd-live" class="text-amber-300 font-black">$${bsToUsd(state.fuelAmountBs).toFixed(2)} USD</strong>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-4 gap-1">
+              ${[250, 500, 1000, 1500].map(v => `
+                <button onclick="state.fuelAmountBs=${v}; render();"
+                  class="kiosk-touch py-1 rounded-lg text-[10px] font-extrabold cursor-pointer ${Number(state.fuelAmountBs) === v ? 'bg-amber-400 text-slate-950' : 'bg-white/15 text-white'}">Bs.${v}</button>
+              `).join('')}
+            </div>
+
+            <button onclick="executeTransaction('FUEL')"
+              class="kiosk-touch w-full amber-grad text-white font-black py-2.5 rounded-xl text-xs shadow cursor-pointer">
+              PAGAR COMBUSTIBLE • Bs. ${fmtBs(state.fuelAmountBs)}
+            </button>
+          </div>
+          ${bottomBar('FUEL', true)}
+        </div>
+      `;
+    }
+
+    // 4. PANTALLA LOTERÍA "EL ARREJUNTAO" (Estilo Calendario Morado + Apuesta en Bs.)
+    function screenArrejuntao(expanded = false) {
+      const info = getArrejuntaoInfo();
+      const animalsToShow = expanded ? ANIMALITOS : ANIMALITOS.slice(0, 16);
+      return `
+        <div class="device-card">
+          ${statusBar(false)}
+          <div class="px-4 pt-1 pb-2 flex items-center justify-between">
+            <div>
+              <div class="text-xs font-black text-[#a83c96]">🎰 EL ARREJUNTAO</div>
+              <div class="text-[10px] text-slate-500 font-bold">${info.modality} • Premio <strong id="arj-prize-live" class="text-[#f39c12]">Bs. ${fmtBs(info.prizeBs)}</strong></div>
+            </div>
+            <button onclick="randomArrejuntao()" class="kiosk-touch px-2.5 py-1 rounded-full amber-grad text-white text-[10px] font-black cursor-pointer">🎲 Azar</button>
+          </div>
+
+          <!-- Bloque Morado estilo Calendario de Sorteos + Parrilla Animalitos -->
+          <div class="mx-3 mb-2 rounded-2xl purple-grad p-3 text-white space-y-2">
+            <div class="flex items-center justify-between">
+              <div class="flex gap-1">
+                <button onclick="state.arrejuntaoMode='ANIMALITOS'; render();"
+                  class="kiosk-touch px-2 py-0.5 rounded-full text-[10px] font-black cursor-pointer ${state.arrejuntaoMode==='ANIMALITOS' ? 'bg-amber-400 text-slate-950' : 'bg-white/20 text-white'}">Animalitos x450</button>
+                <button onclick="state.arrejuntaoMode='TRIPLE'; render();"
+                  class="kiosk-touch px-2 py-0.5 rounded-full text-[10px] font-black cursor-pointer ${state.arrejuntaoMode==='TRIPLE' ? 'bg-amber-400 text-slate-950' : 'bg-white/20 text-white'}">Triple x600</button>
+              </div>
+              <span class="text-[10px] font-extrabold text-amber-200">${state.drawHour}</span>
+            </div>
+
+            <!-- Horarios -->
+            <div class="grid grid-cols-3 gap-1">
+              ${DRAW_HOURS.map(h => `
+                <button onclick="state.drawHour='${h}'; render();"
+                  class="kiosk-touch py-0.5 rounded-md text-[9px] font-extrabold cursor-pointer ${state.drawHour===h ? 'bg-amber-400 text-slate-950' : 'bg-white/15 text-white/90'}">${h}</button>
+              `).join('')}
+            </div>
+
+            ${state.arrejuntaoMode === 'ANIMALITOS' ? `
+              <div class="grid ${expanded ? 'grid-cols-6' : 'grid-cols-4'} gap-1 max-h-[160px] overflow-y-auto pr-0.5">
+                ${animalsToShow.map(a => {
+                  const act = state.selectedAnimals.includes(a.code);
+                  return `
+                    <button onclick="toggleAnimal('${a.code}')"
+                      class="kiosk-touch rounded-lg py-1 px-0.5 flex flex-col items-center cursor-pointer ${act ? 'bg-amber-400 text-slate-950 font-black shadow' : 'bg-white/15 text-white hover:bg-white/25'}">
+                      <span class="text-sm leading-none">${a.emoji}</span>
+                      <span class="text-[10px] font-black leading-tight">${a.code}</span>
+                      <span class="text-[8px] truncate w-full text-center">${a.name}</span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            ` : `
+              <div class="bg-white/15 rounded-xl p-2.5 text-center space-y-1.5">
+                <div class="text-[10px] font-bold text-white/80">Ingresa tu Triple de la Suerte (000–999)</div>
+                <input type="text" maxlength="3" value="${state.tripleNumber}"
+                  oninput="state.tripleNumber=this.value.replace(/\\D/g,'').slice(0,3);"
+                  class="w-28 text-center font-mono text-2xl font-black rounded-xl bg-white text-[#6252a8] py-1" />
+              </div>
+            `}
+          </div>
+
+          <!-- CAMPO EDITABLE DE MONTO EN BOLÍVARES (Bs.) -->
+          <div class="px-3 pb-3 space-y-2">
+            <div class="rounded-xl bg-purple-50 border border-purple-200 p-2.5">
+              <div class="flex items-center justify-between text-[10px] font-extrabold text-[#6252a8] mb-1">
+                <span>MONTO APUESTA EN BS.</span>
+                <span id="arj-usd-live">$${bsToUsd(state.betAmountBs).toFixed(2)} USD</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <div class="relative flex-1 flex items-center">
+                  <span class="absolute left-2.5 text-xs font-black text-[#a83c96]">Bs.</span>
+                  <input type="number" min="1" step="10" value="${state.betAmountBs}"
+                    oninput="updateBsField('betAmountBs', this.value)"
+                    class="w-full rounded-lg border border-purple-300 bg-white pl-9 pr-2 py-1.5 text-sm font-black text-slate-900 focus:border-amber-500 focus:outline-none" />
+                </div>
+                ${[50, 100, 250].map(v => `
+                  <button onclick="state.betAmountBs=${v}; render();"
+                    class="kiosk-touch px-2 py-1.5 rounded-lg text-[10px] font-black cursor-pointer ${Number(state.betAmountBs)===v ? 'purple-grad text-white' : 'bg-white border border-purple-200 text-slate-700'}">${v}</button>
+                `).join('')}
+              </div>
+            </div>
+
+            <button onclick="executeTransaction('ARREJUNTAO')"
+              class="kiosk-touch w-full amber-grad text-white font-black py-2.5 rounded-xl text-xs shadow cursor-pointer">
+              JUGAR EL ARREJUNTAO • Bs. ${fmtBs(state.betAmountBs)}
+            </button>
+          </div>
+          ${bottomBar('ARREJUNTAO', false)}
+        </div>
+      `;
+    }
+
+    // 5. PANTALLA SERVICIOS & RECARGAS CON SWITCHES CIRCUIT BREAKER (Igual a la tarjeta header naranja con toggles)
+    function screenServices() {
+      return `
+        <div class="device-card">
+          <div class="amber-grad text-white">
+            ${statusBar(true)}
+            <div class="px-4 pb-3 pt-1">
+              <div class="text-xs font-black">📱 Servicios &amp; Recargas</div>
+              <div class="text-[10px] text-white/90">Activa/desactiva operadoras (Circuit Breaker)</div>
+            </div>
+          </div>
+
+          <div class="p-3 space-y-2 flex-1">
+            <!-- Lista de operadoras con toggle switch dorado igual a la imagen -->
+            <div class="space-y-1.5 max-h-[165px] overflow-y-auto pr-0.5">
+              ${PROVIDERS.map(p => {
+                const healthy = state.providerHealth[p.code];
+                const selected = state.serviceProvider === p.code;
+                return `
+                  <div class="flex items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 ${selected && healthy ? 'border-[#a83c96] bg-purple-50/70' : 'border-slate-100 bg-white'}">
+                    <button onclick="if(${healthy}){state.serviceProvider='${p.code}'; render();}" class="flex-1 text-left cursor-pointer ${healthy ? '' : 'opacity-40 line-through'}">
+                      <div class="text-xs font-extrabold text-slate-800">${p.icon} ${p.name}</div>
+                      <div class="text-[9px] text-slate-400">${healthy ? p.desc : 'FUERA DE LÍNEA'}</div>
+                    </button>
+                    <button onclick="toggleProvider('${p.code}')" title="Toggle Circuit Breaker"
+                      class="w-9 h-5 rounded-full p-0.5 transition cursor-pointer flex items-center ${healthy ? 'bg-[#f5a623] justify-end' : 'bg-slate-300 justify-start'}">
+                      <span class="w-4 h-4 rounded-full bg-white shadow"></span>
+                    </button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <!-- Teléfono / Contrato + Monto Editable en Bs. -->
+            <div class="rounded-xl bg-slate-50 border border-slate-200 p-2.5 space-y-1.5">
+              <input type="text" value="${state.serviceAccount}"
+                oninput="state.serviceAccount=this.value;"
+                placeholder="Teléfono / Contrato"
+                class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs font-black text-[#6252a8]" />
+              <div class="flex items-center justify-between text-[10px] font-extrabold text-slate-500">
+                <span>MONTO EN BS.</span>
+                <span id="srv-usd-live" class="text-[#a83c96]">$${bsToUsd(state.serviceAmountBs).toFixed(2)} USD</span>
+              </div>
+              <div class="relative flex items-center">
+                <span class="absolute left-2.5 text-xs font-black text-[#f39c12]">Bs.</span>
+                <input type="number" min="1" step="10" value="${state.serviceAmountBs}"
+                  oninput="updateBsField('serviceAmountBs', this.value)"
+                  class="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-2 py-1.5 text-sm font-black text-slate-900" />
+              </div>
+            </div>
+
+            <button onclick="executeTransaction('SERVICES')"
+              class="kiosk-touch w-full purple-grad text-white font-black py-2.5 rounded-xl text-xs shadow cursor-pointer">
+              RECARGAR ${state.serviceProvider} • Bs. ${fmtBs(state.serviceAmountBs)}
+            </button>
+          </div>
+          ${bottomBar('SERVICES', false)}
+        </div>
+      `;
+    }
+
+    // 6. PANTALLA TARJETAS & MÉTODOS DE PAGO (Igual a la tarjeta 5 superior: Header Naranja + Tarjeta Morada + Tarjeta Dorada)
+    function screenWalletCards() {
+      const methods = [
+        { k: 'WALLET_BALANCE', title: 'BILLETERA *7', sub: `Bs. ${fmtBs(state.linkedUser.balanceBs)}`, style: 'purple-grad text-white' },
+        { k: 'PAGO_MOVIL_C2P', title: 'PAGO MÓVIL C2P', sub: 'Validación Webhook Bancaria', style: 'gold-soft-grad text-slate-900' },
+        { k: 'PINPAD_CARD', title: 'TARJETA PIN PAD', sub: 'Débito / Crédito / NFC (PCI)', style: 'bg-slate-900 text-white' },
+        { k: 'CRYPTO_USDT', title: 'USDT / ZELLE', sub: 'Confirmación Digital', style: 'bg-purple-100 text-[#6252a8]' }
+      ];
+      return `
+        <div class="device-card">
+          <div class="amber-grad text-white">
+            ${statusBar(true)}
+            <div class="px-4 pb-3 pt-1 flex items-center justify-between">
+              <span class="text-xs font-bold">Saldo Activo</span>
+              <span class="text-lg font-black">Bs. ${fmtBs(state.linkedUser.balanceBs)}</span>
+            </div>
+          </div>
+
+          <div class="p-3.5 space-y-2.5 flex-1">
+            <div class="text-[11px] font-extrabold text-slate-500 uppercase">Método de Pago Activo</div>
+            ${methods.map(m => {
+              const sel = state.paymentMethod === m.k;
+              return `
+                <button onclick="state.paymentMethod='${m.k}'; showToast('Método activo: ${m.title}'); render();"
+                  class="kiosk-touch w-full rounded-2xl p-3 text-left ${m.style} ${sel ? 'ring-2 ring-offset-2 ring-[#a83c96] shadow-md' : 'opacity-80'} cursor-pointer">
+                  <div class="flex items-center justify-between">
+                    <span class="text-[10px] font-extrabold uppercase opacity-80">${sel ? '✓ SELECCIONADO' : 'TOCAR PARA USAR'}</span>
+                    <span class="text-xs font-black">CARD</span>
+                  </div>
+                  <div class="text-sm font-black mt-1">${m.title}</div>
+                  <div class="text-[11px] font-bold opacity-85 mt-0.5">${m.sub}</div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+          ${bottomBar('WALLET', false)}
+        </div>
+      `;
+    }
+
+    // 7. PANTALLA ANALÍTICA, CONCILIACIÓN & MOVIMIENTOS (Igual a la tarjeta 4 Donut + Tarjeta 6 Movimientos Morados)
+    function screenAnalyticsAndLedger() {
+      const sales = state.transactions.filter(t => !t.credit);
+      const totalBs = sales.reduce((a, b) => a + b.amountBs, 0);
+      const arjPct = totalBs > 0
+        ? Math.round((sales.filter(t => t.category === 'EL ARREJUNTAO').reduce((a, b) => a + b.amountBs, 0) / totalBs) * 100)
+        : 63;
+
+      return `
+        <div class="device-card">
+          ${statusBar(false)}
+          <div class="px-4 pt-1 pb-2 flex items-center justify-between">
+            <span class="text-xs font-extrabold text-slate-700">📊 Conciliación</span>
+            <span class="text-sm font-black text-[#f39c12]">Bs. ${fmtBs(totalBs)}</span>
+          </div>
+
+          <!-- Bloque Morado con Donut + KPIs Dorados + Lista de Transacciones -->
+          <div class="purple-grad text-white p-3.5 flex-1 flex flex-col justify-between space-y-3">
+            <!-- Donut + Tasa BCV -->
+            <div class="flex items-center justify-between gap-3">
+              <div class="relative w-16 h-16 rounded-full bg-white flex items-center justify-center shrink-0 shadow">
+                <div class="text-center leading-none">
+                  <div class="text-sm font-black text-[#6252a8]">${arjPct || 63}%</div>
+                  <div class="text-[8px] font-bold text-slate-400">Lotería</div>
+                </div>
+              </div>
+              <div class="flex-1 rounded-xl amber-grad p-2 text-white shadow">
+                <div class="text-[9px] font-bold uppercase">Tasa BCV en Vivo</div>
+                <div class="flex items-center gap-1 mt-0.5">
+                  <input type="number" step="0.05" value="${state.bcvRate}"
+                    onchange="setBcvRate(this.value)"
+                    class="w-20 rounded bg-white/25 px-1.5 py-0.5 font-mono text-xs font-black text-white" />
+                  <span class="text-[10px] font-extrabold">Bs/$</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Movimientos en vivo -->
+            <div class="space-y-1.5 max-h-[210px] overflow-y-auto pr-0.5">
+              ${state.transactions.slice(0, 5).map(tx => `
+                <div class="flex items-center justify-between border-b border-white/15 pb-1.5 text-[11px]">
+                  <div class="min-w-0 pr-2">
+                    <div class="font-extrabold truncate">${tx.category}</div>
+                    <div class="text-[9px] text-white/75 truncate">${tx.detail}</div>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <div class="font-black ${tx.credit ? 'text-emerald-300' : 'text-amber-300'}">${tx.credit ? '+' : '-'}Bs. ${fmtBs(tx.amountBs)}</div>
+                    <div class="text-[9px] text-white/70">${tx.method}</div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+          ${bottomBar('ANALYTICS', true)}
+        </div>
+      `;
+    }
+
+    // Banner de Último Ticket Emitido (si el usuario realizó una compra)
+    function renderLastTicketBar() {
+      if (!state.lastTicket) return '';
+      const t = state.lastTicket;
+      return `
+        <div class="bg-white rounded-2xl border-2 border-[#a83c96] p-4 shadow-md flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            ${buildQrSvg(t.code + t.detail, 76)}
+            <div>
+              <span class="px-2.5 py-0.5 rounded-full purple-grad text-white text-[10px] font-black">✓ TICKET 80MM EMITIDO • ${t.code}</span>
+              <div class="text-sm font-black text-slate-900 mt-1">${t.category}: ${t.detail}</div>
+              <div class="text-xs font-bold text-[#a83c96]">${t.extra} • Pagado: Bs. ${fmtBs(t.amountBs)} (${t.method})</div>
+            </div>
+          </div>
+          <button onclick="state.lastTicket=null; render();" class="kiosk-touch px-3.5 py-2 rounded-xl bg-slate-100 text-xs font-extrabold text-slate-600 cursor-pointer">Cerrar recibo</button>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // RENDER PRINCIPAL (MODO MÚLTIPLE COMO LA IMAGEN vs MODO ENFOQUE KIOSCO)
+    // =========================================================================
+    function render() {
+      document.getElementById('btn-layout-MULTI').className =
+        'kiosk-touch px-3.5 py-2 rounded-full text-xs font-extrabold cursor-pointer ' +
+        (state.layout === 'MULTI' ? 'purple-grad text-white shadow' : 'bg-slate-100 text-slate-700');
+      document.getElementById('btn-layout-FOCUS').className =
+        'kiosk-touch px-3.5 py-2 rounded-full text-xs font-extrabold cursor-pointer ' +
+        (state.layout === 'FOCUS' ? 'amber-grad text-white shadow' : 'bg-slate-100 text-slate-700');
+
+      const stage = document.getElementById('main-stage');
+
+      if (state.layout === 'MULTI') {
+        // DISEÑO MULTI-PANTALLA (Igual al mockup subido: Teléfono Hero Izquierdo + Grilla de 6 Pantallas Interactivas)
+        stage.innerHTML = `
+          ${renderLastTicketBar()}
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+            <!-- Teléfono Principal Izquierdo (Bienvenida + QR) -->
+            <div class="xl:col-span-3 flex flex-col justify-center">
+              ${screenSplash()}
+            </div>
+            <!-- Grilla 3x2 de Todas las Pantallas de Servicio en Vivo -->
+            <div class="xl:col-span-9 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              ${screenHub()}
+              ${screenArrejuntao(false)}
+              ${screenFuelConverter()}
+              ${screenServices()}
+              ${screenWalletCards()}
+              ${screenAnalyticsAndLedger()}
+            </div>
+          </div>
+        `;
+      } else {
+        // MODO ENFOQUE KIOSCO TÁCTIL (1 pantalla grande + Tarjetas de Pago + Conciliación)
+        const map = {
+          HUB: screenHub(),
+          FUEL: screenFuelConverter(),
+          ARREJUNTAO: screenArrejuntao(true),
+          SERVICES: screenServices(),
+          WALLET: screenWalletCards(),
+          ANALYTICS: screenAnalyticsAndLedger()
+        };
+        stage.innerHTML = `
+          ${renderLastTicketBar()}
+          <div class="flex flex-wrap gap-2 mb-3">
+            ${[
+              ['HUB','🏠 Menú'],['ARREJUNTAO','🎰 EL ARREJUNTAO'],['FUEL','⛽ Combustible'],
+              ['SERVICES','📱 Servicios'],['WALLET','💳 Métodos de Pago'],['ANALYTICS','📊 Conciliación']
+            ].map(([k,l]) => `
+              <button onclick="state.focusScreen='${k}'; render();"
+                class="kiosk-touch px-3.5 py-2 rounded-full text-xs font-extrabold cursor-pointer ${state.focusScreen===k ? 'purple-grad text-white shadow' : 'bg-white border border-purple-200 text-slate-700'}">${l}</button>
+            `).join('')}
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <div class="lg:col-span-6">${map[state.focusScreen] || screenArrejuntao(true)}</div>
+            <div class="lg:col-span-3">${screenWalletCards()}</div>
+            <div class="lg:col-span-3">${screenAnalyticsAndLedger()}</div>
+          </div>
+        `;
+      }
+    }
+
+    render();
+  </script>
+</body>
+</html>

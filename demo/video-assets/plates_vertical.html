@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>*siete Vertical Reels 1080x1920</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1080px; height: 1920px; overflow: hidden; font-family: 'Plus Jakarta Sans', sans-serif; background: transparent; }
+    .canvas { position: relative; width: 1080px; height: 1920px; overflow: hidden; }
+    .font-editorial { font-family: 'Fraunces', Georgia, serif; }
+    .top-scrim { position: absolute; top: 0; left: 0; right: 0; height: 340px; background: linear-gradient(180deg, rgba(20,4,36,0.85) 0%, rgba(20,4,36,0) 100%); }
+    .bot-scrim { position: absolute; bottom: 0; left: 0; right: 0; height: 760px; background: linear-gradient(0deg, rgba(20,4,36,0.95) 0%, rgba(20,4,36,0.72) 55%, rgba(20,4,36,0) 100%); }
+    .top-bar { position: absolute; top: 72px; left: 56px; right: 56px; display: flex; align-items: center; justify-content: space-between; z-index: 5; }
+    .brand { display: inline-flex; align-items: center; gap: 12px; background: rgba(42,8,69,0.9); border: 1.5px solid rgba(230,211,92,0.5); border-radius: 999px; padding: 14px 28px; }
+    .tag { background: rgba(230,211,92,0.2); border: 1.5px solid rgba(230,211,92,0.55); color: #E6D35C; border-radius: 999px; padding: 12px 24px; font-size: 20px; font-weight: 800; letter-spacing: 0.08em; }
+    .card { position: absolute; left: 56px; right: 56px; bottom: 96px; z-index: 5; background: rgba(34,8,58,0.88); border: 2px solid rgba(230,211,92,0.48); border-radius: 36px; padding: 42px 44px; box-shadow: 0 28px 70px rgba(0,0,0,0.55); }
+    .kicker { display: inline-block; background: #E6D35C; color: #2A0845; border-radius: 999px; padding: 10px 22px; font-size: 20px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 20px; }
+    .title { color: #fff; font-size: 64px; font-weight: 800; line-height: 1.06; letter-spacing: -0.02em; }
+    .accent { font-family: 'Instrument Serif', Georgia, serif; font-style: italic; font-weight: 400; color: #E6D35C; font-size: 78px; }
+    .desc { margin-top: 18px; color: rgba(243,237,252,0.92); font-size: 28px; line-height: 1.38; font-weight: 500; }
+    .pills { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 14px; }
+    .pill { background: rgba(255,255,255,0.13); border: 1.5px solid rgba(255,255,255,0.24); color: #fff; border-radius: 999px; padding: 12px 22px; font-size: 21px; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div id="root" class="canvas"></div>
+  <script>
+    const s = new URLSearchParams(location.search).get('s') || '1';
+    const logo = `
+      <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="#E6D35C" stroke-width="2.7" stroke-linecap="round">
+        <line x1="12" y1="3" x2="12" y2="21"/><line x1="4.2" y1="7.5" x2="19.8" y2="16.5"/><line x1="19.8" y1="7.5" x2="4.2" y2="16.5"/>
+      </svg>
+      <span class="font-editorial" style="font-size:38px;font-weight:700;color:#E6D35C;line-height:1;">siete</span>
+    `;
+    const data = {
+      '1': {
+        tag: '01 / 04 · KIOSCO POS',
+        kicker: 'Estaciones de Servicio PDV',
+        title: 'Sin colas. <span class="accent">Sin efectivo.</span>',
+        desc: 'El Punto de Venta inteligente de 0,6 m² que transforma las estaciones de servicio en Venezuela.',
+        pills: ['Norma PDVSA SI-S-04', 'Impresora 80mm + PIN Pad']
+      },
+      '2': {
+        tag: '02 / 04 · CASAR EL QR',
+        kicker: 'App Móvil ↔ Kiosco en 2s',
+        title: 'Elige tu bomba y <span class="accent">casa el QR</span>',
+        desc: 'Surtidores 01–08, monto en Bs. con tasa BCV y sincronización en vivo con tu Billetera *siete.',
+        pills: ['Escaneo Express QR', 'Saldo y recibos al instante']
+      },
+      '3': {
+        tag: '03 / 04 · VALOR AGREGADO',
+        kicker: 'Todo en 1 Solo Ticket POS',
+        title: 'EL ARREJUNTAO <span class="accent">60.000 x 1</span>',
+        desc: '77 animalitos oficiales, recargas Movistar/Digitel/SimpleTV y pago con NFC, Pago Móvil C2P, Biopago o USDT.',
+        pills: ['RUNLOT 2026', 'Recargas / TV', 'Multi-Pago']
+      },
+      '4': {
+        tag: '04 / 04 · A UN TOQUE',
+        kicker: 'Estaciones · Marcas · Inversionistas',
+        title: '$0 Inversión. <span class="accent">A un toque.</span>',
+        desc: 'Ingreso pasivo mensual para estaciones y exclusividad para marcas ante 660.000 conductores al mes.',
+        pills: ['Instalación 48h', 'Red Nacional *siete 2026']
+      }
+    }[s];
+
+    document.getElementById('root').innerHTML = `
+      <div class="top-scrim"></div>
+      <div class="bot-scrim"></div>
+      <div class="top-bar">
+        <div class="brand">${logo}</div>
+        <div class="tag">${data.tag}</div>
+      </div>
+      <div class="card">
+        <div class="kicker">${data.kicker}</div>
+        <div class="title">${data.title}</div>
+        <div class="desc">${data.desc}</div>
+        <div class="pills">${data.pills.map(p => `<span class="pill">${p}</span>`).join('')}</div>
+      </div>
+    `;
+  </script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "name": "asteriscosiete-kioskos-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sistema Integral de Kioscos de Autoservicio Multiservicio para Estaciones de Servicio en Venezuela",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:backend": "npm --workspace=@asteriscosiete/backend-api run dev",
+    "dev:kiosk": "npm --workspace=@asteriscosiete/kiosk-ui run dev",
+    "dev:bridge": "npm --workspace=@asteriscosiete/hardware-bridge run dev",
+    "dev:admin": "npm --workspace=@asteriscosiete/admin-panel run dev",
+    "prisma:generate": "npm --workspace=@asteriscosiete/backend-api run prisma:generate",
+    "prisma:migrate": "npm --workspace=@asteriscosiete/backend-api run prisma:migrate",
+    "build": "npm run build --workspaces --if-present"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

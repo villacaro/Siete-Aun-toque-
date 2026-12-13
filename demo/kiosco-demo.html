@@ -1,0 +1,2257 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>*siete — Kiosco Punto de Venta (POS) Oficial</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  <script src="/demo/stations-data.js?v=2"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --royal-950: #2A0845;
+      --royal-800: #4A148C;
+      --purple-vibrant: #8E24AA;
+      --gold-warm: #E6D35C;
+      --bg-warm: #F7F6F9;
+      --surface-lav: #EFEBF5;
+      --surface-cream: #FAF6E6;
+      --ink-dark: #1A1625;
+      --ink-muted: #6E6A7C;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #F7F6F9;
+      color: #1A1625;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      overflow-x: hidden;
+    }
+    .font-editorial { font-family: 'Fraunces', Georgia, serif; }
+    .font-instrument { font-family: 'Instrument Serif', Georgia, serif; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+
+    /* Exactos de la App Móvil *siete aprobada */
+    .stations-bg {
+      background: radial-gradient(circle at 92% 4%, rgba(142, 36, 170, 0.14) 0%, rgba(230, 211, 92, 0.08) 26%, #F7F6F9 56%);
+    }
+    .hero-royal {
+      background: radial-gradient(circle at 85% 15%, rgba(142, 36, 170, 0.45) 0%, transparent 48%),
+                  linear-gradient(155deg, #2A0845 0%, #3E0F6E 55%, #4A148C 100%);
+    }
+    .gold-grad {
+      background: #E6D35C;
+      color: #2A0845;
+    }
+    .siete-card {
+      background: #FFFFFF;
+      border-radius: 18px;
+      box-shadow: 0 8px 24px rgba(42, 8, 69, 0.06);
+      border: 1px solid rgba(74, 20, 140, 0.06);
+    }
+    .kiosk-frame {
+      background: #FFFFFF;
+      border-radius: 20px;
+      box-shadow: 0 24px 64px -16px rgba(42, 8, 69, 0.14), 0 0 0 1px rgba(74, 20, 140, 0.08);
+      overflow: hidden;
+      min-height: auto;
+      display: flex;
+      flex-direction: column;
+    }
+    @media (min-width: 1024px) {
+      .kiosk-frame {
+        border-radius: 28px;
+        min-height: 740px;
+      }
+      .siete-card {
+        border-radius: 20px;
+      }
+    }
+    .floating-pill {
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(16px);
+      border-radius: 20px;
+      box-shadow: 0 10px 28px rgba(42, 8, 69, 0.10), 0 0 0 1px rgba(74, 20, 140, 0.07);
+    }
+    @media (min-width: 768px) {
+      .floating-pill {
+        border-radius: 9999px;
+      }
+    }
+    .pos-btn {
+      transition: transform 0.08s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+    .pos-btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+    @keyframes pulsePurple {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(142, 36, 170, 0.45); }
+      50% { box-shadow: 0 0 0 8px rgba(142, 36, 170, 0); }
+    }
+    .hw-pulse { animation: pulsePurple 1.35s infinite; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(142, 36, 170, 0.24); border-radius: 999px; }
+  </style>
+</head>
+<body class="min-h-screen antialiased stations-bg">
+  <div class="max-w-[1400px] mx-auto p-2 sm:p-4 space-y-2.5 sm:space-y-3">
+
+    <!-- BARRA EXTERNA DEL SIMULADOR (limpia, responsive y clara en estilo *siete) -->
+    <header id="studio-bar" class="siete-card px-3 py-2 sm:px-4 sm:py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+      <div class="flex items-center justify-between sm:justify-start gap-2.5 sm:gap-3 min-w-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="px-2.5 py-1.5 sm:px-3 rounded-xl hero-royal flex items-center gap-1.5 shadow-sm shrink-0">
+            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="#E6D35C" stroke-width="2.6" stroke-linecap="round">
+              <line x1="12" y1="3" x2="12" y2="21"/><line x1="4.2" y1="7.5" x2="19.8" y2="16.5"/><line x1="19.8" y1="7.5" x2="4.2" y2="16.5"/>
+            </svg>
+            <span class="font-editorial font-bold text-sm sm:text-base text-[#E6D35C] leading-none">siete</span>
+          </div>
+          <div class="min-w-0">
+            <div class="font-extrabold text-[#1A1625] text-xs sm:text-sm leading-tight truncate">
+              Kiosco Punto de Venta <span class="font-instrument italic text-[#8E24AA] text-base sm:text-lg font-normal">Oficial</span>
+            </div>
+            <div class="hidden sm:block text-[11px] text-[#6E6A7C] truncate">Estaciones de Servicio PDV · Misma interfaz y estilo *siete que tu App Móvil</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <button onclick="setMode('POS')" id="tab-POS"
+          class="pos-btn px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-[11px] sm:text-xs font-extrabold cursor-pointer">
+          Kiosco POS
+        </button>
+        <a href="/movil" target="_blank"
+          class="pos-btn px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-[11px] sm:text-xs font-extrabold bg-[#EFEBF5] hover:bg-[#E4DAF2] text-[#4A148C] no-underline">
+          App Móvil ↗
+        </a>
+        <a href="/docs/Video_Explicativo_AsteriscoSiete.html" target="_blank"
+          class="pos-btn px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-full text-[11px] sm:text-xs font-extrabold bg-[#FAF6E6] hover:bg-[#F3E9BE] text-[#2A0845] border border-[#E6D35C]/70 no-underline">
+          ▶ Video Oficial
+        </a>
+        <a href="/docs/Presentacion_Inversionistas_AsteriscoSiete.html" target="_blank"
+          class="hidden md:inline-flex pos-btn px-3.5 py-2 rounded-full text-xs font-extrabold bg-[#F7F6F9] hover:bg-[#EFEBF5] text-[#4A148C] border border-[#EFEBF5] no-underline">
+          Inversionistas ↗
+        </a>
+        <button onclick="setMode('ADMIN')" id="tab-ADMIN"
+          class="pos-btn px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-[11px] sm:text-xs font-extrabold cursor-pointer">
+          Backoffice
+        </button>
+        <button onclick="toggleFullscreen()"
+          class="hidden sm:inline-flex pos-btn px-4 py-2 rounded-full text-xs font-extrabold bg-[#2A0845] text-[#E6D35C] cursor-pointer">
+          ⛶ Pantalla Completa
+        </button>
+      </div>
+    </header>
+
+    <!-- ESCENARIO PRINCIPAL -->
+    <div id="stage"></div>
+
+    <!-- TOAST -->
+    <div id="pos-toast" class="fixed top-3 sm:top-5 left-1/2 -translate-x-1/2 z-50 hidden w-[calc(100%-24px)] max-w-md rounded-full bg-[#2A0845] text-white px-4 sm:px-5 py-2.5 sm:py-3 shadow-2xl text-xs font-semibold border border-[#E6D35C]/40 text-center"></div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // LOGO OFICIAL *siete + CATÁLOGOS COMPLETOS
+    // =========================================================================
+    function sieteLogo(color = '#E6D35C', textColor = '#E6D35C', size = 'text-2xl', iconSize = 'w-6 h-6') {
+      return `
+        <span class="inline-flex items-center gap-1.5 select-none">
+          <svg viewBox="0 0 24 24" class="${iconSize} shrink-0" fill="none" stroke="${color}" stroke-width="2.6" stroke-linecap="round">
+            <line x1="12" y1="3" x2="12" y2="21"/>
+            <line x1="4.2" y1="7.5" x2="19.8" y2="16.5"/>
+            <line x1="19.8" y1="7.5" x2="4.2" y2="16.5"/>
+          </svg>
+          <span class="font-editorial font-bold ${size} tracking-tight leading-none" style="color:${textColor}">siete</span>
+        </span>
+      `;
+    }
+
+    const STATIONS = window.SIETE_STATIONS.catalog;
+    const SMap = window.SIETE_STATIONS;
+
+    const ANIMALITOS = [
+      { code: '0',  img: '0.png',  name: 'Delfín' },
+      { code: '00', img: '00.png', name: 'Ballena' },
+      { code: '01', img: '1.png',  name: 'Carnero' },
+      { code: '02', img: '2.png',  name: 'Toro' },
+      { code: '03', img: '3.png',  name: 'Ciempiés' },
+      { code: '04', img: '4.png',  name: 'Alacrán' },
+      { code: '05', img: '5.png',  name: 'León' },
+      { code: '06', img: '6.png',  name: 'Rana' },
+      { code: '07', img: '7.png',  name: 'Perico' },
+      { code: '08', img: '8.png',  name: 'Ratón' },
+      { code: '09', img: '9.png',  name: 'Águila' },
+      { code: '10', img: '10.png', name: 'Tigre' },
+      { code: '11', img: '11.png', name: 'Gato' },
+      { code: '12', img: '12.png', name: 'Caballo' },
+      { code: '13', img: '13.png', name: 'Mono' },
+      { code: '14', img: '14.png', name: 'Paloma' },
+      { code: '15', img: '15.png', name: 'Zorro' },
+      { code: '16', img: '16.png', name: 'Oso' },
+      { code: '17', img: '17.png', name: 'Pavo' },
+      { code: '18', img: '18.png', name: 'Burro' },
+      { code: '19', img: '19.png', name: 'Chivo' },
+      { code: '20', img: '20.png', name: 'Cochino' },
+      { code: '21', img: '21.png', name: 'Gallo' },
+      { code: '22', img: '22.png', name: 'Camello' },
+      { code: '23', img: '23.png', name: 'Cebra' },
+      { code: '24', img: '24.png', name: 'Iguana' },
+      { code: '25', img: '25.png', name: 'Gallina' },
+      { code: '26', img: '26.png', name: 'Vaca' },
+      { code: '27', img: '27.png', name: 'Perro' },
+      { code: '28', img: '28.png', name: 'Zamuro' },
+      { code: '29', img: '29.png', name: 'Elefante' },
+      { code: '30', img: '30.png', name: 'Caimán' },
+      { code: '31', img: '31.png', name: 'Lapa' },
+      { code: '32', img: '32.png', name: 'Ardilla' },
+      { code: '33', img: '33.png', name: 'Pez' },
+      { code: '34', img: '34.png', name: 'Venado' },
+      { code: '35', img: '35.png', name: 'Jirafa' },
+      { code: '36', img: '36.png', name: 'Culebra' },
+      { code: '37', img: '37.png', name: 'Tortuga' },
+      { code: '38', img: '38.png', name: 'Búfalo' },
+      { code: '39', img: '39.png', name: 'Lechuza' },
+      { code: '40', img: '40.png', name: 'Avispa' },
+      { code: '41', img: '41.png', name: 'Canguro' },
+      { code: '42', img: '42.png', name: 'Tucán' },
+      { code: '43', img: '43.png', name: 'Mariposa' },
+      { code: '44', img: '44.png', name: 'Chigüire' },
+      { code: '45', img: '45.png', name: 'Garza' },
+      { code: '46', img: '46.png', name: 'Puma' },
+      { code: '47', img: '47.png', name: 'Pavoreal' },
+      { code: '48', img: '48.png', name: 'Puercoespín' },
+      { code: '49', img: '49.png', name: 'Pereza' },
+      { code: '50', img: '50.png', name: 'Canario' },
+      { code: '51', img: '51.png', name: 'Pelícano' },
+      { code: '52', img: '52.png', name: 'Pulpo' },
+      { code: '53', img: '53.png', name: 'Caracol' },
+      { code: '54', img: '54.png', name: 'Grillo' },
+      { code: '55', img: '55.png', name: 'Oso Hormiguero' },
+      { code: '56', img: '56.png', name: 'Tiburón' },
+      { code: '57', img: '57.png', name: 'Pato' },
+      { code: '58', img: '58.png', name: 'Hormiga' },
+      { code: '59', img: '59.png', name: 'Pantera' },
+      { code: '60', img: '60.png', name: 'Camaleón' },
+      { code: '61', img: '61.png', name: 'Panda' },
+      { code: '62', img: '62.png', name: 'Cachicamo' },
+      { code: '63', img: '63.png', name: 'Cangrejo' },
+      { code: '64', img: '64.png', name: 'Gavilán' },
+      { code: '65', img: '65.png', name: 'Araña' },
+      { code: '66', img: '66.png', name: 'Lobo' },
+      { code: '67', img: '67.png', name: 'Avestruz' },
+      { code: '68', img: '68.png', name: 'Jaguar' },
+      { code: '69', img: '69.png', name: 'Conejo' },
+      { code: '70', img: '70.png', name: 'Bisonte' },
+      { code: '71', img: '71.png', name: 'Guayama' },
+      { code: '72', img: '72.png', name: 'Gorila' },
+      { code: '73', img: '73.png', name: 'Hipopótamo' },
+      { code: '74', img: '74.png', name: 'Turpial' },
+      { code: '75', img: '75.png', name: 'Bestia Ganadora' }
+    ];
+
+    const DRAW_HOURS = ['10:00 AM', '01:00 PM', '04:00 PM', '07:00 PM', '11:00 PM'];
+
+    const ZODIAC_MAP = {
+      ARI: { name: 'Aries', sym: '♈' }, TAU: { name: 'Tauro', sym: '♉' },
+      GEM: { name: 'Géminis', sym: '♊' }, CAN: { name: 'Cáncer', sym: '♋' },
+      LEO: { name: 'Leo', sym: '♌' }, VIR: { name: 'Virgo', sym: '♍' },
+      LIB: { name: 'Libra', sym: '♎' }, ESC: { name: 'Escorpio', sym: '♏' },
+      SAG: { name: 'Sagitario', sym: '♐' }, CAP: { name: 'Capricornio', sym: '♑' },
+      ACU: { name: 'Acuario', sym: '♒' }, PIS: { name: 'Piscis', sym: '♓' }
+    };
+
+    const ARREJUNTAO_PRIZES = [
+      { mode: 'TRIPLE_A',     title: 'Triple A',               rate: '600 x 1',    mult: 600,   digits: '3 cifras',   featured: false },
+      { mode: 'TRIPLE_B',     title: 'Triple B',               rate: '600 x 1',    mult: 600,   digits: '3 cifras',   featured: false },
+      { mode: 'TRIPLE_SIGNO', title: 'Triple + Signo',         rate: '6.000 x 1',  mult: 6000,  digits: '3 cifras + signo', featured: true },
+      { mode: 'ANIMALITOS',   title: 'Animalito',              rate: '40 x 1',     mult: 40,    digits: '77 animalitos', featured: true },
+      { mode: 'ARRIMAO',      title: 'El Arrimao (4 cifras)',  rate: '6.000 x 1',  mult: 6000,  digits: '4 cifras',   featured: false },
+      { mode: 'PEGADITO',     title: 'El Pegadito (5 cifras)', rate: '60.000 x 1', mult: 60000, digits: '5 cifras',   featured: false }
+    ];
+
+    const PROVIDERS = [
+      { code: 'MOVISTAR',     name: 'Movistar',     group: 'TELEFONIA',   desc: 'Telefonía 4G' },
+      { code: 'DIGITEL',      name: 'Digitel',      group: 'TELEFONIA',   desc: 'Telefonía 4G' },
+      { code: 'MOVILNET',     name: 'Movilnet',     group: 'TELEFONIA',   desc: 'Prepago / Datos' },
+      { code: 'SIMPLETV',     name: 'SimpleTV',     group: 'TV_INTERNET', desc: 'TV Satelital' },
+      { code: 'INTER',        name: 'Inter Fibra',  group: 'TV_INTERNET', desc: 'Fibra / Cable' },
+      { code: 'FIBEX',        name: 'Fibex',        group: 'TV_INTERNET', desc: 'Fibra Óptica' },
+      { code: 'CORPOELEC',    name: 'Corpoelec',    group: 'SERVICIOS',   desc: 'Electricidad' },
+      { code: 'HIDROCAPITAL', name: 'Hidrocapital', group: 'SERVICIOS',   desc: 'Agua Potable' },
+      { code: 'CANTV',        name: 'CANTV / ABA',  group: 'SERVICIOS',   desc: 'Telefonía / Internet' }
+    ];
+
+    function localIsoDate(offsetDays = 0) {
+      const d = new Date(Date.now() + offsetDays * 86400000);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function animalitoImgForCode(val) {
+      const s = String(val ?? '').trim();
+      if (s === '00' || s === '100') return '/demo/app-movil/animales-thumb/00.png';
+      if (s === '0') return '/demo/app-movil/animales-thumb/0.png';
+      const n = parseInt(s, 10);
+      return (!isNaN(n) && n >= 1 && n <= 75) ? `/demo/app-movil/animales-thumb/${n}.png` : '/demo/app-movil/animales-thumb/0.png';
+    }
+
+    // =========================================================================
+    // ESTADO DEL KIOSCO POS
+    // =========================================================================
+    const state = {
+      mode: 'POS', // POS | ADMIN
+      screen: 'HOME', // HOME | FUEL | ARREJUNTAO | SERVICES | QR_CONNECT
+      bcvRate: 52.45,
+      selectedStation: STATIONS[0],
+      kioskId: 'POS-KIOSK-001',
+      enabledModules: { FUEL: true, ARREJUNTAO: true, SERVICES: true, QR_CONNECT: true },
+      providerHealth: {
+        MOVISTAR: true, DIGITEL: true, MOVILNET: true,
+        SIMPLETV: true, INTER: true, FIBEX: true,
+        CORPOELEC: true, HIDROCAPITAL: true, CANTV: true
+      },
+
+      // Sesión App Móvil QR
+      qrNonce: 'SIETE-POS-001-7F3A',
+      qrTtl: 120,
+      linkedUser: null,
+      demoUser: {
+        fullName: 'Carlos Mendoza',
+        initials: 'CM',
+        phone: '+58 412-555-4821',
+        documentId: 'V-24551209',
+        balanceBs: 14025.40
+      },
+
+      // Inactividad 15s (solo en sub-pantallas)
+      idleSec: 0,
+      inactivityEnabled: true,
+
+      // Periféricos del Tótem
+      hw: { printer: 'OK', pinpad: 'OK', scanner: 'OK' },
+
+      // 02 COMBUSTIBLE (menú exclusivo igual al móvil)
+      fuelSubTab: 'PAY', // PAY | METHODS | STATIONS | HISTORY
+      stationTrafficFilter: 'ALL',
+      stationStateFilter: 'ALL',
+      stationCityFilter: 'ALL',
+      stationParishFilter: 'ALL',
+      stationQuery: '',
+      stationListLimit: 30,
+      loadingAllVe: false,
+      mapLayer: 'ROAD',
+      fuelPump: 1,
+      fuelType: 'Gasolina 91',
+      fuelBsStr: '500',
+      fuelPaymentMethod: 'PAGO_MOVIL',
+
+      // 03 ENTRETENIMIENTO — EL ARREJUNTAO (menú exclusivo igual al móvil)
+      arrejuntaoSubTab: 'PLAY', // PLAY | RESULTS | PRIZES
+      arrejuntaoMode: 'ANIMALITOS',
+      arrejuntaoQuery: '',
+      selectedAnimals: ['05'],
+      tripleNumber: '742',
+      tripleSignoAbbrev: 'LIB',
+      arrimaoNumber: '0441',
+      pegaditoNumber: '11021',
+      drawHour: '01:00 PM',
+      betBsStr: '100',
+      officialResultsDate: localIsoDate(0),
+      officialResults: [],
+      officialResultsLoading: false,
+      officialResultsLoadedFor: '',
+
+      // 04 RECARGA / TV (menú exclusivo igual al móvil)
+      serviceGroup: 'TELEFONIA',
+      serviceProvider: 'MOVISTAR',
+      serviceAccount: '04145558901',
+      serviceBsStr: '250',
+
+      keypadField: 'fuelBsStr',
+      cart: [],
+      c2pModal: null,
+      receiptModal: null,
+
+      salesHistory: [
+        { id: 'POS-994102', time: '09:12', itemsCount: 2, summary: 'Súper Premium 97 · Bomba 01 + EL ARREJUNTAO', method: 'PIN Pad Tarjeta/NFC', amountBs: 620.00, idem: 'idem-9f12a01c' },
+        { id: 'POS-994088', time: '08:45', itemsCount: 1, summary: 'Recarga Movistar 0414-5558901', method: 'Pago Móvil C2P', amountBs: 250.00, idem: 'idem-7c44b89e' },
+        { id: 'POS-994071', time: '08:20', itemsCount: 1, summary: 'EL ARREJUNTAO (#05 León)', method: 'Billetera *siete', amountBs: 100.00, idem: 'idem-3e81d02a' }
+      ]
+    };
+
+    // =========================================================================
+    // UTILIDADES
+    // =========================================================================
+    function fmtBs(v) {
+      return Number(v || 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function parseBs(s) {
+      const n = parseFloat(String(s || '0').replace(',', '.'));
+      return Number.isFinite(n) && n >= 0 ? n : 0;
+    }
+    function bsToUsd(bs) {
+      return Number((Number(bs || 0) / state.bcvRate).toFixed(2));
+    }
+    function pricePerLiterBs() {
+      return Number((SMap.getFuelPriceUsd(state.fuelType) * state.bcvRate).toFixed(2));
+    }
+    function cartTotalBs() {
+      return Number(state.cart.reduce((acc, it) => acc + it.amountBs, 0).toFixed(2));
+    }
+    function copyField(val, label) {
+      navigator.clipboard?.writeText(val).catch(() => {});
+      showToast(`✓ Copiado: ${label}`);
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('pos-toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function buildQrSvg(seed, size = 160) {
+      const cells = 21;
+      let hash = 2166136261;
+      for (let i = 0; i < seed.length; i++) {
+        hash ^= seed.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+      }
+      const rects = [];
+      const isFinder = (r, c) =>
+        (r < 7 && c < 7) || (r < 7 && c >= cells - 7) || (r >= cells - 7 && c < 7);
+      for (let r = 0; r < cells; r++) {
+        for (let c = 0; c < cells; c++) {
+          let dark = false;
+          if (isFinder(r, c)) {
+            const lr = r >= cells - 7 ? r - (cells - 7) : r;
+            const lc = c >= cells - 7 ? c - (cells - 7) : c;
+            dark = lr === 0 || lr === 6 || lc === 0 || lc === 6 || (lr >= 2 && lr <= 4 && lc >= 2 && lc <= 4);
+          } else {
+            dark = Math.abs(Math.imul(hash ^ (r * 31 + c * 17), 2654435761)) % 7 < 3;
+          }
+          if (dark) rects.push(`<rect x="${c + 1}" y="${r + 1}" width="1" height="1" fill="#2A0845"/>`);
+        }
+      }
+      return `<svg viewBox="0 0 ${cells + 2} ${cells + 2}" width="${size}" height="${size}" class="max-w-full h-auto rounded-2xl bg-white p-2 border border-[#EFEBF5] shadow-sm">${rects.join('')}</svg>`;
+    }
+
+    // =========================================================================
+    // SINCRONIZACIÓN EN VIVO CON APP MÓVIL Y RESULTADOS EL ARREJUNTAO
+    // =========================================================================
+    async function pollServerSync() {
+      try {
+        const res = await fetch('/api/sync', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        let changed = false;
+        if (typeof data.balanceBs === 'number' && Math.abs(data.balanceBs - state.demoUser.balanceBs) > 0.005) {
+          state.demoUser.balanceBs = data.balanceBs;
+          if (state.linkedUser) state.linkedUser.balanceBs = data.balanceBs;
+          changed = true;
+        }
+        if (data.kioskLinked && !state.linkedUser) {
+          state.linkedUser = { ...state.demoUser };
+          showToast('📲 App Móvil *siete casada en vivo con el Kiosco');
+          changed = true;
+        } else if (!data.kioskLinked && state.linkedUser) {
+          state.linkedUser = null;
+          changed = true;
+        }
+        if (changed) render();
+      } catch {}
+    }
+
+    async function fetchKioskOfficialResults(dateStr, force = false) {
+      const target = dateStr || state.officialResultsDate || localIsoDate(0);
+      if (!force && state.officialResultsLoadedFor === target && state.officialResults.length > 0) return;
+      state.officialResultsDate = target;
+      state.officialResultsLoading = true;
+      if (state.screen === 'ARREJUNTAO') render();
+      try {
+        const res = await fetch(`/api/arrejuntao/results?date=${encodeURIComponent(target)}`, { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          state.officialResults = Array.isArray(data.draws) ? data.draws : [];
+          state.officialResultsLoadedFor = target;
+        }
+      } catch {}
+      state.officialResultsLoading = false;
+      if (state.screen === 'ARREJUNTAO') render();
+    }
+
+    setInterval(pollServerSync, 12000);
+    pollServerSync();
+
+    setInterval(() => {
+      if (state.qrTtl > 1) state.qrTtl -= 1;
+      else {
+        state.qrTtl = 120;
+        state.qrNonce = 'SIETE-POS-' + Math.random().toString(16).slice(2, 6).toUpperCase();
+        if (state.screen === 'HOME' || state.screen === 'QR_CONNECT') render();
+      }
+      const ttlEl = document.getElementById('qr-ttl');
+      if (ttlEl) ttlEl.textContent = state.qrTtl + 's';
+
+      if (state.mode === 'POS' && state.inactivityEnabled && state.screen !== 'HOME' && !state.receiptModal && !state.c2pModal) {
+        state.idleSec += 1;
+        const bar = document.getElementById('inactivity-bar');
+        if (state.idleSec >= 10 && state.idleSec < 15 && bar) {
+          bar.classList.remove('hidden');
+          bar.textContent = `Sesión de autoservicio inactiva · Volviendo al inicio en ${15 - state.idleSec}s (toca la pantalla para continuar)`;
+        }
+        if (state.idleSec >= 15) {
+          state.idleSec = 0;
+          state.screen = 'HOME';
+          state.linkedUser = null;
+          showToast('🔒 Sesión limpiada por seguridad tras 15s de inactividad');
+          render();
+        }
+      }
+    }, 1000);
+
+    function touch() {
+      state.idleSec = 0;
+      const bar = document.getElementById('inactivity-bar');
+      if (bar) bar.classList.add('hidden');
+    }
+
+    function setMode(m) {
+      state.mode = m;
+      touch();
+      render();
+    }
+
+    function openScreen(scr) {
+      if (scr !== 'HOME' && !state.enabledModules[scr]) {
+        return showToast('Módulo deshabilitado remotamente desde Backoffice.');
+      }
+      touch();
+      state.screen = scr;
+      if (scr === 'FUEL') { state.fuelSubTab = 'PAY'; state.keypadField = 'fuelBsStr'; }
+      if (scr === 'ARREJUNTAO') { state.arrejuntaoSubTab = 'PLAY'; state.keypadField = 'betBsStr'; fetchKioskOfficialResults(state.officialResultsDate); }
+      if (scr === 'SERVICES') { state.keypadField = 'serviceBsStr'; }
+      render();
+    }
+
+    function toggleFullscreen() {
+      const bar = document.getElementById('studio-bar');
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.().catch(() => {});
+        if (bar) bar.classList.add('hidden');
+      } else {
+        document.exitFullscreen?.().catch(() => {});
+        if (bar) bar.classList.remove('hidden');
+      }
+    }
+    document.addEventListener('fullscreenchange', () => {
+      const bar = document.getElementById('studio-bar');
+      if (!document.fullscreenElement && bar) bar.classList.remove('hidden');
+    });
+
+    // =========================================================================
+    // TECLADO POS EN BS. (CLARO, LIMPIO Y TÁCTIL EN ESTILO *siete)
+    // =========================================================================
+    function keypadTap(key) {
+      touch();
+      const f = state.keypadField;
+      let cur = String(state[f] || '');
+      if (key === 'C') cur = '';
+      else if (key === 'BACK') cur = cur.slice(0, -1);
+      else if (key === '.') { if (!cur.includes('.')) cur = (cur || '0') + '.'; }
+      else {
+        if (cur === '0') cur = key;
+        else if (cur.length < 9) cur += key;
+      }
+      state[f] = cur;
+      render();
+    }
+
+    function setQuickBs(amount) {
+      touch();
+      state[state.keypadField] = String(amount);
+      render();
+    }
+
+    function renderPosKeypad() {
+      const quickAmounts = state.keypadField === 'betBsStr' ? [20, 50, 100, 250] : [250, 500, 700, 1000];
+      return `
+        <div class="siete-card p-3 sm:p-4 space-y-2.5">
+          <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#6E6A7C]">
+            <span>Teclado Táctil Bs.</span>
+            <span class="text-[#8E24AA]">Editable</span>
+          </div>
+          <div class="grid grid-cols-4 gap-1.5">
+            ${quickAmounts.map(v => `
+              <button onclick="setQuickBs(${v})"
+                class="pos-btn py-2 px-1 rounded-[12px] text-[11px] sm:text-xs font-bold tabular-nums cursor-pointer whitespace-nowrap ${Number(parseBs(state[state.keypadField]))===v ? 'bg-[#8E24AA] text-white' : 'bg-[#EFEBF5] text-[#4A148C]'}">
+                Bs ${v}
+              </button>
+            `).join('')}
+          </div>
+          <div class="grid grid-cols-3 gap-1.5">
+            ${['1','2','3','4','5','6','7','8','9','.','0','BACK'].map(k => `
+              <button onclick="keypadTap('${k}')"
+                class="pos-btn h-10 sm:h-11 rounded-[12px] font-bold text-base tabular-nums cursor-pointer ${k === 'BACK' ? 'bg-red-50 text-red-600' : 'bg-[#F7F6F9] hover:bg-[#EFEBF5] text-[#1A1625]'}">
+                ${k === 'BACK' ? '⌫' : k}
+              </button>
+            `).join('')}
+          </div>
+          <button onclick="keypadTap('C')"
+            class="pos-btn w-full py-2 rounded-[12px] bg-[#F7F6F9] hover:bg-[#EFEBF5] text-[#6E6A7C] font-bold text-xs cursor-pointer">
+            Limpiar monto (C)
+          </button>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // ACCIONES DE EL ARREJUNTAO (6 MODALIDADES + PREMIACIÓN OFICIAL)
+    // =========================================================================
+    function toggleAnimal(code) {
+      touch();
+      const i = state.selectedAnimals.indexOf(code);
+      if (i >= 0) state.selectedAnimals.splice(i, 1);
+      else {
+        if (state.selectedAnimals.length >= 3) state.selectedAnimals.shift();
+        state.selectedAnimals.push(code);
+      }
+      render();
+    }
+
+    function randomArrejuntao() {
+      touch();
+      const m = state.arrejuntaoMode;
+      if (m === 'ANIMALITOS') {
+        state.selectedAnimals = [ANIMALITOS[Math.floor(Math.random() * ANIMALITOS.length)].code];
+      } else if (m === 'TRIPLE_A' || m === 'TRIPLE_B') {
+        state.tripleNumber = String(Math.floor(Math.random() * 1000)).padStart(3, '0');
+      } else if (m === 'TRIPLE_SIGNO') {
+        state.tripleNumber = String(Math.floor(Math.random() * 1000)).padStart(3, '0');
+        const keys = Object.keys(ZODIAC_MAP);
+        state.tripleSignoAbbrev = keys[Math.floor(Math.random() * keys.length)];
+      } else if (m === 'ARRIMAO') {
+        state.arrimaoNumber = String(Math.floor(Math.random() * 10000)).padStart(4, '0');
+      } else if (m === 'PEGADITO') {
+        state.pegaditoNumber = String(Math.floor(Math.random() * 100000)).padStart(5, '0');
+      }
+      render();
+    }
+
+    function getArrejuntaoStats() {
+      const bs = parseBs(state.betBsStr);
+      const m = state.arrejuntaoMode;
+      if (m === 'TRIPLE_A') return { mult: 600, rateText: '600 x 1', label: 'Triple A', prizeBs: bs * 600, summary: `Triple A #${state.tripleNumber || '---'}` };
+      if (m === 'TRIPLE_B') return { mult: 600, rateText: '600 x 1', label: 'Triple B', prizeBs: bs * 600, summary: `Triple B #${state.tripleNumber || '---'}` };
+      if (m === 'TRIPLE_SIGNO') {
+        const z = ZODIAC_MAP[state.tripleSignoAbbrev] || { name: state.tripleSignoAbbrev };
+        return { mult: 6000, rateText: '6.000 x 1', label: 'Triple + Signo', prizeBs: bs * 6000, summary: `${state.tripleNumber || '---'} · ${z.name}` };
+      }
+      if (m === 'ARRIMAO') return { mult: 6000, rateText: '6.000 x 1', label: 'El Arrimao (4 cifras)', prizeBs: bs * 6000, summary: `Arrimao #${state.arrimaoNumber || '----'}` };
+      if (m === 'PEGADITO') return { mult: 60000, rateText: '60.000 x 1', label: 'El Pegadito (5 cifras)', prizeBs: bs * 60000, summary: `Pegadito #${state.pegaditoNumber || '-----'}` };
+      const summary = state.selectedAnimals.map(c => {
+        const a = ANIMALITOS.find(x => x.code === c);
+        return a ? `#${a.code} ${a.name}` : c;
+      }).join(' + ');
+      return { mult: 40, rateText: '40 x 1', label: `Animalito (${state.selectedAnimals.length})`, prizeBs: bs * 40, summary: summary || 'Elige animalito' };
+    }
+
+    function filterKioskAnimals(val) {
+      state.arrejuntaoQuery = val;
+      const grid = document.getElementById('kiosk-animal-grid');
+      if (!grid) return;
+      const q = (val || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const list = ANIMALITOS.filter(a => {
+        if (!q) return true;
+        const n = a.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        return a.code.includes(q) || n.includes(q);
+      });
+      const cnt = document.getElementById('kiosk-animal-count');
+      if (cnt) cnt.textContent = `${list.length} de 77`;
+      grid.innerHTML = renderKioskAnimalCards(list);
+    }
+
+    function renderKioskAnimalCards(list) {
+      if (!list.length) return `<div class="col-span-4 py-6 text-center text-xs text-purple-200/70">Sin resultados para ese filtro.</div>`;
+      return list.map(a => {
+        const act = state.selectedAnimals.includes(a.code);
+        return `
+          <button onclick="toggleAnimal('${a.code}')"
+            class="pos-btn rounded-[14px] border p-2 flex items-center gap-2 text-left cursor-pointer ${act ? 'bg-[#E6D35C] text-[#2A0845] border-[#D4B82A] shadow-md ring-2 ring-[#E6D35C]/40' : 'bg-[#1D1030] text-white border-[#3B1D63] hover:border-[#8E24AA]'}">
+            <img src="/demo/app-movil/animales-thumb/${a.img}" alt="${a.name}" loading="lazy"
+              class="w-10 h-10 object-contain shrink-0 drop-shadow" />
+            <div class="min-w-0 leading-tight">
+              <div class="text-[11px] font-extrabold tabular-nums ${act ? 'text-[#2A0845]' : 'text-[#4ADE80]'}">#${a.code}</div>
+              <div class="text-[11px] font-bold truncate ${act ? 'text-[#2A0845]' : 'text-white'}">${a.name}</div>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderOfficialDrawCard(draw) {
+      const bySlug = {};
+      (draw.results || []).forEach(r => { if (r.game?.slug) bySlug[r.game.slug] = r; });
+      const anim = bySlug['animalito'];
+      const animVal = anim ? anim.result_value : '--';
+      const animName = anim?.symbol?.name || 'Animalito';
+      const animImg = animalitoImgForCode(animVal);
+      const tripleA = bySlug['triple-a']?.result_value || '---';
+      const tripleB = bySlug['triple-b']?.result_value || '---';
+      const tsParts = String(bySlug['triple-signo']?.result_value || '').trim().split(/\s+/);
+      const tsNum = tsParts[0] || '---';
+      const tsAbbrev = (tsParts[1] || '').toUpperCase().slice(0, 3);
+      const tsMeta = ZODIAC_MAP[tsAbbrev] || { name: tsAbbrev, sym: '✨' };
+      const arrimao = bySlug['el-arrimao']?.result_value || '----';
+      const pegadito = bySlug['el-pegadito']?.result_value || '-----';
+
+      return `
+        <div class="rounded-[20px] sm:rounded-[22px] bg-[#160A26] border border-[#3B1D63] overflow-hidden shadow-lg">
+          <div class="px-3 sm:px-4 py-2 sm:py-2.5 bg-gradient-to-r from-[#2A0845] to-[#3B1063] border-b border-white/10 flex items-center justify-between gap-2">
+            <span class="text-xs sm:text-sm font-extrabold text-white tabular-nums">🕒 ${draw.draw_time}</span>
+            <span class="text-[10px] sm:text-[11px] font-extrabold text-[#E6D35C] bg-[#160A26]/70 border border-[#E6D35C]/30 px-2 sm:px-2.5 py-0.5 rounded-full tabular-nums">Sorteo #${draw.draw_number}</span>
+          </div>
+          <div class="p-2.5 sm:p-3 grid grid-cols-12 gap-2 sm:gap-2.5 items-stretch">
+            <div class="col-span-7 flex flex-col gap-1.5 sm:gap-2 min-w-0">
+              <div class="grid grid-cols-2 gap-1.5 sm:gap-2">
+                <div class="rounded-[12px] sm:rounded-[14px] bg-[#22103B] border border-[#3B1D63] px-2 sm:px-3 py-1.5 sm:py-2 min-w-0">
+                  <div class="text-[9px] sm:text-[10px] font-bold uppercase text-purple-200/75 truncate">Triple A</div>
+                  <div class="text-lg sm:text-2xl font-extrabold text-white tabular-nums">${tripleA}</div>
+                </div>
+                <div class="rounded-[12px] sm:rounded-[14px] bg-[#22103B] border border-[#3B1D63] px-2 sm:px-3 py-1.5 sm:py-2 min-w-0">
+                  <div class="text-[9px] sm:text-[10px] font-bold uppercase text-purple-200/75 truncate">Triple B</div>
+                  <div class="text-lg sm:text-2xl font-extrabold text-white tabular-nums">${tripleB}</div>
+                </div>
+              </div>
+              <div class="rounded-[12px] sm:rounded-[14px] bg-gradient-to-r from-[#2D1152] to-[#3E156D] border border-[#8E24AA]/60 px-2 sm:px-3 py-1.5 sm:py-2 min-w-0">
+                <div class="text-[9px] sm:text-[10px] font-bold uppercase text-[#E6D35C]">Triple + Signo</div>
+                <div class="flex items-center justify-between gap-1.5 sm:gap-2 mt-0.5">
+                  <span class="text-lg sm:text-2xl font-extrabold text-white tabular-nums">${tsNum}</span>
+                  <span class="flex items-center gap-1 sm:gap-1.5 min-w-0">
+                    ${tsAbbrev ? `<img src="/demo/app-movil/signos/${tsAbbrev}.png" alt="${tsMeta.name}" class="w-6 h-6 sm:w-7 sm:h-7 rounded-full border border-[#E6D35C]/70 shrink-0" />` : ''}
+                    <span class="text-[10px] sm:text-xs font-extrabold text-[#F5A3F7] truncate">${tsMeta.name}</span>
+                  </span>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5 sm:gap-2">
+                <div class="rounded-[12px] sm:rounded-[14px] bg-[#22103B] border border-[#3B1D63] px-2 sm:px-3 py-1.5 sm:py-2 min-w-0">
+                  <div class="text-[8px] sm:text-[9px] font-bold uppercase text-purple-200/75 truncate">El Arrimao</div>
+                  <div class="text-sm sm:text-xl font-extrabold text-[#93C5FD] tabular-nums">${arrimao}</div>
+                </div>
+                <div class="rounded-[12px] sm:rounded-[14px] bg-[#22103B] border border-[#E6D35C]/35 px-2 sm:px-3 py-1.5 sm:py-2 min-w-0">
+                  <div class="text-[8px] sm:text-[9px] font-bold uppercase text-[#E6D35C] truncate">El Pegadito</div>
+                  <div class="text-sm sm:text-xl font-extrabold text-[#E6D35C] tabular-nums">${pegadito}</div>
+                </div>
+              </div>
+            </div>
+            <div class="col-span-5 rounded-[14px] sm:rounded-[15px] p-2 sm:p-2.5 flex flex-col items-center justify-between text-center border border-[#E6D35C]/50 min-w-0"
+              style="background: linear-gradient(180deg, #E6D35C 0%, #D4B53A 55%, #C49E26 100%);">
+              <div class="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-[#2A0845]/80">Animalito</div>
+              <div class="text-2xl sm:text-3xl font-extrabold text-[#2A0845] tabular-nums leading-none">${animVal}</div>
+              <img src="${animImg}" alt="${animName}" class="w-14 h-14 sm:w-20 sm:h-20 object-contain drop-shadow" />
+              <div class="w-full rounded-[9px] sm:rounded-[10px] bg-[#2A0845] text-[#E6D35C] text-[10px] sm:text-xs font-extrabold py-1 px-1 truncate">${animName}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // CARRITO POS Y COBRO
+    // =========================================================================
+    function addFuelToCart() {
+      touch();
+      const bs = parseBs(state.fuelBsStr);
+      if (bs <= 0) return showToast('Coloca un monto en Bs. mayor a 0');
+      const liters = (bs / pricePerLiterBs()).toFixed(2);
+      state.cart.push({
+        uid: 'f-' + Date.now(),
+        category: 'COMBUSTIBLE',
+        badge: 'PDV',
+        title: `${state.fuelType} · Bomba ${String(state.fuelPump).padStart(2,'0')}`,
+        sub: `${state.selectedStation.name} · ${liters} L`,
+        amountBs: bs
+      });
+      showToast(`✓ Agregado al Ticket: ${state.fuelType} (Bs ${fmtBs(bs)})`);
+      render();
+    }
+
+    function addArrejuntaoToCart() {
+      touch();
+      const bs = parseBs(state.betBsStr);
+      if (bs <= 0) return showToast('Coloca una apuesta en Bs. mayor a 0');
+      if (state.arrejuntaoMode === 'ANIMALITOS' && state.selectedAnimals.length === 0) {
+        return showToast('Selecciona al menos 1 animalito');
+      }
+      const st = getArrejuntaoStats();
+      state.cart.push({
+        uid: 'a-' + Date.now(),
+        category: 'EL ARREJUNTAO',
+        badge: st.rateText,
+        title: `EL ARREJUNTAO (${state.drawHour})`,
+        sub: `${st.summary} · Premio pot. Bs ${fmtBs(st.prizeBs)}`,
+        amountBs: bs
+      });
+      showToast(`✓ Jugada EL ARREJUNTAO agregada (Bs ${fmtBs(bs)})`);
+      render();
+    }
+
+    function addServiceToCart() {
+      touch();
+      const bs = parseBs(state.serviceBsStr);
+      if (!state.providerHealth[state.serviceProvider]) return showToast('Operadora temporalmente en mantenimiento');
+      if (!state.serviceAccount.trim()) return showToast('Ingresa número de teléfono o contrato');
+      if (bs <= 0) return showToast('Coloca un monto en Bs. mayor a 0');
+      const prov = PROVIDERS.find(p => p.code === state.serviceProvider);
+      state.cart.push({
+        uid: 's-' + Date.now(),
+        category: 'RECARGA / TV',
+        badge: 'TV/TEL',
+        title: `Recarga ${prov?.name || state.serviceProvider}`,
+        sub: `Cuenta/Línea: ${state.serviceAccount}`,
+        amountBs: bs
+      });
+      showToast(`✓ ${prov?.name || state.serviceProvider} agregado (Bs ${fmtBs(bs)})`);
+      render();
+    }
+
+    function removeCartItem(uid) {
+      touch();
+      state.cart = state.cart.filter(i => i.uid !== uid);
+      render();
+    }
+
+    function clearCart() {
+      touch();
+      state.cart = [];
+      showToast('Ticket POS vaciado.');
+      render();
+    }
+
+    function linkApp(viaScanner = false) {
+      touch();
+      if (viaScanner) {
+        state.hw.scanner = 'BUSY';
+        setTimeout(() => { state.hw.scanner = 'OK'; render(); }, 1600);
+      }
+      state.linkedUser = { ...state.demoUser };
+      fetch('/api/sync/link', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ linked: true, bcvRate: state.bcvRate })
+      }).catch(() => {});
+      showToast(viaScanner ? '🔦 Escáner 2D: QR *siete validado en 2s' : '📲 App Móvil *siete casada con el Kiosco');
+      render();
+    }
+
+    function unlinkApp() {
+      touch();
+      state.linkedUser = null;
+      fetch('/api/sync/link', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ linked: false })
+      }).catch(() => {});
+      render();
+    }
+
+    function openC2pModal() {
+      touch();
+      const totalBs = cartTotalBs();
+      if (totalBs <= 0) return showToast('Agrega al menos un servicio al Ticket antes de cobrar.');
+      state.c2pModal = { totalBs, ref: '' };
+      render();
+    }
+
+    function checkoutPos(method, refCode = '') {
+      touch();
+      const totalBs = cartTotalBs();
+      if (state.cart.length === 0 || totalBs <= 0) {
+        return showToast('Agrega al menos un servicio al Ticket antes de cobrar.');
+      }
+      if (method === 'WALLET_BALANCE') {
+        if (!state.linkedUser) {
+          state.screen = 'QR_CONNECT';
+          render();
+          return showToast('Escanea el QR con tu App *siete para pagar con tu Billetera.');
+        }
+        if (state.demoUser.balanceBs < totalBs) return showToast('Saldo insuficiente en Billetera *siete.');
+        state.demoUser.balanceBs = Number((state.demoUser.balanceBs - totalBs).toFixed(2));
+        state.linkedUser.balanceBs = state.demoUser.balanceBs;
+      }
+
+      if (method === 'PINPAD_CARD' || method === 'BIOPAGO') state.hw.pinpad = 'BUSY';
+      state.hw.printer = 'PRINTING';
+      setTimeout(() => { state.hw.pinpad = 'OK'; state.hw.printer = 'OK'; render(); }, 2200);
+
+      const methodNames = {
+        PINPAD_CARD: 'PIN Pad Tarjeta / NFC',
+        PAGO_MOVIL_C2P: 'Pago Móvil C2P / Transferencia',
+        WALLET_BALANCE: 'Billetera App *siete',
+        BIOPAGO: 'Biopago BDV',
+        CRYPTO_ZELLE: 'Zelle / Binance USDT'
+      };
+      const code = `POS-${Math.floor(100000 + Math.random() * 899999)}`;
+      const idem = `idem-${Math.random().toString(16).slice(2, 10)}`;
+      const time = new Date().toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' });
+      const soldItems = [...state.cart];
+
+      state.salesHistory.unshift({
+        id: code, time, itemsCount: soldItems.length,
+        summary: soldItems.map(i => i.title).join(' + '),
+        method: methodNames[method] + (refCode ? ` #${refCode}` : ''),
+        amountBs: totalBs, idem
+      });
+
+      state.receiptModal = {
+        code, time, idem,
+        method: methodNames[method] + (refCode ? ` · Ref ${refCode}` : ''),
+        totalBs, items: soldItems,
+        qrPayload: `SIETE-POS|${code}|BS${totalBs.toFixed(2)}|${idem}`
+      };
+      state.c2pModal = null;
+
+      fetch('/api/sync/tx', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          newBalanceBs: state.demoUser.balanceBs,
+          ticket: {
+            id: code, time: 'Hoy ' + time,
+            category: soldItems[0]?.category || 'POS',
+            title: soldItems.map(i => i.title).join(' + '),
+            detail: soldItems.map(i => i.sub).join(' | '),
+            amountBs: totalBs, prizeBs: 0,
+            method: methodNames[method]
+          }
+        })
+      }).catch(() => {});
+
+      state.cart = [];
+      showToast(`✓ Venta #${code} aprobada (Bs ${fmtBs(totalBs)}) · Imprimiendo 80mm`);
+      render();
+    }
+
+    // =========================================================================
+    // PANTALLA DE INICIO DEL KIOSCO (IDÉNTICA AL HERO MORADO *siete DEL MÓVIL)
+    // =========================================================================
+    function renderKioskHome() {
+      return `
+        <div class="flex-1 hero-royal text-white p-4 sm:p-7 lg:p-9 flex flex-col justify-between relative overflow-hidden">
+          <!-- Top Bar -->
+          <div class="flex flex-wrap items-center justify-between gap-2.5 sm:gap-4">
+            <div class="flex items-center gap-2.5 sm:gap-3">
+              ${sieteLogo('#E6D35C', '#E6D35C', 'text-2xl sm:text-3xl', 'w-6 h-6 sm:w-7 sm:h-7')}
+              <span class="hidden sm:inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-medium text-purple-100">
+                <span class="w-1.5 h-1.5 rounded-full bg-[#E6D35C]"></span>
+                ${state.selectedStation.name} · ${state.selectedStation.city}
+              </span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2.5">
+              <div class="rounded-full bg-white/10 border border-white/15 px-3 sm:px-4 py-1 sm:py-1.5 text-right">
+                <span class="text-[9px] sm:text-[10px] text-purple-200 uppercase font-semibold mr-1 sm:mr-1.5">BCV</span>
+                <span class="text-xs sm:text-sm font-extrabold text-[#E6D35C] tabular-nums">Bs ${state.bcvRate.toFixed(2)}</span>
+              </div>
+              ${state.linkedUser ? `
+                <div class="rounded-full bg-white/15 border border-[#E6D35C]/60 pl-3 pr-1.5 py-1 flex items-center gap-2">
+                  <div class="text-[11px] sm:text-xs leading-tight">
+                    <div class="font-bold text-white truncate max-w-[110px] sm:max-w-none">${state.linkedUser.fullName}</div>
+                    <div class="text-[10px] sm:text-[11px] font-extrabold text-[#E6D35C] tabular-nums">Bs ${fmtBs(state.linkedUser.balanceBs)}</div>
+                  </div>
+                  <button onclick="unlinkApp()" class="pos-btn px-2 py-1 rounded-full bg-red-500/80 text-white text-[10px] font-bold cursor-pointer">Salir</button>
+                </div>
+              ` : `
+                <button onclick="openScreen('QR_CONNECT')"
+                  class="pos-btn px-3 sm:px-4 py-1.5 sm:py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-[11px] sm:text-xs font-bold text-white cursor-pointer">
+                  Casar App QR
+                </button>
+              `}
+            </div>
+          </div>
+
+          <!-- Centro Hero + 4 Accesos Numerados + QR en Vivo -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-7 items-center my-4 sm:my-6">
+            <div class="lg:col-span-7 space-y-4 sm:space-y-6">
+              <div>
+                <span class="inline-flex items-center gap-2 px-3 sm:px-3.5 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] sm:text-xs font-medium text-purple-100">
+                  <span class="w-1.5 h-1.5 rounded-full bg-[#E6D35C]"></span>
+                  Estaciones de Servicio · Venezuela
+                </span>
+                <h1 class="mt-2.5 sm:mt-3 font-editorial text-4xl sm:text-5xl lg:text-6xl font-bold leading-[1.05] tracking-tight text-[#E6D35C]">
+                  A un toque.
+                </h1>
+                <p class="mt-2 sm:mt-3 text-xs sm:text-base text-purple-200/90 max-w-xl leading-relaxed">
+                  <strong class="text-[#E6D35C] font-extrabold">Combustible</strong>, <strong class="text-white">Entretenimiento</strong>, Recarga / TV y tu billetera sincronizados en vivo con los Kioscos *siete.
+                </p>
+              </div>
+
+              <!-- 4 Accesos Numerados idénticos al móvil -->
+              <div class="grid grid-cols-2 gap-2.5 sm:gap-3.5">
+                <button onclick="openScreen('QR_CONNECT')"
+                  class="pos-btn rounded-[16px] sm:rounded-[18px] bg-white/10 hover:bg-white/15 border border-white/15 p-3.5 sm:p-5 text-left cursor-pointer">
+                  <div class="text-[11px] sm:text-xs font-bold tabular-nums text-[#E6D35C]">01</div>
+                  <div class="text-base sm:text-lg font-bold text-white mt-1.5 leading-tight">${state.linkedUser ? 'Kiosco listo ✓' : 'Conecta QR'}</div>
+                  <div class="text-[11px] sm:text-xs text-purple-200/80 mt-0.5">En pista</div>
+                </button>
+
+                <button onclick="openScreen('FUEL')" ${state.enabledModules.FUEL ? '' : 'disabled'}
+                  class="pos-btn rounded-[16px] sm:rounded-[18px] bg-white/15 hover:bg-white/20 border-2 border-[#E6D35C]/85 p-3.5 sm:p-5 text-left shadow-lg shadow-[#E6D35C]/10 cursor-pointer disabled:opacity-40">
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="text-[11px] sm:text-xs font-bold tabular-nums text-[#E6D35C]">02</span>
+                    <img src="/demo/app-movil/logo-pdvsa.png" alt="PDVSA" class="h-5 sm:h-6 w-auto object-contain bg-white/95 rounded px-1 sm:px-1.5 py-0.5" />
+                  </div>
+                  <div class="text-lg sm:text-xl font-extrabold text-[#E6D35C] mt-1.5 leading-tight tracking-tight">Combustible</div>
+                  <div class="text-[11px] sm:text-xs text-white/90 font-semibold mt-0.5">Paga en Bs.</div>
+                </button>
+
+                <button onclick="openScreen('ARREJUNTAO')" ${state.enabledModules.ARREJUNTAO ? '' : 'disabled'}
+                  class="pos-btn rounded-[16px] sm:rounded-[18px] bg-white/10 hover:bg-white/15 border border-white/15 p-3.5 sm:p-5 text-left cursor-pointer disabled:opacity-40">
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="text-[11px] sm:text-xs font-bold tabular-nums text-[#E6D35C]">03</span>
+                    <img src="/demo/app-movil/logo-el-arrejuntao.png" alt="EL ARREJUNTAO" class="h-6 sm:h-7 w-auto object-contain" />
+                  </div>
+                  <div class="text-base sm:text-lg font-bold text-white mt-1.5 leading-tight truncate">Entretenimiento</div>
+                  <div class="text-[10px] sm:text-xs text-purple-200/80 mt-0.5 truncate">EL ARREJUNTAO · 60.000x1</div>
+                </button>
+
+                <button onclick="openScreen('SERVICES')" ${state.enabledModules.SERVICES ? '' : 'disabled'}
+                  class="pos-btn rounded-[16px] sm:rounded-[18px] bg-white/10 hover:bg-white/15 border border-white/15 p-3.5 sm:p-5 text-left cursor-pointer disabled:opacity-40">
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="text-[11px] sm:text-xs font-bold tabular-nums text-[#E6D35C]">04</span>
+                    <img src="/demo/app-movil/logo-recargas-siete.svg" alt="Recarga / TV" class="w-6 h-6 sm:w-7 sm:h-7 object-contain" />
+                  </div>
+                  <div class="text-base sm:text-lg font-bold text-white mt-1.5 leading-tight">Recarga / TV</div>
+                  <div class="text-[10px] sm:text-xs text-purple-200/80 mt-0.5 truncate">Movistar, Digitel, Inter</div>
+                </button>
+              </div>
+            </div>
+
+            <!-- Tarjeta Prioritaria QR de Estación -->
+            <div class="lg:col-span-5">
+              <div class="rounded-[20px] sm:rounded-[24px] bg-white/10 backdrop-blur-md border border-white/20 p-4 sm:p-6 text-center space-y-3 sm:space-y-4 shadow-2xl">
+                <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E6D35C]/20 border border-[#E6D35C]/40 text-[10px] sm:text-[11px] font-bold text-[#E6D35C] uppercase tracking-wider">
+                  Prioridad #1 · Escaneo Express
+                </div>
+                <div>
+                  <h2 class="text-lg sm:text-xl font-bold text-white leading-tight">Casa tu App *siete con este Kiosco</h2>
+                  <p class="text-[11px] sm:text-xs text-purple-200/85 mt-1">Escanea desde tu teléfono para sincronizar tu billetera, pagar en 1 toque o guardar tus recibos.</p>
+                </div>
+
+                <div class="flex justify-center">${buildQrSvg(state.qrNonce, 176)}</div>
+
+                <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-3 text-[11px] sm:text-xs text-purple-200/90 tabular-nums">
+                  <span>Sesión: <strong class="text-white">${state.qrNonce}</strong></span>
+                  <span>·</span>
+                  <span>Expira en <strong id="qr-ttl" class="text-[#E6D35C]">${state.qrTtl}s</strong></span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-2.5 pt-1">
+                  <button onclick="linkApp(false)"
+                    class="pos-btn py-3 sm:py-3.5 px-3 rounded-[14px] bg-[#E6D35C] text-[#2A0845] font-bold text-xs shadow-lg cursor-pointer">
+                    Casar App con QR →
+                  </button>
+                  <button onclick="linkApp(true)"
+                    class="pos-btn py-3 sm:py-3.5 px-3 rounded-[14px] bg-white/15 hover:bg-white/25 border border-white/20 text-white font-bold text-xs cursor-pointer">
+                    🔦 Escáner 2D (2s)
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Footer sutil -->
+          <div class="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 pt-3 sm:pt-4 border-t border-white/10 text-[11px] sm:text-xs text-purple-200/80">
+            <div>Toca cualquiera de los 4 servicios para abrir su menú exclusivo · Sin colas · Ticket 80mm</div>
+            ${state.cart.length > 0 ? `
+              <button onclick="openScreen('FUEL')" class="pos-btn px-4 py-2 rounded-full bg-[#E6D35C] text-[#2A0845] font-bold text-xs cursor-pointer">
+                Ticket activo (${state.cart.length}) · Bs ${fmtBs(cartTotalBs())} →
+              </button>
+            ` : `<div class="font-semibold text-[#E6D35C]">4G LTE Online · Impresora 80mm y PIN Pad listos</div>`}
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // CONTENIDO AISLADO POR SERVICIO (ESTILO EDITORIAL CLARO IDÉNTICO AL MÓVIL)
+    // =========================================================================
+    function renderServiceWorkspace() {
+      const st = state.selectedStation || STATIONS[0];
+
+      // --- 01 CONECTA QR ---
+      if (state.screen === 'QR_CONNECT') {
+        return `
+          <div class="space-y-4">
+            <!-- Cabecera editorial clara idéntica al móvil -->
+            <div class="flex items-center justify-between gap-2 sm:gap-3">
+              <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl hero-royal text-[#E6D35C] font-extrabold text-xs sm:text-sm flex items-center justify-center shadow-sm shrink-0">QR</div>
+                <div class="min-w-0">
+                  <h1 class="text-[20px] sm:text-[26px] font-extrabold text-[#1A1625] leading-none truncate">
+                    Conecta <span class="font-instrument italic text-[#8E24AA] text-[26px] sm:text-[34px] font-normal">App *siete</span>
+                  </h1>
+                  <div class="text-[11px] sm:text-xs text-[#6E6A7C] mt-0.5 truncate">Menú exclusivo · TTL <span id="qr-ttl" class="font-bold text-[#4A148C] tabular-nums">${state.qrTtl}s</span></div>
+                </div>
+              </div>
+              <button onclick="openScreen('HOME')" class="pos-btn px-3.5 sm:px-4 py-2 rounded-full bg-white text-xs font-bold text-[#4A148C] shadow-sm border border-[#EFEBF5] cursor-pointer shrink-0">
+                Inicio
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+              <div class="md:col-span-6 siete-card p-6 flex flex-col items-center text-center space-y-3">
+                <div class="text-xs font-bold uppercase tracking-wider text-[#8E24AA]">Código QR del Kiosco</div>
+                ${buildQrSvg(state.qrNonce, 210)}
+                <div class="text-xs text-[#6E6A7C]">Sesión: <strong class="text-[#2A0845] tabular-nums">${state.qrNonce}</strong></div>
+                <div class="grid grid-cols-2 gap-2 w-full pt-1">
+                  <button onclick="linkApp(false)" class="pos-btn py-3 rounded-[14px] bg-[#4A148C] text-white font-bold text-xs cursor-pointer">Simular App (WS)</button>
+                  <button onclick="linkApp(true)" class="pos-btn py-3 rounded-[14px] bg-[#E6D35C] text-[#2A0845] font-bold text-xs cursor-pointer">🔦 Escáner 2D</button>
+                </div>
+              </div>
+
+              <div class="md:col-span-6 siete-card p-6 flex flex-col justify-between space-y-4">
+                ${state.linkedUser ? `
+                  <div class="space-y-3">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">✓ App Móvil Conectada</span>
+                    <div class="flex items-center gap-3">
+                      <div class="w-12 h-12 rounded-full hero-royal text-[#E6D35C] font-extrabold text-base flex items-center justify-center">${state.linkedUser.initials}</div>
+                      <div>
+                        <div class="text-lg font-extrabold text-[#1A1625]">${state.linkedUser.fullName}</div>
+                        <div class="text-xs text-[#6E6A7C]">${state.linkedUser.documentId} · ${state.linkedUser.phone}</div>
+                      </div>
+                    </div>
+                    <div class="rounded-[18px] hero-royal p-4 text-white">
+                      <div class="text-[10px] uppercase tracking-wider text-purple-200">Saldo Billetera *siete</div>
+                      <div class="text-3xl font-extrabold text-[#E6D35C] tabular-nums mt-0.5">Bs ${fmtBs(state.linkedUser.balanceBs)}</div>
+                      <div class="text-xs text-purple-200 tabular-nums">Ref. $${bsToUsd(state.linkedUser.balanceBs).toFixed(2)} USD BCV</div>
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <button onclick="openScreen('FUEL')" class="pos-btn py-3 rounded-[14px] bg-[#8E24AA] text-white font-bold text-xs cursor-pointer">Pagar Gasolina →</button>
+                    <button onclick="unlinkApp()" class="pos-btn py-3 rounded-[14px] bg-[#EFEBF5] text-[#4A148C] font-bold text-xs cursor-pointer">Desvincular</button>
+                  </div>
+                ` : `
+                  <div class="space-y-3">
+                    <div class="text-sm font-extrabold text-[#2A0845]">¿Cómo vincular tu App *siete?</div>
+                    <ol class="space-y-2.5 text-xs text-[#6E6A7C] list-decimal pl-4">
+                      <li>Abre la App Móvil <strong>*siete</strong> en tu teléfono.</li>
+                      <li>Toca el botón dorado <strong>"Casar App con QR del Kiosco →"</strong>.</li>
+                      <li>Tu saldo en Bolívares y recibos quedarán sincronizados en vivo.</li>
+                    </ol>
+                  </div>
+                  <div class="rounded-[14px] bg-[#EFEBF5] p-3.5 text-xs text-[#4A148C] font-semibold">
+                    También puedes pagar Combustible, EL ARREJUNTAO o Recarga / TV directamente aquí sin necesidad de cuenta.
+                  </div>
+                `}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // --- 02 COMBUSTIBLE PDVSA (RÉPLICA EXACTA DEL ESTILO APROBADO DEL MÓVIL) ---
+      if (state.screen === 'FUEL') {
+        const bs = parseBs(state.fuelBsStr);
+        const ppl = pricePerLiterBs();
+        const liters = (bs / ppl).toFixed(2);
+        const fuelNav = [
+          { k: 'PAY', label: 'Pagar Gasolina' },
+          { k: 'METHODS', label: 'Datos Bancarios' },
+          { k: 'STATIONS', label: 'Estaciones' },
+          { k: 'HISTORY', label: 'Mis Cargas' }
+        ];
+
+        return `
+          <div class="space-y-4">
+            <!-- CABECERA EDITORIAL CLARA IDÉNTICA A TU CAPTURA APROBADA DEL MÓVIL -->
+            <div class="flex items-center justify-between gap-2 sm:gap-3">
+              <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                <img src="/demo/app-movil/logo-pdvsa.png" alt="PDVSA" class="h-9 sm:h-12 w-auto object-contain shrink-0" style="mix-blend-mode:multiply;" />
+                <div class="min-w-0">
+                  <h1 class="text-[20px] sm:text-[26px] font-extrabold text-[#1A1625] leading-none truncate">
+                    Pago de <span class="font-instrument italic text-[#8E24AA] text-[28px] sm:text-[36px] font-normal">Gasolina</span>
+                  </h1>
+                  <div class="text-[11px] sm:text-xs text-[#6E6A7C] mt-0.5 truncate">Menú exclusivo · Estaciones PDV</div>
+                </div>
+              </div>
+              <button onclick="openScreen('HOME')"
+                class="pos-btn px-3.5 sm:px-4 py-2 rounded-full bg-white text-xs font-bold text-[#4A148C] shadow-sm border border-[#EFEBF5] cursor-pointer shrink-0">
+                Inicio
+              </button>
+            </div>
+
+            <!-- PESTAÑAS SEGMENTADAS BLANCAS SOBRE LAVANDA (IGUAL AL MÓVIL) -->
+            <div class="rounded-[16px] bg-[#EFEBF5] p-1 grid grid-cols-2 sm:grid-cols-4 gap-1">
+              ${fuelNav.map(n => `
+                <button onclick="state.fuelSubTab='${n.k}'; touch(); render();"
+                  class="pos-btn py-2 sm:py-2.5 px-2 rounded-[12px] text-[11px] sm:text-xs font-bold cursor-pointer transition-all ${state.fuelSubTab===n.k ? 'bg-white text-[#4A148C] shadow-sm' : 'text-[#6E6A7C] hover:text-[#4A148C]'}">
+                  ${n.label}
+                </button>
+              `).join('')}
+            </div>
+
+            ${state.fuelSubTab === 'METHODS' ? `
+              <div class="siete-card p-5 space-y-3">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <div class="text-xs font-bold uppercase text-[#8E24AA]">Datos Bancarios Exclusivos · Combustible</div>
+                    <div class="text-base font-extrabold text-[#1A1625]">${st.holder}</div>
+                  </div>
+                  <span class="px-3 py-1 rounded-full bg-[#EFEBF5] text-[#4A148C] text-xs font-bold">${st.code}</span>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  ${[
+                    ['Banco Receptor', st.bank],
+                    ['Cuenta Bancaria (20 dígitos)', st.account],
+                    ['RIF Estación', st.rif],
+                    ['Teléfono Pago Móvil', st.phone],
+                    ['Zelle Corporativo', st.zelle],
+                    ['Binance Pay ID (USDT)', st.binanceId]
+                  ].map(([lbl, val]) => `
+                    <div class="rounded-[14px] bg-[#F7F6F9] border border-[#EFEBF5] px-4 py-3 flex items-center justify-between gap-2">
+                      <div class="min-w-0">
+                        <div class="text-[10px] text-[#6E6A7C] uppercase font-semibold">${lbl}</div>
+                        <div class="text-sm font-extrabold text-[#1A1625] tabular-nums truncate mt-0.5">${val}</div>
+                      </div>
+                      <button onclick="copyField('${val}','${lbl}')" class="pos-btn px-3 py-1.5 rounded-full bg-white text-[#4A148C] border border-[#EFEBF5] shadow-xs text-[11px] font-bold shrink-0 cursor-pointer">Copiar</button>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            ` : state.fuelSubTab === 'STATIONS' ? (() => {
+              const allStates = Array.from(new Set(STATIONS.map(s => s.state))).sort((a,b) => a.localeCompare(b, 'es'));
+              const citiesInSt = Array.from(new Set(STATIONS.filter(s => state.stationStateFilter==='ALL' || s.state===state.stationStateFilter).map(s => s.city))).sort((a,b) => a.localeCompare(b, 'es'));
+              const parishesInC = Array.from(new Set(STATIONS.filter(s => (state.stationStateFilter==='ALL' || s.state===state.stationStateFilter) && (state.stationCityFilter==='ALL' || s.city===state.stationCityFilter)).map(s => s.parish || s.city))).sort((a,b) => a.localeCompare(b, 'es'));
+              const filt = getFilteredStationsKiosk();
+              const cGreen  = filt.filter(s => s.traffic === 'GREEN').length;
+              const cYellow = filt.filter(s => s.traffic === 'YELLOW').length;
+              const cRed    = filt.filter(s => s.traffic === 'RED').length;
+              const visible = filt.slice(0, state.stationListLimit);
+              return `
+                <div class="space-y-3">
+                  <!-- Banner Red Nacional + Botón +1.200 E/S reales -->
+                  <div class="rounded-[16px] hero-royal text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div class="text-[10px] font-bold uppercase tracking-wider text-[#E6D35C]">🇻🇪 Red Nacional · ${allStates.length} Estados de Venezuela</div>
+                      <div class="text-xs sm:text-sm font-extrabold tabular-nums">${STATIONS.length.toLocaleString('es-VE')} Estaciones · Estado › Ciudad/Pueblo › Parroquia</div>
+                    </div>
+                    <button onclick="kioskLoadAllVenezuela()" ${state.loadingAllVe ? 'disabled' : ''}
+                      class="pos-btn px-3.5 py-1.5 rounded-full text-xs font-extrabold cursor-pointer ${SMap.liveState.loadedAll ? 'bg-emerald-400 text-[#1A1625]' : 'bg-[#E6D35C] text-[#2A0845]'} disabled:opacity-60">
+                      ${state.loadingAllVe ? '⏳ Cargando +1.200 E/S...' : SMap.liveState.loadedAll ? `✓ +${STATIONS.length} E/S Reales` : '📡 Cargar +1.200 E/S de Venezuela'}
+                    </button>
+                  </div>
+
+                  <!-- Filtros Geográficos en Cascada: Estado -> Ciudad / Pueblo -> Parroquia -->
+                  <div class="siete-card p-3 grid grid-cols-1 sm:grid-cols-4 gap-2">
+                    <div>
+                      <label class="text-[9px] font-bold uppercase text-[#6E6A7C] block mb-0.5">1. Estado (${allStates.length})</label>
+                      <select onchange="state.stationStateFilter=this.value; state.stationCityFilter='ALL'; state.stationParishFilter='ALL'; state.stationListLimit=30; touch(); render();"
+                        class="w-full rounded-[10px] bg-[#F7F6F9] border border-[#EFEBF5] px-2.5 py-2 text-xs font-bold text-[#1A1625]">
+                        <option value="ALL" ${state.stationStateFilter==='ALL'?'selected':''}>Todos los 24 Estados</option>
+                        ${allStates.map(x => `<option value="${x}" ${state.stationStateFilter===x?'selected':''}>${x}</option>`).join('')}
+                      </select>
+                    </div>
+                    <div>
+                      <label class="text-[9px] font-bold uppercase text-[#6E6A7C] block mb-0.5">2. Ciudad / Pueblo (${citiesInSt.length})</label>
+                      <select onchange="state.stationCityFilter=this.value; state.stationParishFilter='ALL'; state.stationListLimit=30; touch(); render();"
+                        class="w-full rounded-[10px] bg-[#F7F6F9] border border-[#EFEBF5] px-2.5 py-2 text-xs font-bold text-[#1A1625]">
+                        <option value="ALL" ${state.stationCityFilter==='ALL'?'selected':''}>Todas las Ciudades/Pueblos</option>
+                        ${citiesInSt.map(x => `<option value="${x}" ${state.stationCityFilter===x?'selected':''}>${x}</option>`).join('')}
+                      </select>
+                    </div>
+                    <div>
+                      <label class="text-[9px] font-bold uppercase text-[#6E6A7C] block mb-0.5">3. Parroquia (${parishesInC.length})</label>
+                      <select onchange="state.stationParishFilter=this.value; state.stationListLimit=30; touch(); render();"
+                        class="w-full rounded-[10px] bg-[#F7F6F9] border border-[#EFEBF5] px-2.5 py-2 text-xs font-bold text-[#1A1625]">
+                        <option value="ALL" ${state.stationParishFilter==='ALL'?'selected':''}>Todas las Parroquias</option>
+                        ${parishesInC.map(x => `<option value="${x}" ${state.stationParishFilter===x?'selected':''}>${x}</option>`).join('')}
+                      </select>
+                    </div>
+                    <div>
+                      <label class="text-[9px] font-bold uppercase text-[#6E6A7C] block mb-0.5">4. Buscar estación</label>
+                      <input type="text" value="${state.stationQuery}" oninput="state.stationQuery=this.value; state.stationListLimit=30; touch(); render();"
+                        placeholder="Nombre o sector..."
+                        class="w-full rounded-[10px] bg-[#F7F6F9] border border-[#EFEBF5] px-2.5 py-2 text-xs font-semibold text-[#1A1625]" />
+                    </div>
+                  </div>
+
+                  <!-- Tablero Semáforo Nacional -->
+                  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <button onclick="state.stationTrafficFilter='ALL'; touch(); render();" class="pos-btn rounded-[14px] py-2 px-3 text-left border cursor-pointer ${state.stationTrafficFilter==='ALL' ? 'bg-[#2A0845] text-white border-[#2A0845]' : 'bg-white border-[#EFEBF5] text-[#1A1625]'}">
+                      <div class="text-[10px] font-bold opacity-80">En esta zona</div>
+                      <div class="text-base font-extrabold tabular-nums">${filt.length} Estaciones</div>
+                    </button>
+                    <button onclick="state.stationTrafficFilter='GREEN'; touch(); render();" class="pos-btn rounded-[14px] py-2 px-3 text-left border cursor-pointer ${state.stationTrafficFilter==='GREEN' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-emerald-50 border-emerald-200 text-emerald-800'}">
+                      <div class="text-[10px] font-bold">🟢 Sin cola</div>
+                      <div class="text-base font-extrabold tabular-nums">${cGreen} disponibles</div>
+                    </button>
+                    <button onclick="state.stationTrafficFilter='YELLOW'; touch(); render();" class="pos-btn rounded-[14px] py-2 px-3 text-left border cursor-pointer ${state.stationTrafficFilter==='YELLOW' ? 'bg-amber-500 text-[#1A1625] border-amber-500' : 'bg-amber-50 border-amber-200 text-amber-800'}">
+                      <div class="text-[10px] font-bold">🟡 Cola moderada</div>
+                      <div class="text-base font-extrabold tabular-nums">${cYellow} estaciones</div>
+                    </button>
+                    <button onclick="state.stationTrafficFilter='RED'; touch(); render();" class="pos-btn rounded-[14px] py-2 px-3 text-left border cursor-pointer ${state.stationTrafficFilter==='RED' ? 'bg-red-600 text-white border-red-600' : 'bg-red-50 border-red-200 text-red-700'}">
+                      <div class="text-[10px] font-bold">🔴 Cola larga</div>
+                      <div class="text-base font-extrabold tabular-nums">${cRed} estaciones</div>
+                    </button>
+                  </div>
+
+                  <!-- Mapa Google Interactivo con Clusters -->
+                  <div class="siete-card p-2 space-y-1.5">
+                    <div class="flex items-center justify-between px-1">
+                      <span class="text-[11px] font-bold text-[#4A148C]">Mapa Google Maps Venezuela · Toca un círculo o pin 🟢🟡🔴</span>
+                      <div class="inline-flex rounded-full bg-[#EFEBF5] p-0.5 text-[10px] font-bold">
+                        <button onclick="state.mapLayer='ROAD'; touch(); render();" class="px-2.5 py-0.5 rounded-full cursor-pointer ${state.mapLayer==='ROAD' ? 'bg-white text-[#4A148C] shadow-xs' : 'text-[#6E6A7C]'}">🗺️ Calles</button>
+                        <button onclick="state.mapLayer='SAT'; touch(); render();" class="px-2.5 py-0.5 rounded-full cursor-pointer ${state.mapLayer==='SAT' ? 'bg-white text-[#4A148C] shadow-xs' : 'text-[#6E6A7C]'}">🛰️ Satélite</button>
+                      </div>
+                    </div>
+                    <div id="kiosk-google-map" class="w-full h-[250px] rounded-[14px] overflow-hidden border border-[#EFEBF5] z-0"></div>
+                  </div>
+
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-[300px] overflow-y-auto pr-1">
+                    ${visible.map(s => {
+                      const tm = SMap.getTrafficMeta(s.traffic);
+                      return `
+                        <div class="siete-card p-3.5 text-left border-2 space-y-2 ${st.code===s.code ? 'border-[#8E24AA]' : 'border-transparent'}">
+                          <div class="flex items-center justify-between gap-2">
+                            <span class="px-2 py-0.5 rounded-full bg-[#EFEBF5] text-[#4A148C] text-[10px] font-bold truncate">${s.state} · ${s.city} · Pqa. ${s.parish}</span>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                              ${SMap.renderTrafficLightHtml(s.traffic, true)}
+                              <span class="text-[10px] font-extrabold" style="color:${tm.text};">${tm.shortLabel}</span>
+                            </div>
+                          </div>
+                          <div>
+                            <div class="text-sm font-extrabold text-[#1A1625] truncate">${s.name}</div>
+                            <div class="text-[11px] text-[#6E6A7C] truncate">${s.address}</div>
+                          </div>
+                          <div class="flex items-center justify-between text-[11px] bg-[#F7F6F9] rounded-[10px] px-2.5 py-1.5">
+                            <span class="font-bold text-[#1A1625] tabular-nums">🚗 ~${s.carsInQueue} carros · ⏱ ${s.waitMin} min</span>
+                            <div class="flex gap-1">
+                              <span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${s.g91 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-400 line-through'}">91</span>
+                              <span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${s.super97 ? 'bg-[#2A0845] text-[#E6D35C]' : 'bg-slate-200 text-slate-400 line-through'}">Súper 97</span>
+                              <span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${s.gasoil ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-400 line-through'}">Gasoil</span>
+                            </div>
+                          </div>
+                          <div class="grid grid-cols-2 gap-1.5">
+                            <button onclick="state.selectedStation=STATIONS.find(x=>x.code==='${s.code}'); state.fuelPump=1; state.fuelSubTab='PAY'; touch(); render();"
+                              class="pos-btn py-2 rounded-[10px] bg-[#4A148C] text-white font-bold text-[11px] cursor-pointer">⛽ Seleccionar</button>
+                            <a href="${SMap.googleMapsTrafficUrl(s)}" target="_blank" rel="noopener"
+                              class="pos-btn py-2 rounded-[10px] bg-[#EFEBF5] text-[#4A148C] font-bold text-[11px] text-center no-underline">🗺️ Cola Maps ↗</a>
+                          </div>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                  ${filt.length > state.stationListLimit ? `
+                    <button onclick="state.stationListLimit += 30; touch(); render();"
+                      class="pos-btn w-full py-2.5 rounded-[12px] bg-white border border-[#EFEBF5] text-xs font-extrabold text-[#4A148C] cursor-pointer">
+                      Cargar más estaciones (${visible.length} de ${filt.length}) ↓
+                    </button>
+                  ` : ''}
+                </div>
+              `;
+            })() : state.fuelSubTab === 'HISTORY' ? `
+              <div class="siete-card divide-y divide-[#EFEBF5] overflow-hidden">
+                ${state.salesHistory.map(h => `
+                  <div class="px-5 py-3.5 flex items-center justify-between gap-3">
+                    <div>
+                      <div class="text-sm font-bold text-[#1A1625]">${h.summary}</div>
+                      <div class="text-xs text-[#6E6A7C]">${h.time} · ${h.method}</div>
+                    </div>
+                    <div class="text-right tabular-nums">
+                      <div class="text-sm font-extrabold text-[#4A148C]">Bs ${fmtBs(h.amountBs)}</div>
+                      <div class="text-[11px] text-[#6E6A7C]">${h.id}</div>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            ` : `
+              <!-- TARJETA BANNER FOTO REAL PDV + SEMÁFORO EN VIVO -->
+              <div class="rounded-[20px] overflow-hidden shadow-md bg-white border border-red-100">
+                <div class="relative h-28 sm:h-32 w-full overflow-hidden">
+                  <img src="/demo/app-movil/banner-pdv.png" alt="Estación PDV PDVSA" class="w-full h-full object-cover" />
+                  <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent"></div>
+                  <div class="absolute top-2.5 left-4 right-4 flex items-center justify-between gap-2">
+                    <div class="inline-flex items-center gap-1.5 bg-black/55 backdrop-blur px-2.5 py-1 rounded-full border border-white/15">
+                      ${SMap.renderTrafficLightHtml(st.traffic, true)}
+                      <span class="text-[10px] sm:text-[11px] font-extrabold text-white">${SMap.getTrafficMeta(st.traffic).label} · ~${st.carsInQueue} carros (${st.waitMin} min)</span>
+                    </div>
+                    <a href="${SMap.googleMapsTrafficUrl(st)}" target="_blank" rel="noopener"
+                      class="pos-btn px-2.5 py-1 rounded-full bg-[#E6D35C] text-[#2A0845] text-[10px] font-extrabold no-underline">
+                      🗺️ Cola Google Maps ↗
+                    </a>
+                  </div>
+                  <div class="absolute bottom-3 left-4 right-4 flex items-end justify-between text-white">
+                    <div>
+                      <span class="px-2.5 py-0.5 rounded-full bg-[#D51C29] text-white text-[10px] font-bold">${st.code} · ${st.city} · 24h</span>
+                      <h2 class="text-lg font-extrabold leading-tight mt-1">${st.name}</h2>
+                    </div>
+                    <button onclick="state.fuelSubTab='STATIONS'; touch(); render();"
+                      class="pos-btn px-3 py-1 rounded-full bg-white/20 backdrop-blur text-xs font-bold text-white cursor-pointer">
+                      Mapa Nacional (${STATIONS.length} E/S) ›
+                    </button>
+                  </div>
+                </div>
+                <div class="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 bg-white text-xs text-[#6E6A7C]">
+                  <span>RIF: <strong class="text-[#1A1625] tabular-nums">${st.rif}</strong></span>
+                  <div class="flex items-center gap-2">
+                    <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${st.g91 ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-400 line-through'}">91 ($0,50)</span>
+                    <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${st.super97 ? 'bg-[#FAF6E6] text-[#2A0845] border border-[#E6D35C]' : 'bg-slate-100 text-slate-400 line-through'}">Súper 97 ($1,00)</span>
+                    <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${st.gasoil ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-400 line-through'}">Gasoil</span>
+                    <span class="font-bold text-[#8E24AA] tabular-nums ml-1">Bs ${fmtBs(ppl)} / L</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- PASOS 1, 2 Y 3 + TECLADO POS EN TARJETAS BLANCAS LIMPIAS -->
+              <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+                <div class="md:col-span-7 space-y-3.5">
+                  <!-- Paso 1 y 2: Surtidor + Combustible (exacto al móvil) -->
+                  <div class="siete-card p-4 space-y-3">
+                    <div class="text-xs font-bold text-[#6E6A7C] uppercase">1. Selecciona tu Surtidor / Bomba</div>
+                    <div class="grid grid-cols-4 gap-2">
+                      ${st.pumps.map(p => `
+                        <button onclick="state.fuelPump=${p}; touch(); render();"
+                          class="pos-btn py-2.5 rounded-[12px] font-bold tabular-nums text-sm border cursor-pointer ${state.fuelPump===p ? 'bg-[#4A148C] text-white border-[#4A148C] shadow-sm' : 'bg-[#F7F6F9] text-[#1A1625] border-transparent hover:bg-[#EFEBF5]'}">
+                          ${String(p).padStart(2,'0')}
+                        </button>
+                      `).join('')}
+                    </div>
+
+                    <div class="text-xs font-bold text-[#6E6A7C] uppercase pt-1">2. Tipo de Combustible (PDVSA VE)</div>
+                    <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
+                      ${SMap.FUEL_CATALOG.map(f => {
+                        const avail = st[f.key] !== false;
+                        const active = state.fuelType === f.name;
+                        return `
+                          <button onclick="state.fuelType='${f.name}'; touch(); render();"
+                            class="pos-btn py-2 px-1.5 rounded-[12px] text-center border cursor-pointer ${active ? (f.key==='super97' ? 'bg-[#2A0845] border-[#E6D35C] text-[#E6D35C] shadow-sm' : 'bg-[#EFEBF5] border-[#8E24AA] text-[#4A148C]') : 'bg-white border-slate-200 text-[#6E6A7C]'} ${!avail ? 'opacity-45' : ''}">
+                            <div class="text-[11px] sm:text-xs font-extrabold leading-tight">${f.short}</div>
+                            <div class="text-[9px] font-bold tabular-nums mt-0.5 ${active && f.key==='super97' ? 'text-white/90' : 'opacity-75'}">$${f.priceUsd.toFixed(2)} / L</div>
+                          </button>
+                        `;
+                      }).join('')}
+                    </div>
+                  </div>
+
+                  <!-- Paso 3: Monto en Bolívares -->
+                  <div onclick="state.keypadField='fuelBsStr'; touch(); render();"
+                    class="siete-card p-4 space-y-2 border-2 ${state.keypadField==='fuelBsStr' ? 'border-[#8E24AA]' : 'border-transparent'} cursor-pointer">
+                    <div class="flex items-center justify-between text-xs font-bold">
+                      <span class="text-[#6E6A7C] uppercase">3. Monto de Gasolina en Bs.</span>
+                      <span class="text-[#8E24AA] tabular-nums">${liters} L · $${bsToUsd(bs).toFixed(2)}</span>
+                    </div>
+                    <div class="relative flex items-center">
+                      <span class="absolute left-3.5 text-lg font-bold text-[#4A148C]">Bs</span>
+                      <input type="text" value="${state.fuelBsStr}"
+                        oninput="state.fuelBsStr=this.value.replace(/[^0-9.]/g,''); state.keypadField='fuelBsStr'; touch(); render();"
+                        class="w-full rounded-[12px] bg-[#F7F6F9] border border-[#EFEBF5] focus:border-[#8E24AA] focus:outline-none pl-11 pr-3 py-2.5 text-2xl font-bold tabular-nums text-[#1A1625]" />
+                    </div>
+                  </div>
+                </div>
+
+                <div class="md:col-span-5 space-y-3">
+                  ${renderPosKeypad()}
+                  <button onclick="addFuelToCart()"
+                    class="pos-btn w-full py-4 rounded-[14px] bg-[#8E24AA] hover:bg-[#7B1FA2] text-white font-bold text-sm shadow-lg cursor-pointer tabular-nums">
+                    + Agregar Gasolina · Bs ${fmtBs(bs)}
+                  </button>
+                </div>
+              </div>
+            `}
+          </div>
+        `;
+      }
+
+      // --- 03 ENTRETENIMIENTO — EL ARREJUNTAO (IDÉNTICO AL MÓVIL) ---
+      if (state.screen === 'ARREJUNTAO') {
+        const stLot = getArrejuntaoStats();
+        const bs = parseBs(state.betBsStr);
+        const qNorm = (state.arrejuntaoQuery || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const filteredAnimals = ANIMALITOS.filter(a => {
+          if (!qNorm) return true;
+          const n = a.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+          return a.code.includes(qNorm) || n.includes(qNorm);
+        });
+        return `
+          <div class="space-y-4">
+            <!-- Hero EL ARREJUNTAO redondeado igual al móvil -->
+            <div class="hero-royal rounded-[18px] sm:rounded-[22px] p-3.5 sm:p-5 text-white flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 shadow-md">
+              <div class="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+                <img src="/demo/app-movil/logo-el-arrejuntao.png" alt="EL ARREJUNTAO"
+                  class="h-11 sm:h-14 w-auto object-contain bg-transparent shrink-0"
+                  style="filter: drop-shadow(0 2px 8px rgba(255,255,255,0.28));" />
+                <div class="min-w-0">
+                  <div class="text-[10px] sm:text-[11px] font-bold text-purple-200 truncate">${stLot.label} · Sorteo ${state.drawHour}</div>
+                  <div class="text-xs sm:text-sm font-extrabold text-white mt-0.5 truncate">${stLot.summary}</div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2 sm:gap-2.5 ml-auto">
+                <div class="rounded-[12px] sm:rounded-[14px] bg-white/10 border border-white/15 px-3 sm:px-3.5 py-1.5 sm:py-2 text-right">
+                  <div class="text-[9px] sm:text-[10px] text-purple-200 uppercase">Premio (${stLot.rateText})</div>
+                  <div class="text-sm sm:text-base font-bold tabular-nums text-[#E6D35C]">Bs ${fmtBs(stLot.prizeBs)}</div>
+                </div>
+                <button onclick="openScreen('HOME')" class="pos-btn px-3.5 sm:px-4 py-2 rounded-full bg-white text-xs font-bold text-[#4A148C] shadow-sm cursor-pointer shrink-0">
+                  Inicio
+                </button>
+              </div>
+            </div>
+
+            <!-- Pestañas segmentadas blancas sobre lavanda -->
+            <div class="rounded-[16px] bg-[#EFEBF5] p-1 grid grid-cols-3 gap-1">
+              <button onclick="state.arrejuntaoSubTab='PLAY'; touch(); render();"
+                class="pos-btn py-2 sm:py-2.5 px-1.5 rounded-[12px] text-[11px] sm:text-xs font-bold cursor-pointer leading-tight ${state.arrejuntaoSubTab==='PLAY' ? 'bg-white text-[#4A148C] shadow-sm' : 'text-[#6E6A7C]'}">Jugar</button>
+              <button onclick="state.arrejuntaoSubTab='RESULTS'; fetchKioskOfficialResults(state.officialResultsDate, true); touch(); render();"
+                class="pos-btn py-2 sm:py-2.5 px-1.5 rounded-[12px] text-[11px] sm:text-xs font-bold cursor-pointer leading-tight ${state.arrejuntaoSubTab==='RESULTS' ? 'bg-white text-[#4A148C] shadow-sm' : 'text-[#6E6A7C]'}">Resultados</button>
+              <button onclick="state.arrejuntaoSubTab='PRIZES'; touch(); render();"
+                class="pos-btn py-2 sm:py-2.5 px-1.5 rounded-[12px] text-[11px] sm:text-xs font-bold cursor-pointer leading-tight ${state.arrejuntaoSubTab==='PRIZES' ? 'bg-white text-[#4A148C] shadow-sm' : 'text-[#6E6A7C]'}">Premios 60.000x1</button>
+            </div>
+
+            ${state.arrejuntaoSubTab === 'RESULTS' ? `
+              <div class="space-y-3">
+                <div class="siete-card px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div class="text-xs font-extrabold text-[#2A0845]">Resultados Oficiales en Vivo · Lotería de Cojedes</div>
+                    <div class="text-[11px] text-[#6E6A7C]">elarrejuntao.com · 10:00 AM · 01:00 PM · 04:00 PM · 07:00 PM · 11:00 PM</div>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <button onclick="fetchKioskOfficialResults('${localIsoDate(0)}', true)" class="pos-btn px-2.5 sm:px-3 py-1.5 rounded-[10px] text-xs font-bold cursor-pointer ${state.officialResultsDate===localIsoDate(0) ? 'bg-[#E6D35C] text-[#2A0845]' : 'bg-[#F7F6F9] text-[#6E6A7C]'}">Hoy</button>
+                    <button onclick="fetchKioskOfficialResults('${localIsoDate(-1)}', true)" class="pos-btn px-2.5 sm:px-3 py-1.5 rounded-[10px] text-xs font-bold cursor-pointer ${state.officialResultsDate===localIsoDate(-1) ? 'bg-[#E6D35C] text-[#2A0845]' : 'bg-[#F7F6F9] text-[#6E6A7C]'}">Ayer (5)</button>
+                    <input type="date" value="${state.officialResultsDate}" max="${localIsoDate(0)}" onchange="fetchKioskOfficialResults(this.value, true)"
+                      class="rounded-[10px] bg-[#F7F6F9] border border-[#EFEBF5] px-2 py-1 text-xs font-bold text-[#2A0845]" />
+                    <button onclick="fetchKioskOfficialResults(state.officialResultsDate, true)" class="pos-btn px-3 py-1.5 rounded-full bg-[#4A148C] text-white text-xs font-bold cursor-pointer">↻</button>
+                  </div>
+                </div>
+
+                ${state.officialResultsLoading ? `
+                  <div class="siete-card p-8 text-center text-xs font-semibold text-[#6E6A7C]">Consultando resultados en vivo de elarrejuntao.com...</div>
+                ` : state.officialResults.length === 0 ? `
+                  <div class="siete-card p-6 text-center space-y-2">
+                    <div class="text-xs font-bold text-[#2A0845]">Aún no hay sorteos publicados para ${state.officialResultsDate}.</div>
+                    <button onclick="fetchKioskOfficialResults('${localIsoDate(-1)}', true)" class="pos-btn px-4 py-2 rounded-[10px] bg-[#4A148C] text-white text-xs font-bold cursor-pointer">Ver los 5 sorteos de ayer</button>
+                  </div>
+                ` : `
+                  <div class="grid grid-cols-1 xl:grid-cols-2 gap-3 max-h-[450px] overflow-y-auto pr-1">
+                    ${[...state.officialResults].reverse().map(renderOfficialDrawCard).join('')}
+                  </div>
+                `}
+              </div>
+            ` : state.arrejuntaoSubTab === 'PRIZES' ? `
+              <div class="space-y-3.5">
+                <div class="siete-card p-4 space-y-3">
+                  <div class="flex items-center justify-between">
+                    <div>
+                      <div class="text-xs font-bold uppercase text-[#8E24AA]">Premiación Oficial</div>
+                      <div class="text-base font-extrabold text-[#1A1625]">Tabla de Pagos EL ARREJUNTAO</div>
+                    </div>
+                    <span class="px-3 py-1 rounded-full bg-[#EFEBF5] text-[#4A148C] text-[11px] font-bold">Lotería de Cojedes</span>
+                  </div>
+                  <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                    ${ARREJUNTAO_PRIZES.map(p => `
+                      <button onclick="state.arrejuntaoMode='${p.mode}'; state.arrejuntaoSubTab='PLAY'; touch(); render();"
+                        class="pos-btn rounded-[16px] p-3.5 text-left cursor-pointer border shadow-sm ${p.featured ? 'border-[#D4B82A] text-[#2A0845]' : 'border-[#3B1D63] text-white'}"
+                        style="${p.featured ? 'background: linear-gradient(135deg, #E6D35C 0%, #D4B53A 100%);' : 'background: linear-gradient(135deg, #2A0845 0%, #4A148C 100%);'}">
+                        <div class="text-[11px] font-bold ${p.featured ? 'text-[#2A0845]/85' : 'text-purple-200'}">${p.title}</div>
+                        <div class="text-2xl font-extrabold tabular-nums mt-1.5">${p.rate}</div>
+                        <div class="text-[10px] font-semibold mt-1 ${p.featured ? 'text-[#2A0845]/75' : 'text-[#E6D35C]'}">Jugar ${p.digits} →</div>
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
+
+                <button onclick="state.arrejuntaoMode='PEGADITO'; state.arrejuntaoSubTab='PLAY'; touch(); render();"
+                  class="pos-btn w-full rounded-[20px] p-5 text-left flex items-center gap-4 border border-[#E6D35C]/50 shadow-lg cursor-pointer"
+                  style="background: linear-gradient(135deg, #1A062E 0%, #3E0F6B 55%, #6A1B9A 100%);">
+                  <div class="w-16 h-16 rounded-full flex items-center justify-center shrink-0 text-3xl shadow-lg border-2 border-white/30"
+                    style="background: linear-gradient(180deg, #F5E67B 0%, #D4AF37 100%);">🏆</div>
+                  <div>
+                    <div class="text-[10px] font-extrabold uppercase tracking-widest text-[#E6D35C]">Premio Mayor con El Pegadito</div>
+                    <div class="text-3xl font-extrabold text-white tabular-nums leading-none mt-1">60.000 x 1</div>
+                    <div class="text-xs text-purple-100/85 mt-1">Acierta 5 cifras y gana el premio mayor · Toca para jugar →</div>
+                  </div>
+                </button>
+              </div>
+            ` : `
+              <!-- 6 Modalidades + Horarios -->
+              <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5">
+                ${ARREJUNTAO_PRIZES.map(p => {
+                  const act = state.arrejuntaoMode === p.mode;
+                  return `
+                    <button onclick="state.arrejuntaoMode='${p.mode}'; touch(); render();"
+                      class="pos-btn rounded-[12px] px-2.5 py-2 text-left cursor-pointer border ${act ? 'bg-[#4A148C] text-white border-[#4A148C] shadow-sm' : 'bg-white text-[#1A1625] border-[#EFEBF5]'}">
+                      <div class="text-[10px] font-bold truncate">${p.title.replace(' (4 cifras)','').replace(' (5 cifras)','')}</div>
+                      <div class="text-[11px] font-extrabold tabular-nums mt-0.5 ${act ? 'text-[#E6D35C]' : 'text-[#8E24AA]'}">${p.rate}</div>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap gap-1.5">
+                  ${DRAW_HOURS.map(h => `
+                    <button onclick="state.drawHour='${h}'; touch(); render();"
+                      class="pos-btn px-3 py-1.5 rounded-[10px] text-xs font-bold tabular-nums cursor-pointer ${state.drawHour===h ? 'bg-[#4A148C] text-white' : 'bg-white text-[#6E6A7C] border border-[#EFEBF5]'}">${h}</button>
+                  `).join('')}
+                </div>
+                <button onclick="randomArrejuntao()" class="pos-btn px-3.5 py-1.5 rounded-[10px] bg-[#E6D35C] text-[#2A0845] font-bold text-xs cursor-pointer">🎲 Azar</button>
+              </div>
+
+              ${state.arrejuntaoMode === 'ANIMALITOS' ? `
+                <div class="rounded-[18px] bg-[#130822] border border-[#3B1D63] p-3 space-y-2.5 shadow">
+                  <div class="flex items-center gap-2">
+                    <input type="text" value="${state.arrejuntaoQuery || ''}" oninput="filterKioskAnimals(this.value)"
+                      placeholder="Filtrar entre los 77 (ej: 05, León, 75)..."
+                      class="flex-1 rounded-[12px] bg-[#1F0F36] border border-[#4A257A] focus:border-[#E6D35C] focus:outline-none text-white placeholder-purple-300/60 text-xs px-3 py-2" />
+                    <span id="kiosk-animal-count" class="text-[10px] font-bold text-[#E6D35C] bg-white/10 px-2.5 py-1.5 rounded-full tabular-nums">${filteredAnimals.length} de 77</span>
+                  </div>
+                  <div id="kiosk-animal-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-2 max-h-[240px] sm:max-h-[210px] overflow-y-auto pr-1">
+                    ${renderKioskAnimalCards(filteredAnimals)}
+                  </div>
+                </div>
+              ` : (state.arrejuntaoMode === 'TRIPLE_A' || state.arrejuntaoMode === 'TRIPLE_B') ? `
+                <div class="siete-card p-4 text-center space-y-2">
+                  <div class="text-xs font-bold text-[#4A148C] uppercase">${state.arrejuntaoMode==='TRIPLE_A'?'Triple A':'Triple B'} · 600 x 1</div>
+                  <input type="text" maxlength="3" value="${state.tripleNumber}"
+                    oninput="state.tripleNumber=this.value.replace(/\\D/g,'').slice(0,3); touch();"
+                    class="w-40 text-center tabular-nums text-3xl font-extrabold rounded-[14px] border-2 border-[#8E24AA] bg-[#EFEBF5] text-[#2A0845] py-2" />
+                </div>
+              ` : state.arrejuntaoMode === 'TRIPLE_SIGNO' ? `
+                <div class="siete-card p-3.5 space-y-2.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="text-xs font-bold text-[#4A148C] uppercase">Triple + Signo · 6.000 x 1</div>
+                    <input type="text" maxlength="3" value="${state.tripleNumber}"
+                      oninput="state.tripleNumber=this.value.replace(/\\D/g,'').slice(0,3); touch();"
+                      class="w-32 text-center tabular-nums text-2xl font-extrabold rounded-[12px] border-2 border-[#8E24AA] bg-[#EFEBF5] text-[#2A0845] py-1" />
+                  </div>
+                  <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-1.5">
+                    ${Object.entries(ZODIAC_MAP).map(([ab, meta]) => `
+                      <button onclick="state.tripleSignoAbbrev='${ab}'; touch(); render();"
+                        class="pos-btn rounded-[12px] p-1.5 flex items-center gap-1.5 border cursor-pointer ${state.tripleSignoAbbrev===ab ? 'bg-[#2A0845] text-[#E6D35C] border-[#E6D35C]' : 'bg-[#F7F6F9] text-[#1A1625] border-[#EFEBF5]'}">
+                        <img src="/demo/app-movil/signos/${ab}.png" alt="${meta.name}" class="w-7 h-7 rounded-full shrink-0" />
+                        <span class="text-[10px] font-bold truncate">${meta.name}</span>
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
+              ` : state.arrejuntaoMode === 'ARRIMAO' ? `
+                <div class="siete-card p-4 text-center space-y-2">
+                  <div class="text-xs font-bold text-[#4A148C] uppercase">El Arrimao (4 cifras) · 6.000 x 1</div>
+                  <input type="text" maxlength="4" value="${state.arrimaoNumber}"
+                    oninput="state.arrimaoNumber=this.value.replace(/\\D/g,'').slice(0,4); touch();"
+                    class="w-44 text-center tabular-nums text-3xl font-extrabold rounded-[14px] border-2 border-[#8E24AA] bg-[#EFEBF5] text-[#2A0845] py-2 tracking-widest" />
+                </div>
+              ` : `
+                <div class="rounded-[18px] p-4 text-center space-y-2 border border-[#E6D35C]/60 hero-royal text-white">
+                  <div class="text-[11px] font-bold uppercase tracking-widest text-[#E6D35C]">🏆 Premio Mayor · El Pegadito (5 cifras) · 60.000 x 1</div>
+                  <input type="text" maxlength="5" value="${state.pegaditoNumber}"
+                    oninput="state.pegaditoNumber=this.value.replace(/\\D/g,'').slice(0,5); touch();"
+                    class="w-52 text-center tabular-nums text-3xl font-extrabold rounded-[14px] border-2 border-[#E6D35C] bg-[#160A26] text-[#E6D35C] py-2 tracking-widest" />
+                </div>
+              `}
+
+              <div class="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-start">
+                <div class="md:col-span-6 space-y-3">
+                  <div onclick="state.keypadField='betBsStr'; touch(); render();"
+                    class="siete-card p-4 border-2 ${state.keypadField==='betBsStr' ? 'border-[#8E24AA]' : 'border-transparent'} cursor-pointer">
+                    <div class="flex justify-between text-xs font-semibold text-[#6E6A7C]">
+                      <span>MONTO APUESTA EN BS.</span>
+                      <span class="tabular-nums text-[#8E24AA]">$${bsToUsd(bs).toFixed(2)} USD</span>
+                    </div>
+                    <div class="relative flex items-center mt-1.5">
+                      <span class="absolute left-3.5 text-lg font-bold text-[#4A148C]">Bs</span>
+                      <input type="text" value="${state.betBsStr}"
+                        oninput="state.betBsStr=this.value.replace(/[^0-9.]/g,''); state.keypadField='betBsStr'; touch(); render();"
+                        class="w-full rounded-[12px] bg-[#F7F6F9] border border-[#EFEBF5] pl-11 pr-3 py-2 text-2xl font-bold tabular-nums text-[#1A1625] focus:outline-none" />
+                    </div>
+                  </div>
+                  <button onclick="addArrejuntaoToCart()"
+                    class="pos-btn w-full py-4 rounded-[14px] bg-[#8E24AA] hover:bg-[#7B1FA2] text-white font-bold text-sm shadow-lg cursor-pointer tabular-nums">
+                    + Agregar Jugada · Bs ${fmtBs(bs)}
+                  </button>
+                </div>
+                <div class="md:col-span-6">${renderPosKeypad()}</div>
+              </div>
+            `}
+          </div>
+        `;
+      }
+
+      // --- 04 RECARGA / TV (CABECERA EDITORIAL CLARA IDÉNTICA AL MÓVIL) ---
+      const bs = parseBs(state.serviceBsStr);
+      const groupList = PROVIDERS.filter(p => p.group === state.serviceGroup);
+      return `
+        <div class="space-y-4">
+          <div class="flex items-center justify-between gap-2 sm:gap-3">
+            <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <img src="/demo/app-movil/logo-recargas-siete.svg" alt="Recargas y TV" class="h-10 w-10 sm:h-12 sm:w-12 object-contain bg-transparent shrink-0" />
+              <div class="min-w-0">
+                <h1 class="text-[20px] sm:text-[26px] font-extrabold text-[#1A1625] leading-none truncate">
+                  Recargas <span class="font-instrument italic text-[#8E24AA] text-[28px] sm:text-[36px] font-normal">y TV</span>
+                </h1>
+                <div class="text-[11px] sm:text-xs text-[#6E6A7C] mt-0.5 truncate">Menú exclusivo · Operadoras VE</div>
+              </div>
+            </div>
+            <button onclick="openScreen('HOME')"
+              class="pos-btn px-3.5 sm:px-4 py-2 rounded-full bg-white text-xs font-bold text-[#4A148C] shadow-sm border border-[#EFEBF5] cursor-pointer shrink-0">
+              Inicio
+            </button>
+          </div>
+
+          <div class="rounded-[16px] bg-[#EFEBF5] p-1 grid grid-cols-3 gap-1">
+            ${[['TELEFONIA','Telefonía'],['TV_INTERNET','TV / Fibra'],['SERVICIOS','Servicios']].map(([k,l]) => `
+              <button onclick="state.serviceGroup='${k}'; const first=PROVIDERS.find(p=>p.group==='${k}'); if(first)state.serviceProvider=first.code; touch(); render();"
+                class="pos-btn py-2 sm:py-2.5 px-1.5 rounded-[12px] text-[11px] sm:text-xs font-bold cursor-pointer ${state.serviceGroup===k ? 'bg-white text-[#4A148C] shadow-sm' : 'text-[#6E6A7C]'}">${l}</button>
+            `).join('')}
+          </div>
+
+          <div class="grid grid-cols-3 gap-1.5 sm:gap-2.5">
+            ${groupList.map(p => {
+              const ok = state.providerHealth[p.code];
+              const act = state.serviceProvider === p.code;
+              return `
+                <button onclick="state.serviceProvider='${p.code}'; touch(); render();" ${ok ? '' : 'disabled'}
+                  class="pos-btn rounded-[12px] sm:rounded-[14px] p-2.5 sm:p-3.5 text-left border cursor-pointer min-w-0 ${!ok ? 'bg-red-50 border-red-200 text-red-500 opacity-60 cursor-not-allowed' : act ? 'bg-[#4A148C] text-white border-[#4A148C] shadow' : 'bg-white text-[#1A1625] border-[#EFEBF5]'}">
+                  <div class="text-xs sm:text-sm font-extrabold truncate">${p.name}</div>
+                  <div class="text-[10px] sm:text-[11px] mt-0.5 truncate ${act ? 'text-purple-200' : 'text-[#6E6A7C]'}">${ok ? p.desc : 'Mantenimiento'}</div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+            <div class="md:col-span-7 space-y-3.5">
+              <div class="siete-card p-4 space-y-3">
+                <div>
+                  <label class="text-xs font-semibold text-[#6E6A7C] uppercase">Número / Contrato (${state.serviceProvider})</label>
+                  <input type="text" value="${state.serviceAccount}" oninput="state.serviceAccount=this.value; touch();"
+                    class="mt-1 w-full rounded-[12px] bg-[#F7F6F9] border border-[#EFEBF5] focus:border-[#8E24AA] focus:outline-none px-3.5 py-2.5 tabular-nums text-lg font-bold text-[#1A1625]" />
+                </div>
+                <div onclick="state.keypadField='serviceBsStr'; touch(); render();" class="cursor-pointer">
+                  <div class="flex justify-between text-xs font-semibold text-[#6E6A7C] uppercase">
+                    <span>Monto en Bolívares (Bs.)</span>
+                    <span class="text-[#8E24AA] tabular-nums">$${bsToUsd(bs).toFixed(2)} USD</span>
+                  </div>
+                  <div class="relative flex items-center mt-1">
+                    <span class="absolute left-3.5 text-lg font-bold text-[#4A148C]">Bs</span>
+                    <input type="text" value="${state.serviceBsStr}"
+                      oninput="state.serviceBsStr=this.value.replace(/[^0-9.]/g,''); state.keypadField='serviceBsStr'; touch(); render();"
+                      class="w-full rounded-[12px] bg-[#F7F6F9] border border-[#EFEBF5] focus:border-[#8E24AA] focus:outline-none pl-11 pr-3 py-2.5 tabular-nums text-2xl font-bold text-[#1A1625]" />
+                  </div>
+                </div>
+              </div>
+              <button onclick="addServiceToCart()"
+                class="pos-btn w-full py-4 rounded-[14px] bg-[#8E24AA] hover:bg-[#7B1FA2] text-white font-bold text-sm shadow-lg cursor-pointer tabular-nums">
+                + Agregar Recarga · Bs ${fmtBs(bs)}
+              </button>
+            </div>
+            <div class="md:col-span-5">${renderPosKeypad()}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // TERMINAL KIOSCO POS COMPLETO (CLARO, EDITORIAL Y COHERENTE CON EL MÓVIL)
+    // =========================================================================
+    function renderPosTerminal() {
+      const totalBs = cartTotalBs();
+      const st = state.selectedStation || STATIONS[0];
+
+      const c2pModalHtml = state.c2pModal ? `
+        <div class="fixed inset-0 z-50 bg-[#1A1625]/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+          <div class="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-[22px] sm:rounded-[24px] bg-[#160A26] border border-[#E6D35C]/40 text-white shadow-2xl">
+            <div class="hero-royal px-5 py-4 flex items-center justify-between border-b border-white/10">
+              <div>
+                <div class="text-[10px] font-bold uppercase tracking-wider text-[#E6D35C]">Pago Móvil C2P / Transferencia</div>
+                <div class="text-base font-extrabold">Copia los datos y valida tu pago</div>
+              </div>
+              <button onclick="state.c2pModal=null; render();" class="w-8 h-8 rounded-full bg-white/10 font-bold cursor-pointer">✕</button>
+            </div>
+            <div class="p-5 space-y-2.5">
+              ${[
+                ['Monto exacto a pagar', `Bs ${fmtBs(state.c2pModal.totalBs)}`],
+                ['Banco Receptor', st.bank],
+                ['Teléfono Pago Móvil', st.phone],
+                ['RIF', st.rif]
+              ].map(([l, v]) => `
+                <div class="rounded-[14px] bg-[#22103B] border border-[#3B1D63] px-4 py-2.5 flex items-center justify-between gap-2">
+                  <div>
+                    <div class="text-[10px] text-purple-200/75 uppercase">${l}</div>
+                    <div class="text-base font-extrabold tabular-nums">${v}</div>
+                  </div>
+                  <button onclick="copyField('${v}','${l}')" class="pos-btn px-3 py-1 rounded-full bg-white/10 text-[#E6D35C] text-xs font-bold cursor-pointer">Copiar</button>
+                </div>
+              `).join('')}
+
+              <div class="pt-1">
+                <label class="text-[11px] font-semibold text-purple-200 uppercase">Referencia bancaria (últimos 4–6 dígitos)</label>
+                <input type="text" placeholder="Ej: 482910" value="${state.c2pModal.ref || ''}"
+                  oninput="state.c2pModal.ref=this.value.replace(/\\D/g,'').slice(0,8);"
+                  class="mt-1 w-full rounded-[12px] bg-[#22103B] border border-[#8E24AA] px-3.5 py-2.5 text-lg font-extrabold tabular-nums text-white focus:outline-none" />
+              </div>
+
+              <button onclick="checkoutPos('PAGO_MOVIL_C2P', state.c2pModal.ref || '482910')"
+                class="pos-btn w-full py-4 rounded-[14px] bg-[#E6D35C] text-[#2A0845] font-bold text-sm shadow-lg cursor-pointer mt-2">
+                ✓ Validar Pago y Emitir Ticket 80mm
+              </button>
+            </div>
+          </div>
+        </div>
+      ` : '';
+
+      const receiptModalHtml = state.receiptModal ? `
+        <div class="fixed inset-0 z-50 bg-[#1A1625]/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+          <div class="w-full max-w-md max-h-[92vh] overflow-y-auto bg-white rounded-[22px] sm:rounded-[24px] border border-[#EFEBF5] shadow-2xl">
+            <div class="hero-royal text-white px-5 py-4 text-center">
+              <span class="px-3 py-0.5 rounded-full bg-[#E6D35C] text-[#2A0845] text-xs font-bold">✓ Cobro POS Aprobado</span>
+              <div class="text-lg font-bold mt-1.5">Gracias por tu <span class="font-editorial text-[#E6D35C]">compra</span></div>
+              <div class="text-[11px] text-purple-200">${state.receiptModal.code} · ${state.receiptModal.method}</div>
+            </div>
+            <div class="p-5 space-y-2 text-xs">
+              ${state.receiptModal.items.map(it => `
+                <div class="flex justify-between gap-2 border-b border-[#EFEBF5] pb-1.5">
+                  <div>
+                    <div class="font-bold text-[#1A1625]">${it.title}</div>
+                    <div class="text-[11px] text-[#6E6A7C]">${it.sub}</div>
+                  </div>
+                  <div class="font-bold text-[#4A148C] shrink-0 tabular-nums">Bs ${fmtBs(it.amountBs)}</div>
+                </div>
+              `).join('')}
+              <div class="flex justify-between pt-2 text-base font-extrabold text-[#2A0845] tabular-nums">
+                <span>Total cobrado</span>
+                <span>Bs ${fmtBs(state.receiptModal.totalBs)}</span>
+              </div>
+              <div class="pt-3 flex flex-col items-center">
+                ${buildQrSvg(state.receiptModal.qrPayload, 144)}
+                <div class="mt-2 text-center font-bold text-[#2A0845]">QR de validación en pista / App *siete</div>
+                <div class="text-[11px] text-emerald-700 font-semibold">🖨️ Ticket impreso en 80mm y enviado al móvil</div>
+              </div>
+              <button onclick="state.receiptModal=null; state.screen='HOME'; render();"
+                class="pos-btn mt-3 w-full py-3.5 rounded-[14px] bg-[#4A148C] text-white font-bold text-sm cursor-pointer">
+                Listo · Nueva Operación
+              </button>
+            </div>
+          </div>
+        </div>
+      ` : '';
+
+      return `
+        <div class="space-y-3">
+          <div class="kiosk-frame">
+            ${state.screen === 'HOME' ? renderKioskHome() : `
+              <div id="inactivity-bar" class="hidden bg-[#E6D35C] text-[#2A0845] text-center py-1.5 text-xs font-bold"></div>
+
+              <!-- CUERPO SPLIT-SCREEN CLARO *siete: IZQUIERDA (SERVICIO EDITORIAL) | DERECHA (TICKET POS) -->
+              <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 stations-bg">
+                <!-- Columna Izquierda (8 cols) -->
+                <div class="lg:col-span-8 p-3.5 sm:p-5 lg:p-6 lg:overflow-y-auto">
+                  ${renderServiceWorkspace()}
+                </div>
+
+                <!-- Columna Derecha (4 cols): Ticket POS en blanco limpio -->
+                <aside id="pos-ticket-aside" class="lg:col-span-4 bg-white border-t lg:border-t-0 lg:border-l border-[#EFEBF5] p-4 sm:p-5 flex flex-col justify-between gap-4">
+                  <div class="space-y-3">
+                    <!-- Mini status sesión/BCV -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#EFEBF5]">
+                      <div class="flex items-center gap-2">
+                        <span class="text-sm font-extrabold text-[#1A1625]">Ticket <span class="font-instrument italic text-[#8E24AA] text-xl font-normal">POS</span></span>
+                        <span class="px-2 py-0.5 rounded-full bg-[#EFEBF5] text-[#4A148C] text-[10px] font-bold tabular-nums">${state.cart.length} ítem(s)</span>
+                      </div>
+                      <div class="flex items-center gap-1.5">
+                        <span class="px-2.5 py-1 rounded-full bg-[#F7F6F9] text-[10px] font-bold text-[#6E6A7C] tabular-nums">BCV Bs ${state.bcvRate.toFixed(2)}</span>
+                        <button onclick="state.inactivityEnabled=!state.inactivityEnabled; touch(); render();"
+                          class="pos-btn px-2 py-1 rounded-full bg-[#EFEBF5] text-[#4A148C] text-[10px] font-bold cursor-pointer">
+                          ${state.inactivityEnabled ? '⏱ 15s' : '⏸ OFF'}
+                        </button>
+                      </div>
+                    </div>
+
+                    ${state.linkedUser ? `
+                      <div class="rounded-[14px] bg-[#F7F6F9] border border-[#EFEBF5] px-3.5 py-2 flex items-center justify-between">
+                        <div class="text-xs">
+                          <span class="font-bold text-[#1A1625]">${state.linkedUser.fullName}</span>
+                          <span class="text-[#8E24AA] font-extrabold ml-1.5 tabular-nums">Bs ${fmtBs(state.linkedUser.balanceBs)}</span>
+                        </div>
+                        <button onclick="unlinkApp()" class="text-[11px] font-bold text-red-500 cursor-pointer">Salir</button>
+                      </div>
+                    ` : `
+                      <button onclick="openScreen('QR_CONNECT')"
+                        class="pos-btn w-full rounded-[14px] bg-[#FAF6E6] border border-[#E6D35C]/70 px-3.5 py-2 flex items-center justify-between text-xs font-bold text-[#2A0845] cursor-pointer">
+                        <span>📲 Casar App Móvil *siete (QR)</span>
+                        <span>→</span>
+                      </button>
+                    `}
+
+                    <!-- Lista ítems -->
+                    <div class="space-y-2 lg:max-h-[250px] lg:overflow-y-auto pr-0.5">
+                      ${state.cart.length === 0 ? `
+                        <div class="rounded-[18px] border-2 border-dashed border-[#EFEBF5] p-6 text-center text-xs text-[#6E6A7C]">
+                          <strong class="text-[#2A0845] block mb-1">Tu comanda está vacía</strong>
+                          Agrega Combustible, EL ARREJUNTAO o Recarga / TV para pagar en un solo toque.
+                        </div>
+                      ` : state.cart.map(it => `
+                        <div class="rounded-[14px] bg-[#F7F6F9] border border-[#EFEBF5] px-3.5 py-2.5 flex items-start justify-between gap-2">
+                          <div class="min-w-0">
+                            <div class="flex items-center gap-1.5">
+                              <span class="px-1.5 py-0.5 rounded bg-[#EFEBF5] text-[#4A148C] text-[9px] font-bold">${it.badge}</span>
+                              <span class="text-xs font-bold text-[#1A1625] truncate">${it.title}</span>
+                            </div>
+                            <div class="text-[11px] text-[#6E6A7C] mt-0.5">${it.sub}</div>
+                          </div>
+                          <div class="text-right shrink-0 flex items-center gap-2">
+                            <div class="tabular-nums">
+                              <div class="text-xs font-extrabold text-[#4A148C]">Bs ${fmtBs(it.amountBs)}</div>
+                              <div class="text-[10px] text-[#6E6A7C]">$${bsToUsd(it.amountBs).toFixed(2)}</div>
+                            </div>
+                            <button onclick="removeCartItem('${it.uid}')" class="w-6 h-6 rounded-full bg-red-50 text-red-500 font-bold text-xs cursor-pointer">✕</button>
+                          </div>
+                        </div>
+                      `).join('')}
+                    </div>
+
+                    ${state.cart.length > 0 ? `<button onclick="clearCart()" class="text-[11px] font-bold text-red-500 cursor-pointer">Vaciar ticket</button>` : ''}
+                  </div>
+
+                  <!-- TOTAL + COBRO -->
+                  <div class="space-y-3 border-t border-[#EFEBF5] pt-3">
+                    <div class="rounded-[18px] hero-royal text-white p-4 flex items-center justify-between shadow-md">
+                      <div>
+                        <div class="text-[10px] font-semibold uppercase tracking-wider text-purple-200">Total a Pagar</div>
+                        <div class="text-3xl font-extrabold text-[#E6D35C] tabular-nums tracking-tight">Bs ${fmtBs(totalBs)}</div>
+                      </div>
+                      <div class="text-right tabular-nums">
+                        <div class="text-[10px] text-purple-200 uppercase">Ref. BCV</div>
+                        <div class="text-lg font-bold text-white">$${bsToUsd(totalBs).toFixed(2)}</div>
+                      </div>
+                    </div>
+
+                    <div class="space-y-2">
+                      <button onclick="checkoutPos('PINPAD_CARD')" ${totalBs <= 0 ? 'disabled' : ''}
+                        class="pos-btn w-full py-3.5 px-4 rounded-[14px] bg-[#4A148C] hover:bg-[#3A0E70] text-white font-bold text-xs flex items-center justify-between shadow-sm cursor-pointer disabled:opacity-40">
+                        <span>💳 Cobrar Tarjeta / NFC (PIN Pad)</span>
+                        <span class="text-[#E6D35C]">→</span>
+                      </button>
+                      <button onclick="openC2pModal()" ${totalBs <= 0 ? 'disabled' : ''}
+                        class="pos-btn w-full py-3.5 px-4 rounded-[14px] bg-[#8E24AA] hover:bg-[#7B1FA2] text-white font-bold text-xs flex items-center justify-between shadow-sm cursor-pointer disabled:opacity-40">
+                        <span>📱 Pago Móvil C2P / Datos Bancarios</span>
+                        <span>→</span>
+                      </button>
+                      <div class="grid grid-cols-3 gap-1.5">
+                        <button onclick="checkoutPos('WALLET_BALANCE')" ${totalBs <= 0 ? 'disabled' : ''}
+                          class="pos-btn py-2.5 px-2 rounded-[12px] bg-[#E6D35C] text-[#2A0845] font-bold text-[11px] cursor-pointer disabled:opacity-40">
+                          ⚡ Billetera
+                        </button>
+                        <button onclick="checkoutPos('BIOPAGO')" ${totalBs <= 0 ? 'disabled' : ''}
+                          class="pos-btn py-2.5 px-2 rounded-[12px] bg-[#EFEBF5] text-[#4A148C] font-bold text-[11px] cursor-pointer disabled:opacity-40">
+                          👆 Biopago
+                        </button>
+                        <button onclick="checkoutPos('CRYPTO_ZELLE')" ${totalBs <= 0 ? 'disabled' : ''}
+                          class="pos-btn py-2.5 px-2 rounded-[12px] bg-[#2A0845] text-[#E6D35C] font-bold text-[11px] cursor-pointer disabled:opacity-40">
+                          🪙 USDT/Zelle
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </aside>
+              </div>
+            `}
+          </div>
+
+          <!-- BARRA FLOTANTE LIMPIA DE PERIFÉRICOS DEL TÓTEM (ESTILO PILL BLANCO DEL MÓVIL) -->
+          <div class="floating-pill px-3.5 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 sm:gap-3 text-[11px] sm:text-xs text-[#1A1625] ${state.screen !== 'HOME' && state.cart.length > 0 ? 'mb-16 lg:mb-0' : ''}">
+            <div class="flex items-center gap-2 ${state.hw.printer==='PRINTING' ? 'text-[#8E24AA] font-bold' : ''}">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0 ${state.hw.printer==='PRINTING' ? 'hw-pulse' : ''}"></span>
+              <span>🖨️ <strong>Impresora 80mm</strong> · ${state.hw.printer==='PRINTING' ? 'Imprimiendo...' : 'Papel OK'}</span>
+            </div>
+            <button onclick="linkApp(true)" class="pos-btn flex items-center gap-2 px-3 py-1 rounded-full bg-[#EFEBF5] hover:bg-[#E4DAF2] text-[#4A148C] font-bold cursor-pointer">
+              <span class="w-2 h-2 rounded-full bg-[#8E24AA] shrink-0 ${state.hw.scanner==='BUSY' ? 'hw-pulse' : ''}"></span>
+              <span>🔦 Escáner QR 2D · Lectura Express</span>
+            </button>
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#4A148C] shrink-0 ${state.hw.pinpad==='BUSY' ? 'hw-pulse' : ''}"></span>
+              <span>💳 <strong>PIN Pad PCI</strong> · ${state.hw.pinpad==='BUSY' ? 'Autorizando EMV...' : 'Online NFC/Chip'}</span>
+            </div>
+          </div>
+        </div>
+        ${state.screen !== 'HOME' && state.cart.length > 0 ? `
+          <!-- BARRA STICKY MÓVIL PARA IR AL TICKET POS SIN PERDERSE -->
+          <div class="lg:hidden fixed bottom-3 left-3 right-3 z-40">
+            <button onclick="document.getElementById('pos-ticket-aside')?.scrollIntoView({behavior:'smooth', block:'start'}); touch();"
+              class="pos-btn w-full rounded-full hero-royal text-white px-4 py-3 shadow-2xl border border-[#E6D35C]/50 flex items-center justify-between gap-2 cursor-pointer">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded-full bg-[#E6D35C] text-[#2A0845] text-[11px] font-extrabold tabular-nums">${state.cart.length}</span>
+                <span class="text-xs font-bold">Ticket POS · <strong class="text-[#E6D35C] tabular-nums">Bs ${fmtBs(totalBs)}</strong></span>
+              </div>
+              <span class="text-xs font-extrabold text-[#E6D35C]">Ir a Cobrar ↓</span>
+            </button>
+          </div>
+        ` : ''}
+        ${c2pModalHtml}
+        ${receiptModalHtml}
+      `;
+    }
+
+    // =========================================================================
+    // BACKOFFICE ADMINISTRATIVO (ESTILO *siete)
+    // =========================================================================
+    function renderAdmin() {
+      const totalBs = state.salesHistory.reduce((s, t) => s + t.amountBs, 0);
+      return `
+        <div class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div class="siete-card p-5">
+              <div class="text-[11px] font-bold text-[#6E6A7C] uppercase">Terminal POS</div>
+              <div class="text-2xl font-extrabold text-emerald-600 mt-1">ONLINE · 4G</div>
+              <div class="text-xs text-[#6E6A7C] mt-0.5">${state.kioskId} · Impresora 80mm OK</div>
+            </div>
+            <div class="siete-card p-5">
+              <div class="text-[11px] font-bold text-[#6E6A7C] uppercase">Ventas POS (Bs.)</div>
+              <div class="text-2xl font-extrabold text-[#4A148C] tabular-nums mt-1">Bs ${fmtBs(totalBs)}</div>
+              <div class="text-xs text-[#6E6A7C] mt-0.5">${state.salesHistory.length} tickets conciliados</div>
+            </div>
+            <div class="siete-card p-5">
+              <div class="text-[11px] font-bold text-[#6E6A7C] uppercase">Equivalente USD BCV</div>
+              <div class="text-2xl font-extrabold text-[#8E24AA] tabular-nums mt-1">$${bsToUsd(totalBs).toFixed(2)}</div>
+              <div class="text-xs text-[#6E6A7C] mt-0.5">Tasa: Bs ${state.bcvRate.toFixed(2)} / $</div>
+            </div>
+            <div class="hero-royal rounded-[20px] p-5 text-white">
+              <div class="text-[11px] font-bold uppercase text-[#E6D35C] mb-2">Tasa BCV (Push WS)</div>
+              <div class="flex gap-2">
+                <input id="bcv-in" type="number" step="0.05" value="${state.bcvRate}" class="w-full rounded-[12px] bg-white/15 border border-white/20 px-3 py-1.5 font-extrabold tabular-nums text-white text-sm" />
+                <button onclick="const v=parseFloat(document.getElementById('bcv-in').value); if(v>0){state.bcvRate=Number(v.toFixed(2)); fetch('/api/sync/link',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({linked:Boolean(state.linkedUser),bcvRate:state.bcvRate})}).catch(()=>{}); showToast('✓ Tasa BCV actualizada en Kiosco y App Móvil'); render();}"
+                  class="pos-btn px-3.5 py-1.5 rounded-[12px] bg-[#E6D35C] text-[#2A0845] font-bold text-xs cursor-pointer">Aplicar</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="siete-card p-4 sm:p-5">
+              <div class="text-sm font-extrabold text-[#2A0845] mb-3">Control Remoto de Módulos del Kiosco</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                ${[['FUEL','02 Combustible'],['ARREJUNTAO','03 Entretenimiento'],['SERVICES','04 Recarga / TV'],['QR_CONNECT','01 Conecta QR']].map(([m, lbl]) => `
+                  <button onclick="state.enabledModules['${m}']=!state.enabledModules['${m}']; render();"
+                    class="pos-btn p-3.5 rounded-[14px] border text-left text-xs font-bold cursor-pointer ${state.enabledModules[m] ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-red-300 bg-red-50 text-red-700'}">
+                    ${lbl}: ${state.enabledModules[m] ? 'ACTIVO' : 'APAGADO'}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="siete-card p-4 sm:p-5">
+              <div class="text-sm font-extrabold text-[#2A0845] mb-3">Circuit Breaker Operadoras</div>
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                ${PROVIDERS.map(p => `
+                  <button onclick="state.providerHealth['${p.code}']=!state.providerHealth['${p.code}']; render();"
+                    class="pos-btn p-2.5 rounded-[12px] border text-left text-xs font-bold cursor-pointer ${state.providerHealth[p.code] ? 'border-[#EFEBF5] bg-[#F7F6F9] text-[#1A1625]' : 'border-red-300 bg-red-50 text-red-700'}">
+                    ${p.name} · ${state.providerHealth[p.code] ? 'OK' : 'DOWN'}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+
+          <!-- CENTRO DE CONTROL DE SEMÁFOROS Y COLAS EN VIVO (RED NACIONAL 24 ESTADOS) -->
+          ${(() => {
+            const allStates = Array.from(new Set(STATIONS.map(s => s.state))).sort((a,b) => a.localeCompare(b, 'es'));
+            const citiesInSt = Array.from(new Set(STATIONS.filter(s => state.stationStateFilter==='ALL' || s.state===state.stationStateFilter).map(s => s.city))).sort((a,b) => a.localeCompare(b, 'es'));
+            const parishesInC = Array.from(new Set(STATIONS.filter(s => (state.stationStateFilter==='ALL' || s.state===state.stationStateFilter) && (state.stationCityFilter==='ALL' || s.city===state.stationCityFilter)).map(s => s.parish || s.city))).sort((a,b) => a.localeCompare(b, 'es'));
+            const admList = getFilteredStationsKiosk();
+            return `
+              <div class="siete-card p-4 sm:p-5 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div class="text-sm font-extrabold text-[#2A0845]">🚦 Centro de Control Nacional de Semáforos (${STATIONS.length.toLocaleString('es-VE')} E/S · 24 Estados)</div>
+                    <div class="text-xs text-[#6E6A7C]">Filtra por Estado, Ciudad/Pueblo o Parroquia y actualiza el semáforo o combustible (91 / Súper 97 / Gasoil) en tiempo real.</div>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                    <button onclick="kioskLoadAllVenezuela()" ${state.loadingAllVe ? 'disabled' : ''}
+                      class="pos-btn px-3 py-1 rounded-full bg-[#2A0845] text-[#E6D35C] cursor-pointer">
+                      ${state.loadingAllVe ? '⏳ Cargando...' : SMap.liveState.loadedAll ? `✓ +${STATIONS.length} E/S` : '📡 Cargar +1.200 E/S'}
+                    </button>
+                    <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">🟢 ${admList.filter(x=>x.traffic==='GREEN').length}</span>
+                    <span class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200">🟡 ${admList.filter(x=>x.traffic==='YELLOW').length}</span>
+                    <span class="px-2.5 py-1 rounded-full bg-red-50 text-red-700 border border-red-200">🔴 ${admList.filter(x=>x.traffic==='RED').length}</span>
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                  <select onchange="state.stationStateFilter=this.value; state.stationCityFilter='ALL'; state.stationParishFilter='ALL'; render();"
+                    class="rounded-[10px] bg-[#F7F6F9] border border-[#EFEBF5] px-2.5 py-2 text-xs font-bold text-[#1A1625]">
+                    <option value="ALL" ${state.stationStateFilter==='ALL'?'selected':''}>Todos los 24 Estados</option>
+                    ${allStates.map(x => `<option value="${x}" ${state.stationStateFilter===x?'selected':''}>${x}</option>`).join('')}
+                  </select>
+                  <select onchange="state.stationCityFilter=this.value; state.stationParishFilter='ALL'; render();"
+                    class="rounded-[10px] bg-[#F7F6F9] border border-[#EFEBF5] px-2.5 py-2 text-xs font-bold text-[#1A1625]">
+                    <option value="ALL" ${state.stationCityFilter==='ALL'?'selected':''}>Todas las Ciudades/Pueblos</option>
+                    ${citiesInSt.map(x => `<option value="${x}" ${state.stationCityFilter===x?'selected':''}>${x}</option>`).join('')}
+                  </select>
+                  <select onchange="state.stationParishFilter=this.value; render();"
+                    class="rounded-[10px] bg-[#F7F6F9] border border-[#EFEBF5] px-2.5 py-2 text-xs font-bold text-[#1A1625]">
+                    <option value="ALL" ${state.stationParishFilter==='ALL'?'selected':''}>Todas las Parroquias</option>
+                    ${parishesInC.map(x => `<option value="${x}" ${state.stationParishFilter===x?'selected':''}>${x}</option>`).join('')}
+                  </select>
+                  <input type="text" value="${state.stationQuery}" oninput="state.stationQuery=this.value; render();"
+                    placeholder="Buscar estación..."
+                    class="rounded-[10px] bg-[#F7F6F9] border border-[#EFEBF5] px-2.5 py-2 text-xs font-semibold text-[#1A1625]" />
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5 max-h-[380px] overflow-y-auto pr-1">
+                  ${admList.slice(0, 60).map(s => `
+                    <div class="rounded-[14px] bg-[#F7F6F9] border border-[#EFEBF5] p-3 space-y-2">
+                      <div class="flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                          <div class="text-xs font-extrabold text-[#1A1625] truncate">${s.name}</div>
+                          <div class="text-[10px] text-[#6E6A7C] truncate">${s.state} · ${s.city} · Pqa. ${s.parish}</div>
+                        </div>
+                        ${SMap.renderTrafficLightHtml(s.traffic, true)}
+                      </div>
+                      <div class="grid grid-cols-3 gap-1">
+                        ${[['GREEN','🟢 Libre',2,4],['YELLOW','🟡 Media',10,15],['RED','🔴 Larga',22,35]].map(([lvl, lbl, cars, wait]) => `
+                          <button onclick="adminSetTraffic('${s.code}','${lvl}',${cars},${wait})"
+                            class="pos-btn py-1.5 rounded-[9px] text-[10px] font-bold border cursor-pointer ${s.traffic===lvl ? 'bg-[#2A0845] text-[#E6D35C] border-[#2A0845]' : 'bg-white text-[#1A1625] border-[#EFEBF5]'}">${lbl}</button>
+                        `).join('')}
+                      </div>
+                      <div class="flex items-center justify-between gap-1 pt-0.5">
+                        <div class="flex gap-1">
+                          ${[['g91','91'],['super97','Súper 97'],['gasoil','Gasoil']].map(([fk, fl]) => `
+                            <button onclick="adminToggleFuel('${s.code}','${fk}')"
+                              class="pos-btn px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer ${s[fk] ? (fk==='super97' ? 'bg-[#2A0845] text-[#E6D35C]' : 'bg-emerald-100 text-emerald-800') : 'bg-slate-200 text-slate-400 line-through'}">${fl}</button>
+                          `).join('')}
+                        </div>
+                        <a href="${SMap.googleMapsTrafficUrl(s)}" target="_blank" rel="noopener" class="text-[10px] font-extrabold text-[#4A148C] no-underline hover:underline">🗺️ Maps ↗</a>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            `;
+          })()}
+
+          <div class="siete-card p-4 sm:p-5 overflow-x-auto">
+            <div class="text-sm font-extrabold text-[#2A0845] mb-3">Conciliación de Tickets POS</div>
+            <table class="w-full min-w-[600px] text-left text-xs">
+              <thead class="border-b border-[#EFEBF5] text-[#6E6A7C] uppercase">
+                <tr>
+                  <th class="py-2 pr-3">Ticket</th>
+                  <th class="py-2 pr-3">Hora</th>
+                  <th class="py-2 pr-3">Detalle</th>
+                  <th class="py-2 pr-3">Método</th>
+                  <th class="py-2 pr-3">Monto Bs.</th>
+                  <th class="py-2">Idempotency-Key</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[#EFEBF5]">
+                ${state.salesHistory.map(t => `
+                  <tr>
+                    <td class="py-2.5 pr-3 font-extrabold text-[#4A148C] tabular-nums">${t.id}</td>
+                    <td class="py-2.5 pr-3 tabular-nums">${t.time}</td>
+                    <td class="py-2.5 pr-3 font-semibold text-[#1A1625]">${t.summary}</td>
+                    <td class="py-2.5 pr-3">${t.method}</td>
+                    <td class="py-2.5 pr-3 font-extrabold text-[#2A0845] tabular-nums">Bs ${fmtBs(t.amountBs)}</td>
+                    <td class="py-2.5 font-mono text-[11px] text-[#6E6A7C]">${t.idem}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    async function kioskLoadAllVenezuela() {
+      if (state.loadingAllVe) return;
+      state.loadingAllVe = true;
+      showToast('📡 Cargando +1.200 estaciones reales de los 24 estados de Venezuela...');
+      render();
+      const res = await SMap.loadAllVenezuelaStationsLive();
+      state.loadingAllVe = false;
+      if (res.ok) showToast(`✓ ${res.count.toLocaleString('es-VE')} estaciones activas en los 24 estados`);
+      else showToast(`Red activa con ${res.count} estaciones en los 24 estados`);
+      render();
+    }
+
+    function getFilteredStationsKiosk() {
+      const q = (state.stationQuery || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      return STATIONS.filter(s => {
+        if (state.stationStateFilter !== 'ALL' && s.state !== state.stationStateFilter) return false;
+        if (state.stationCityFilter !== 'ALL' && s.city !== state.stationCityFilter) return false;
+        if (state.stationParishFilter !== 'ALL' && (s.parish || s.city) !== state.stationParishFilter) return false;
+        if (state.stationTrafficFilter !== 'ALL' && s.traffic !== state.stationTrafficFilter) return false;
+        if (!q) return true;
+        const hay = `${s.name} ${s.state} ${s.city} ${s.parish || ''} ${s.code} ${s.address}`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        return hay.includes(q);
+      });
+    }
+
+    function adminSetTraffic(code, level, cars, wait) {
+      const s = STATIONS.find(x => x.code === code);
+      if (!s) return;
+      SMap.saveStationOverride(STATIONS, {
+        code, traffic: level, carsInQueue: cars, waitMin: wait,
+        g91: s.g91, super97: s.super97, gasoil: s.gasoil, updatedBy: 'Backoffice *siete'
+      });
+      showToast(`🚦 ${s.name}: ${SMap.getTrafficMeta(level).label} enviado a toda la red`);
+      render();
+    }
+
+    function adminToggleFuel(code, field) {
+      const s = STATIONS.find(x => x.code === code);
+      if (!s) return;
+      const next = {
+        code, traffic: s.traffic, carsInQueue: s.carsInQueue, waitMin: s.waitMin,
+        g91: s.g91, super97: s.super97, gasoil: s.gasoil, updatedBy: 'Backoffice *siete'
+      };
+      next[field] = !next[field];
+      SMap.saveStationOverride(STATIONS, next);
+      showToast(`⛽ Disponibilidad de ${s.name} actualizada`);
+      render();
+    }
+
+    function render() {
+      document.getElementById('tab-POS').className =
+        'pos-btn px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-[11px] sm:text-xs font-extrabold cursor-pointer ' +
+        (state.mode === 'POS' ? 'bg-[#4A148C] text-white shadow-sm' : 'bg-[#F7F6F9] text-[#6E6A7C]');
+      document.getElementById('tab-ADMIN').className =
+        'pos-btn px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-[11px] sm:text-xs font-extrabold cursor-pointer ' +
+        (state.mode === 'ADMIN' ? 'bg-[#4A148C] text-white shadow-sm' : 'bg-[#F7F6F9] text-[#6E6A7C]');
+
+      document.getElementById('stage').innerHTML =
+        state.mode === 'POS' ? renderPosTerminal() : renderAdmin();
+
+      if (state.mode === 'POS' && state.screen === 'FUEL' && state.fuelSubTab === 'STATIONS') {
+        const filt = getFilteredStationsKiosk();
+        const selCode = (state.selectedStation || STATIONS[0]).code;
+        setTimeout(() => {
+          SMap.mountGoogleTrafficMap('kiosk-google-map', filt.length ? filt : STATIONS, selCode, state.mapLayer, (code) => {
+            state.selectedStation = STATIONS.find(x => x.code === code) || STATIONS[0];
+            state.fuelPump = 1;
+            touch();
+            render();
+          });
+        }, 30);
+      }
+    }
+
+    SMap.syncStationsFromServer(STATIONS).then(() => render());
+    setInterval(() => {
+      SMap.syncStationsFromServer(STATIONS).then(changed => { if (changed) render(); });
+    }, 15000);
+    render();
+    fetchKioskOfficialResults(state.officialResultsDate);
+  </script>
+</body>
+</html>

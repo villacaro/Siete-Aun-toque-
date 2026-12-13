@@ -1,0 +1,434 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// ENUMS DE DOMINIO FINTECH / ESTACIONES DE SERVICIO VE
+// ============================================================================
+
+enum KioskModuleKey {
+  FUEL
+  SERVICES
+  ENTERTAINMENT
+  WALLET
+}
+
+enum KioskStatus {
+  ONLINE
+  OFFLINE
+  MAINTENANCE
+}
+
+enum PaperLevel {
+  OK
+  LOW
+  EMPTY
+  ERROR
+}
+
+enum PeripheralStatus {
+  ONLINE
+  OFFLINE
+  BUSY
+  ERROR
+}
+
+enum PaymentMethod {
+  PAGO_MOVIL_C2P
+  PINPAD_CARD
+  WALLET_BALANCE
+  CRYPTO_USDT
+  ZELLE
+}
+
+enum TransactionCategory {
+  FUEL
+  MOBILE_RECHARGE
+  UTILITY_BILL
+  ENTERTAINMENT
+  WALLET_TOPUP
+}
+
+enum TransactionStatus {
+  PENDING
+  AWAITING_PAYMENT
+  APPROVED
+  COMPLETED
+  FAILED
+  REVERSED
+  EXPIRED
+}
+
+enum FuelType {
+  GASOLINA_91
+  GASOLINA_95
+  GASOIL_DIESEL
+}
+
+enum DispatchStatus {
+  PENDING_NOTIFY
+  NOTIFIED_ISLAND
+  DISPENSED
+  CANCELLED
+}
+
+enum ServiceProviderCode {
+  MOVISTAR
+  DIGITEL
+  MOVILNET
+  SIMPLETV
+  INTER
+  FIBRA_OPTICA
+  CORPOELEC
+  HIDROCAPITAL
+}
+
+enum QrSessionStatus {
+  PENDING
+  AUTHENTICATED
+  EXPIRED
+  REVOKED
+}
+
+enum ReconciliationStatus {
+  OPEN
+  RECONCILED
+  DISCREPANCY
+}
+
+// ============================================================================
+// 1. ESTACIONES DE SERVICIO, SURTIDORES Y KIOSCOS
+// ============================================================================
+
+model ServiceStation {
+  id                  String   @id @default(uuid())
+  code                String   @unique // Ej: EDS-CCS-LAS-MERCEDES
+  name                String
+  rif                 String   @unique // Ej: J-40123456-7
+  state               String   // Estado en Venezuela (Miranda, Distrito Capital, Zulia...)
+  city                String
+  address             String
+  webhookControlUrl   String?  // Endpoint del controlador local de surtidores/islas
+  webhookSecretHash   String?
+  isActive            Boolean  @default(true)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  kiosks              Kiosk[]
+  pumps               FuelPump[]
+  moduleConfigs       StationModuleConfig[]
+  transactions        Transaction[]
+  reconciliations     ReconciliationBatch[]
+
+  @@index([code, isActive])
+}
+
+model FuelPump {
+  id          String         @id @default(uuid())
+  stationId   String
+  islandCode  String         // Ej: ISLA-1
+  pumpNumber  Int            // Surtidor 1..12
+  qrCode      String         @unique // QR físico pegado en el surtidor
+  fuelTypes   FuelType[]
+  isActive    Boolean        @default(true)
+
+  station     ServiceStation @relation(fields: [stationId], references: [id], onDelete: Cascade)
+  dispatches  FuelDispatchOrder[]
+
+  @@unique([stationId, pumpNumber])
+  @@index([stationId])
+}
+
+model StationModuleConfig {
+  id         String         @id @default(uuid())
+  stationId  String
+  moduleKey  KioskModuleKey
+  isEnabled  Boolean        @default(true)
+  updatedBy  String?
+  updatedAt  DateTime       @updatedAt
+
+  station    ServiceStation @relation(fields: [stationId], references: [id], onDelete: Cascade)
+
+  @@unique([stationId, moduleKey])
+}
+
+model Kiosk {
+  id                 String           @id @default(uuid())
+  terminalCode       String           @unique // Ej: KIOSK-CCS-001
+  stationId          String
+  apiKeyHash         String           // Hash de autenticación del terminal
+  status             KioskStatus      @default(OFFLINE)
+  printerPaperLevel  PaperLevel       @default(OK)
+  pinPadStatus       PeripheralStatus @default(OFFLINE)
+  scannerStatus      PeripheralStatus @default(OFFLINE)
+  appVersion         String           @default("1.0.0")
+  lastHeartbeatAt    DateTime?
+  lastIpAddress      String?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  station            ServiceStation   @relation(fields: [stationId], references: [id], onDelete: Cascade)
+  heartbeats         KioskHeartbeatLog[]
+  qrSessions         QrSession[]
+  transactions       Transaction[]
+
+  @@index([stationId, status])
+}
+
+model KioskHeartbeatLog {
+  id                String           @id @default(uuid())
+  kioskId           String
+  printerPaperLevel PaperLevel
+  pinPadStatus      PeripheralStatus
+  scannerStatus     PeripheralStatus
+  signalStrengthDbm Int?
+  createdAt         DateTime         @default(now())
+
+  kiosk             Kiosk            @relation(fields: [kioskId], references: [id], onDelete: Cascade)
+
+  @@index([kioskId, createdAt])
+}
+
+// ============================================================================
+// 2. TASA OFICIAL BCV
+// ============================================================================
+
+model BcvExchangeRate {
+  id            String   @id @default(uuid())
+  rateVesPerUsd Decimal  @db.Decimal(14, 4)
+  source        String   @default("BCV_OFFICIAL")
+  effectiveFrom DateTime @default(now())
+  createdBy     String?
+  createdAt     DateTime @default(now())
+
+  @@index([effectiveFrom(sort: Desc)])
+}
+
+// ============================================================================
+// 3. USUARIOS APP MÓVIL, BILLETERA Y SESIONES QR
+// ============================================================================
+
+model MobileUser {
+  id                   String   @id @default(uuid())
+  phone                String   @unique // Formato E.164 +58412...
+  documentId           String   @unique // V-12345678 / E-...
+  fullName             String
+  email                String?  @unique
+  walletBalanceUsd     Decimal  @default(0) @db.Decimal(14, 2)
+  walletBalanceVes     Decimal  @default(0) @db.Decimal(16, 2)
+  preferDigitalReceipt Boolean  @default(true)
+  isActive             Boolean  @default(true)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  qrSessions           QrSession[]
+  transactions         Transaction[]
+  walletLedger         WalletLedgerEntry[]
+  entertainmentTickets EntertainmentTicket[]
+}
+
+model WalletLedgerEntry {
+  id              String   @id @default(uuid())
+  userId          String
+  transactionId   String?
+  currency        String   // "USD" | "VES"
+  deltaAmount     Decimal  @db.Decimal(16, 2) // Negativo para débito, positivo para recarga
+  balanceAfter    Decimal  @db.Decimal(16, 2)
+  reason          String
+  createdAt       DateTime @default(now())
+
+  user            MobileUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model QrSession {
+  id              String          @id @default(uuid())
+  nonce           String          @unique
+  kioskId         String
+  userId          String?
+  status          QrSessionStatus @default(PENDING)
+  expiresAt       DateTime
+  authenticatedAt DateTime?
+  createdAt       DateTime        @default(now())
+
+  kiosk           Kiosk           @relation(fields: [kioskId], references: [id], onDelete: Cascade)
+  user            MobileUser?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([kioskId, status])
+  @@index([expiresAt])
+}
+
+// ============================================================================
+// 4. TRANSACCIONES MULTIPAGO, IDEMPOTENCIA Y ÓRDENES DE DOMINIO
+// ============================================================================
+
+model Transaction {
+  id                  String              @id @default(uuid())
+  externalReference   String              @unique // Referencia humana Ej: AS7-20261208-0001
+  idempotencyKey      String              @unique
+  stationId           String
+  kioskId             String
+  userId              String?
+  category            TransactionCategory
+  paymentMethod       PaymentMethod
+  status              TransactionStatus   @default(PENDING)
+
+  amountUsd           Decimal             @db.Decimal(14, 2)
+  amountVes           Decimal             @db.Decimal(16, 2)
+  bcvRateApplied      Decimal             @db.Decimal(14, 4)
+  feeUsd              Decimal             @default(0) @db.Decimal(10, 2)
+
+  approvalCode        String?
+  bankReference       String?
+  receiptQrPayload    String?
+  reconciliationId    String?
+  metadata            Json?
+
+  createdAt           DateTime            @default(now())
+  completedAt         DateTime?
+  updatedAt           DateTime            @updatedAt
+
+  station             ServiceStation       @relation(fields: [stationId], references: [id])
+  kiosk               Kiosk                @relation(fields: [kioskId], references: [id])
+  user                MobileUser?          @relation(fields: [userId], references: [id])
+  reconciliation      ReconciliationBatch? @relation(fields: [reconciliationId], references: [id])
+
+  paymentAttempts     PaymentAttempt[]
+  fuelDispatch        FuelDispatchOrder?
+  serviceOrder        ServiceRechargeOrder?
+  entertainmentTicket EntertainmentTicket?
+
+  @@index([stationId, createdAt])
+  @@index([kioskId, status])
+  @@index([paymentMethod, status])
+  @@index([userId, createdAt])
+}
+
+model PaymentAttempt {
+  id                 String        @id @default(uuid())
+  transactionId      String
+  provider           String        // Ej: BANCARIBE_C2P, PINPAD_CREDICARD, WALLET, BINANCE_USDT
+  paymentMethod      PaymentMethod
+  providerOrderId    String?       @unique
+  status             String
+  // Cumplimiento PCI: SOLO últimos 4 dígitos y franquicia; NUNCA PAN completo ni CVV
+  cardLast4          String?
+  cardBrand          String?
+  approvalCode       String?
+  rawResponseMasked  Json?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  transaction        Transaction   @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  @@index([transactionId])
+}
+
+model FuelDispatchOrder {
+  id                    String         @id @default(uuid())
+  transactionId         String         @unique
+  pumpId                String
+  pumpNumber            Int
+  fuelType              FuelType
+  estimatedLiters       Decimal?       @db.Decimal(10, 2)
+  operatorValidationQr  String         @unique
+  dispatchStatus        DispatchStatus @default(PENDING_NOTIFY)
+  notifiedAt            DateTime?
+  dispensedAt           DateTime?
+
+  transaction           Transaction    @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  pump                  FuelPump       @relation(fields: [pumpId], references: [id])
+
+  @@index([pumpId, dispatchStatus])
+}
+
+model ServiceRechargeOrder {
+  id                String              @id @default(uuid())
+  transactionId     String              @unique
+  providerCode      ServiceProviderCode
+  accountOrPhone    String
+  quoteId           String?
+  providerTxId      String?             @unique
+  providerPinOrMsg  String?
+  executedAt        DateTime?
+
+  transaction       Transaction         @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  @@index([providerCode, accountOrPhone])
+}
+
+model EntertainmentTicket {
+  id                 String       @id @default(uuid())
+  transactionId      String       @unique
+  userId             String?
+  gameCode           String
+  gameTitle          String
+  ticketCode         String       @unique
+  drawSchedule       String?
+  selections         Json?
+  transferredToApp   Boolean      @default(false)
+  prizeStatus        String       @default("ACTIVE") // ACTIVE, WON, PAID, EXPIRED
+  createdAt          DateTime     @default(now())
+
+  transaction        Transaction  @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  user               MobileUser?  @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+}
+
+// ============================================================================
+// 5. IDEMPOTENCIA ESTRICTA, CONCILIACIÓN Y AUDITORÍA DE WEBHOOKS
+// ============================================================================
+
+model IdempotencyRecord {
+  id             String   @id @default(uuid())
+  key            String   @unique
+  route          String
+  requestHash    String
+  responseStatus Int
+  responseBody   Json
+  createdAt      DateTime @default(now())
+  expiresAt      DateTime
+
+  @@index([expiresAt])
+}
+
+model ReconciliationBatch {
+  id                 String               @id @default(uuid())
+  stationId          String
+  periodStart        DateTime
+  periodEnd          DateTime
+  totalTxCount       Int
+  totalAmountUsd     Decimal              @db.Decimal(16, 2)
+  totalAmountVes     Decimal              @db.Decimal(18, 2)
+  breakdownByMethod  Json                 // { PAGO_MOVIL_C2P: ..., PINPAD_CARD: ..., ... }
+  breakdownByProvider Json                // { FUEL: ..., MOVISTAR: ..., ... }
+  status             ReconciliationStatus @default(OPEN)
+  closedBy           String?
+  createdAt          DateTime             @default(now())
+
+  station            ServiceStation       @relation(fields: [stationId], references: [id])
+  transactions       Transaction[]
+
+  @@index([stationId, periodStart])
+}
+
+model WebhookAuditLog {
+  id               String   @id @default(uuid())
+  provider         String
+  eventType        String
+  signatureValid   Boolean
+  externalEventId  String?
+  payload          Json
+  processed        Boolean  @default(false)
+  errorMessage     String?
+  receivedAt       DateTime @default(now())
+
+  @@index([provider, receivedAt])
+}

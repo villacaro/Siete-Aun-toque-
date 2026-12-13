@@ -1,0 +1,20 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    background-color: #070b14;
+    color: #ffffff;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+    overflow-x: hidden;
+  }
+}
+
+/* Botones táctiles de alto contraste optimizados para luz exterior en pista */
+.kiosk-btn {
+  @apply rounded-3xl font-extrabold tracking-tight transition-transform active:scale-95 disabled:opacity-40 disabled:active:scale-100;
+}

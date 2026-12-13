@@ -1,0 +1,69 @@
+========================================================================
+  *siete - GUION EXACTO PARA CLONAR tu_voz_qr.mp3 EN CUALQUIER WEB
+========================================================================
+
+1. Sube el archivo de referencia:
+   demo\video-assets\voices\tu_voz_qr.mp3
+   en cualquier clonador de voz web (por ejemplo:
+   - https://fish.audio  (clonacion instantanea muy fiel en espanol)
+   - https://elevenlabs.io
+   - https://www.minimax.io/audio
+   )
+
+2. Genera y guarda en ESTA MISMA CARPETA (demo\video-assets\mi_voz\) los
+   siguientes archivos (.mp3 o .wav). La Escena 3 NO hace falta generarla
+   porque ya se usa tu_voz_qr.mp3 original:
+
+--- VIDEO 16:9 (COMPLETO) ---
+
+Archivo: seg1.mp3  (o seg1.wav)
+Texto:
+¡Hola, Venezuela! ¡Se acabaron las colas eternas y el efectivo al surtir gasolina! ¡Llegó Asterisco Siete, el punto de venta inteligente que transforma las estaciones de servicio en todo el país!
+
+Archivo: seg2.mp3  (o seg2.wav)
+Texto:
+¡Usarlo toma segundos! Tocas tu surtidor del cero uno al cero ocho, eliges tu combustible y marcas el monto exacto en bolívares con tasa BCV en vivo.
+
+Archivo: seg3.mp3  (OPCIONAL - si no lo pones, usa tu_voz_qr.mp3 original)
+Texto:
+¿Y lo mejor? ¡Casa tu app móvil escaneando el QR del kiosco! En dos segundos sincronizas tu billetera, tu saldo y todos tus recibos en vivo.
+
+Archivo: seg4.mp3  (o seg4.wav)
+Texto:
+¡Pero faltaba reunirlo todo en un solo lugar! En el mismo kiosco o en tu celular juegas El Arrejuntao: ¡setenta y siete animalitos, triples y premios espectaculares de hasta sesenta mil a uno!
+
+Archivo: seg5.mp3  (o seg5.wav)
+Texto:
+¡Todo en un solo ticket! Recarga Movistar, Digitel, SimpleTV, Inter o servicios básicos. Paga con tarjeta NFC, Pago Móvil C2P, Biopago, billetera o USDT, ¡con recibo impreso y digital al instante!
+
+Archivo: seg6.mp3  (o seg6.wav)
+Texto:
+Para la estación: ¡cero dólares de inversión, instalación en cuarenta y ocho horas e ingreso pasivo mensual! Y para tu marca: ¡exclusividad total ante más de seiscientos sesenta mil conductores al mes!
+
+Archivo: seg7.mp3  (o seg7.wav)
+Texto:
+¡Red de Kioscos y App Móvil Asterisco Siete! Combustible, entretenimiento y pagos... ¡todo, a un toque!
+
+--- VIDEO 9:16 (WHATSAPP / REELS - OPCIONAL) ---
+(Si no los pones, el script reutiliza automaticamente seg1, tu_voz_qr, seg4 y seg6)
+
+Archivo: r1.mp3
+Texto:
+¡Hola, Venezuela! ¡Olvídate de las colas para pagar gasolina! ¡Llegó el Kiosco Punto de Venta Asterisco Siete!
+
+Archivo: r2.mp3  (OPCIONAL - usa tu_voz_qr.mp3 original)
+
+Archivo: r3.mp3
+Texto:
+En el mismo ticket juegas El Arrejuntao ¡hasta sesenta mil a uno!, recargas teléfono o TV y pagas con tarjeta, Pago Móvil o billetera.
+
+Archivo: r4.mp3
+Texto:
+¡Cero inversión para la estación y exclusividad ante seiscientos sesenta mil conductores al mes! ¡Asterisco Siete: todo, a un toque!
+
+========================================================================
+3. Cuando guardes los audios aqui, haz doble clic en:
+   ACTUALIZAR_VIDEOS_CON_TU_VOZ.bat
+   y elige la OPCION [3] (Audios locales).
+   El script ensamblara ambos videos MP4 automaticamente!
+========================================================================

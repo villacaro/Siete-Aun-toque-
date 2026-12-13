@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 76" fill="none">
+  <!-- Fondo 100% transparente — Emblema PDVSA estilo clásico rojo -->
+  <g>
+    <!-- Símbolo gota / flama geométrica superior izquierda -->
+    <path d="M22 14 C22 14 11 26 11 34 C11 40.5 16 45 22 45 C28 45 33 40.5 33 34 C33 26 22 14 22 14 Z" fill="#D51C29"/>
+    <path d="M22 23 C22 23 16.5 29.5 16.5 34.2 C16.5 37.4 19 39.8 22 39.8 C25 39.8 27.5 37.4 27.5 34.2 C27.5 29.5 22 23 22 23 Z" fill="#FFFFFF" opacity="0.28"/>
+    <!-- Tipografía geométrica bold PDVSA -->
+    <text x="44" y="45" fill="#D51C29"
+      font-family="Plus Jakarta Sans, Arial Black, Segoe UI, sans-serif"
+      font-size="37" font-weight="900" letter-spacing="1.5">PDVSA</text>
+    <!-- Franja tricolor/roja estilizada inferior -->
+    <rect x="44" y="53" width="154" height="5" rx="2.5" fill="#D51C29"/>
+    <text x="121" y="70" text-anchor="middle" fill="#6E6A7C"
+      font-family="Plus Jakarta Sans, Segoe UI, Arial, sans-serif"
+      font-size="8.5" font-weight="700" letter-spacing="1.6">ESTACIONES DE SERVICIO</text>
+  </g>
+</svg>

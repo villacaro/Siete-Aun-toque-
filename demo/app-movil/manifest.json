@@ -1,0 +1,19 @@
+{
+  "name": "AsteriscoSiete *7 — App Móvil",
+  "short_name": "Asterisco *7",
+  "description": "Billetera, Combustible, Recargas y Lotería EL ARREJUNTAO sincronizada con Kioscos *7",
+  "start_url": "/demo/app-movil/index.html",
+  "scope": "/demo/app-movil/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#a83c96",
+  "theme_color": "#a83c96",
+  "icons": [
+    {
+      "src": "/demo/app-movil/icon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

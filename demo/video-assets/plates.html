@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>*siete Broadcast Plates 1920x1080</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      font-family: 'Plus Jakarta Sans', -apple-system, sans-serif;
+      background: transparent;
+    }
+    .canvas {
+      position: relative;
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+    }
+    .font-editorial { font-family: 'Fraunces', Georgia, serif; }
+    .font-instrument { font-family: 'Instrument Serif', Georgia, serif; font-style: italic; font-weight: 400; }
+
+    /* Top chrome for photo overlay scenes */
+    .top-bar {
+      position: absolute;
+      top: 44px;
+      left: 56px;
+      right: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 10;
+    }
+    .brand-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      background: rgba(42, 8, 69, 0.88);
+      border: 1.5px solid rgba(230, 211, 92, 0.45);
+      border-radius: 999px;
+      padding: 12px 26px 12px 20px;
+      box-shadow: 0 14px 36px rgba(15, 4, 28, 0.42);
+    }
+    .brand-sub {
+      color: rgba(255,255,255,0.88);
+      font-size: 18px;
+      font-weight: 600;
+      border-left: 1.5px solid rgba(230,211,92,0.35);
+      padding-left: 14px;
+    }
+    .step-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(20, 6, 36, 0.82);
+      border: 1.5px solid rgba(255, 255, 255, 0.2);
+      border-radius: 999px;
+      padding: 11px 22px;
+      color: #E6D35C;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+    }
+    .step-dot {
+      width: 10px; height: 10px; border-radius: 50%; background: #E6D35C;
+      box-shadow: 0 0 12px #E6D35C;
+    }
+
+    /* Bottom gradient scrim for photo legibility */
+    .scrim {
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      height: 440px;
+      background: linear-gradient(180deg, rgba(16, 4, 29, 0) 0%, rgba(16, 4, 29, 0.52) 45%, rgba(16, 4, 29, 0.90) 100%);
+      z-index: 4;
+    }
+
+    /* Lower third glass card */
+    .lower-third {
+      position: absolute;
+      left: 56px;
+      right: 56px;
+      bottom: 52px;
+      z-index: 10;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 36px;
+    }
+    .lt-card {
+      background: rgba(34, 8, 58, 0.88);
+      border: 1.5px solid rgba(230, 211, 92, 0.42);
+      border-radius: 28px;
+      padding: 30px 38px;
+      max-width: 1180px;
+      box-shadow: 0 24px 60px rgba(10, 2, 20, 0.55);
+    }
+    .lt-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(230, 211, 92, 0.16);
+      border: 1px solid rgba(230, 211, 92, 0.45);
+      color: #E6D35C;
+      border-radius: 999px;
+      padding: 7px 18px;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.10em;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+    .lt-title {
+      color: #FFFFFF;
+      font-size: 54px;
+      font-weight: 800;
+      line-height: 1.08;
+      letter-spacing: -0.02em;
+    }
+    .lt-title .accent {
+      font-family: 'Instrument Serif', Georgia, serif;
+      font-style: italic;
+      font-weight: 400;
+      color: #E6D35C;
+      font-size: 66px;
+    }
+    .lt-desc {
+      margin-top: 12px;
+      color: rgba(243, 237, 252, 0.92);
+      font-size: 23px;
+      line-height: 1.4;
+      font-weight: 500;
+    }
+    .pills-row {
+      margin-top: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .info-pill {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #FFFFFF;
+      border-radius: 999px;
+      padding: 9px 18px;
+      font-size: 17px;
+      font-weight: 700;
+    }
+    .info-pill.gold {
+      background: #E6D35C;
+      color: #2A0845;
+      border-color: #E6D35C;
+    }
+
+    /* Fullscreen luxury plates (Scene 4 & Scene 7) */
+    .full-royal {
+      background:
+        radial-gradient(circle at 82% 18%, rgba(142, 36, 170, 0.55) 0%, transparent 48%),
+        radial-gradient(circle at 18% 82%, rgba(230, 211, 92, 0.16) 0%, transparent 45%),
+        linear-gradient(145deg, #1E0535 0%, #2A0845 42%, #4A148C 100%);
+    }
+    .arrej-grid {
+      position: absolute;
+      top: 140px;
+      left: 72px;
+      right: 72px;
+      bottom: 64px;
+      display: grid;
+      grid-template-columns: 1.08fr 0.92fr;
+      gap: 44px;
+      align-items: center;
+    }
+    .prize-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+      margin-top: 24px;
+    }
+    .prize-box {
+      background: rgba(255,255,255,0.09);
+      border: 1.5px solid rgba(255,255,255,0.18);
+      border-radius: 22px;
+      padding: 20px 24px;
+    }
+    .prize-box.gold {
+      background: linear-gradient(135deg, #E6D35C 0%, #D4B53A 100%);
+      border-color: #F5E67B;
+      color: #2A0845;
+    }
+    .animals-showcase {
+      background: rgba(16, 5, 30, 0.72);
+      border: 1.5px solid rgba(230, 211, 92, 0.35);
+      border-radius: 30px;
+      padding: 28px;
+      box-shadow: 0 30px 70px rgba(0,0,0,0.45);
+    }
+    .animals-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-top: 20px;
+    }
+    .anim-card {
+      background: #1D1030;
+      border: 1.5px solid #4A257A;
+      border-radius: 20px;
+      padding: 16px 12px;
+      text-align: center;
+    }
+    .anim-card.featured {
+      background: linear-gradient(180deg, #E6D35C 0%, #D4B53A 100%);
+      border-color: #F5E67B;
+      color: #2A0845;
+    }
+    .anim-card img {
+      width: 112px;
+      height: 112px;
+      object-fit: contain;
+      margin: 0 auto 8px;
+      display: block;
+      filter: drop-shadow(0 8px 14px rgba(0,0,0,0.35));
+    }
+  </style>
+</head>
+<body>
+  <div id="root" class="canvas"></div>
+
+  <script>
+    const s = new URLSearchParams(location.search).get('s') || '1';
+
+    function logoSvg(size = 34, fontSize = 36) {
+      return `
+        <span style="display:inline-flex;align-items:center;gap:10px;">
+          <svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="#E6D35C" stroke-width="2.7" stroke-linecap="round">
+            <line x1="12" y1="3" x2="12" y2="21"/>
+            <line x1="4.2" y1="7.5" x2="19.8" y2="16.5"/>
+            <line x1="19.8" y1="7.5" x2="4.2" y2="16.5"/>
+          </svg>
+          <span class="font-editorial" style="font-size:${fontSize}px;font-weight:700;color:#E6D35C;letter-spacing:-0.02em;line-height:1;">siete</span>
+        </span>
+      `;
+    }
+
+    function overlayPlate({ step, kicker, titleHtml, desc, pills, rightBadge }) {
+      return `
+        <div class="top-bar">
+          <div class="brand-pill">
+            ${logoSvg(30, 32)}
+            <span class="brand-sub">Red de Kioscos POS &amp; App Móvil</span>
+          </div>
+          <div class="step-pill">
+            <span class="step-dot"></span>
+            <span>${step}</span>
+          </div>
+        </div>
+        <div class="scrim"></div>
+        <div class="lower-third">
+          <div class="lt-card">
+            <div class="lt-kicker">${kicker}</div>
+            <div class="lt-title">${titleHtml}</div>
+            <div class="lt-desc">${desc}</div>
+            <div class="pills-row">
+              ${pills.map((p, i) => `<span class="info-pill ${i === 0 ? 'gold' : ''}">${p}</span>`).join('')}
+            </div>
+          </div>
+          ${rightBadge || ''}
+        </div>
+      `;
+    }
+
+    const root = document.getElementById('root');
+
+    if (s === '1') {
+      root.innerHTML = overlayPlate({
+        step: '01 / 07 · PUNTO DE VENTA',
+        kicker: 'El Kiosco POS en Estaciones de Servicio PDV',
+        titleHtml: 'Adiós colas. Hola <span class="accent">autoservicio.</span>',
+        desc: 'Tótem táctil de 0,6 m² instalado en la zona comercial segura de la estación, listo para operar 24/7 sin manejo de efectivo.',
+        pills: ['0,6 m² de espacio', 'Norma PDVSA SI-S-04', 'Impresora 80mm + PIN Pad + QR 2D']
+      });
+    } else if (s === '2') {
+      root.innerHTML = overlayPlate({
+        step: '02 / 07 · COMBUSTIBLE',
+        kicker: '02 Combustible · Uso en menos de 10 segundos',
+        titleHtml: 'Elige tu surtidor y <span class="accent">paga en Bs.</span>',
+        desc: 'Selecciona tu bomba del 01 al 08, el tipo de gasolina y el monto exacto en Bolívares con tasa BCV actualizada al instante.',
+        pills: ['Surtidores 01 – 08', 'Gasolina 95 · 91 · Gasoil', 'Tasa BCV en vivo']
+      });
+    } else if (s === '3') {
+      root.innerHTML = overlayPlate({
+        step: '03 / 07 · CASAR EL QR',
+        kicker: '01 Conecta QR · El Momento Estrella',
+        titleHtml: 'Casa tu App Móvil con el <span class="accent">QR del Kiosco</span>',
+        desc: 'Escanea el código QR dinámico desde tu teléfono y vincula en 2 segundos tu Billetera *siete, saldo y todos tus recibos en vivo.',
+        pills: ['Sincronización en 2 segundos', 'Billetera *siete en vivo', 'Cero colas · Recibo digital']
+      });
+    } else if (s === '4') {
+      root.classList.add('full-royal');
+      root.innerHTML = `
+        <div class="top-bar">
+          <div class="brand-pill">
+            ${logoSvg(30, 32)}
+            <span class="brand-sub">Valor Agregado #1 · Entretenimiento Oficial</span>
+          </div>
+          <div class="step-pill">
+            <span class="step-dot"></span>
+            <span>04 / 07 · EL ARREJUNTAO</span>
+          </div>
+        </div>
+        <div class="arrej-grid">
+          <div>
+            <img src="/demo/app-movil/logo-el-arrejuntao.png" alt="EL ARREJUNTAO" style="height:105px;object-fit:contain;margin-bottom:20px;filter:drop-shadow(0 6px 20px rgba(230,211,92,0.3));" />
+            <div class="lt-kicker">03 Entretenimiento · Lotería de Cojedes · RUNLOT 2026</div>
+            <div class="lt-title" style="font-size:58px;">77 Animalitos y premios de hasta <span class="accent" style="font-size:70px;">60.000 x 1</span></div>
+            <div class="lt-desc" style="margin-top:16px;font-size:24px;">En el mismo Kiosco o desde la App Móvil: 6 modalidades oficiales y 5 sorteos diarios con resultados oficiales en vivo.</div>
+            <div class="prize-grid">
+              <div class="prize-box gold">
+                <div style="font-size:15px;font-weight:800;text-transform:uppercase;opacity:0.8;">Premio Mayor · El Pegadito</div>
+                <div style="font-size:44px;font-weight:800;margin-top:4px;">60.000 x 1</div>
+                <div style="font-size:16px;font-weight:700;margin-top:2px;">Acierta 5 cifras · Sorteos oficiales</div>
+              </div>
+              <div class="prize-box">
+                <div style="font-size:15px;font-weight:700;text-transform:uppercase;color:#E6D35C;">Triple + Signo / El Arrimao</div>
+                <div style="font-size:44px;font-weight:800;color:#fff;margin-top:4px;">6.000 x 1</div>
+                <div style="font-size:16px;color:rgba(255,255,255,0.8);margin-top:2px;">Animalito 40x1 · Triples 600x1</div>
+              </div>
+            </div>
+          </div>
+          <div class="animals-showcase">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <span style="color:#E6D35C;font-size:18px;font-weight:800;text-transform:uppercase;letter-spacing:0.08em;">Catálogo Oficial (77 Animalitos)</span>
+              <span style="background:rgba(230,211,92,0.18);color:#E6D35C;padding:6px 14px;border-radius:999px;font-size:15px;font-weight:800;">5 Sorteos / Día</span>
+            </div>
+            <div class="animals-grid">
+              ${[
+                { code:'#05', name:'León', img:'5.png', feat:true },
+                { code:'#12', name:'Caballo', img:'12.png', feat:false },
+                { code:'#09', name:'Águila', img:'9.png', feat:false },
+                { code:'#00', name:'Ballena', img:'00.png', feat:false },
+                { code:'#68', name:'Jaguar', img:'68.png', feat:false },
+                { code:'#75', name:'Bestia Ganadora', img:'75.png', feat:true }
+              ].map(a => `
+                <div class="anim-card ${a.feat ? 'featured' : ''}">
+                  <img src="/demo/app-movil/animales-thumb/${a.img}" alt="${a.name}" />
+                  <div style="font-size:16px;font-weight:800;color:${a.feat ? '#2A0845' : '#4ADE80'};">${a.code}</div>
+                  <div style="font-size:18px;font-weight:800;color:${a.feat ? '#2A0845' : '#FFFFFF'};margin-top:2px;">${a.name}</div>
+                </div>
+              `).join('')}
+            </div>
+            <div style="margin-top:18px;text-align:center;color:rgba(255,255,255,0.8);font-size:17px;font-weight:600;">
+              10:00 AM · 01:00 PM · 04:00 PM · 07:00 PM · 11:00 PM · Resultados en vivo
+            </div>
+          </div>
+        </div>
+      `;
+    } else if (s === '5') {
+      root.innerHTML = overlayPlate({
+        step: '05 / 07 · MULTISERVICIO Y PAGO',
+        kicker: '04 Recarga / TV · Multi-Pago + Ticket 80mm',
+        titleHtml: 'Todo en un solo <span class="accent">Ticket POS</span>',
+        desc: 'Recarga Movistar, Digitel, SimpleTV, Inter o Corpoelec y paga con Tarjeta NFC, Pago Móvil C2P, Biopago, Billetera *siete o USDT.',
+        pills: ['PIN Pad NFC · C2P · Biopago · USDT', 'Recargas y TV al instante', 'Ticket 80mm + Recibo en la App']
+      });
+    } else if (s === '6') {
+      root.innerHTML = overlayPlate({
+        step: '06 / 07 · ESTACIONES Y MARCAS',
+        kicker: 'Valor Agregado · Ecosistema Ganar-Ganar',
+        titleHtml: 'Cero inversión. <span class="accent">Alto retorno.</span>',
+        desc: 'La estación recibe el Kiosco sin costo en 48h con ingreso pasivo mensual. Las marcas acceden en exclusiva a 660.000 conductores al mes.',
+        pills: ['$0 Inversión para la Estación', '~$172/mes Ingreso Pasivo', '660.000 Conductores/Mes en Exclusiva']
+      });
+    } else if (s === '7') {
+      root.classList.add('full-royal');
+      root.innerHTML = `
+        <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:80px;">
+          <div style="margin-bottom:28px;">${logoSvg(76, 92)}</div>
+          <div class="font-editorial" style="font-size:112px;font-weight:700;color:#E6D35C;line-height:1.02;letter-spacing:-0.02em;text-shadow:0 18px 50px rgba(0,0,0,0.4);">
+            A un toque.
+          </div>
+          <div style="margin-top:26px;font-size:32px;color:rgba(255,255,255,0.92);font-weight:500;max-width:1100px;line-height:1.35;">
+            Red Nacional de Kioscos Punto de Venta &amp; App Móvil <strong style="color:#E6D35C;">*siete</strong>
+          </div>
+          <div class="pills-row" style="margin-top:42px;justify-content:center;gap:16px;">
+            <span class="info-pill gold" style="font-size:21px;padding:13px 28px;">01 Conecta QR</span>
+            <span class="info-pill" style="font-size:21px;padding:13px 28px;">02 Combustible PDV</span>
+            <span class="info-pill" style="font-size:21px;padding:13px 28px;">03 EL ARREJUNTAO</span>
+            <span class="info-pill" style="font-size:21px;padding:13px 28px;">04 Recarga / TV</span>
+          </div>
+          <div style="margin-top:52px;font-size:20px;color:rgba(230,211,92,0.85);font-weight:700;letter-spacing:0.12em;text-transform:uppercase;">
+            Estaciones de Servicio · Inversionistas · Marcas Patrocinadoras · Venezuela 2026
+          </div>
+        </div>
+      `;
+    }
+  </script>
+</body>
+</html>
