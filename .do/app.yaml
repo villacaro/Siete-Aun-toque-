@@ -1,0 +1,19 @@
+name: siete-a-un-toque
+region: nyc
+services:
+  - name: siete-kioskos-web
+    github:
+      repo: villacaro/Siete-Aun-toque-
+      branch: main
+      deploy_on_push: true
+    dockerfile_path: deploy-digitalocean/Dockerfile
+    http_port: 8080
+    instance_count: 1
+    instance_size_slug: basic-xxs
+    health_check:
+      http_path: /health
+    envs:
+      - key: PORT
+        value: "8080"
+      - key: NODE_ENV
+        value: production

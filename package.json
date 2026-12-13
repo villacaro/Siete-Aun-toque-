@@ -8,6 +8,7 @@
     "apps/*"
   ],
   "scripts": {
+    "start": "node server.js",
     "dev:backend": "npm --workspace=@asteriscosiete/backend-api run dev",
     "dev:kiosk": "npm --workspace=@asteriscosiete/kiosk-ui run dev",
     "dev:bridge": "npm --workspace=@asteriscosiete/hardware-bridge run dev",
