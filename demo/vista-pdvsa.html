@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>*siete × PDVSA — Vista Institucional Estaciones de Servicio</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  <script src="/demo/stations-data.js?v=2"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      margin: 0;
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      background: radial-gradient(circle at 90% 4%, rgba(213, 28, 41, 0.08) 0%, rgba(142, 36, 170, 0.10) 24%, #F7F6F9 56%);
+      color: #1A1625;
+      min-height: 100vh;
+    }
+    .font-editorial { font-family: 'Fraunces', Georgia, serif; }
+    .font-instrument { font-family: 'Instrument Serif', Georgia, serif; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .hero-pdv {
+      background: radial-gradient(circle at 86% 18%, rgba(213, 28, 41, 0.34) 0%, transparent 44%),
+                  radial-gradient(circle at 12% 88%, rgba(230, 211, 92, 0.16) 0%, transparent 45%),
+                  linear-gradient(150deg, #1E0633 0%, #2A0845 52%, #4A148C 100%);
+    }
+    .siete-card {
+      background: #FFFFFF;
+      border-radius: 20px;
+      box-shadow: 0 8px 24px rgba(42, 8, 69, 0.06);
+      border: 1px solid rgba(74, 20, 140, 0.07);
+    }
+  </style>
+</head>
+<body class="p-3 sm:p-6">
+  <div class="max-w-7xl mx-auto space-y-5">
+
+    <!-- CABECERA INSTITUCIONAL PDVSA x *siete -->
+    <header class="hero-pdv text-white rounded-[26px] overflow-hidden shadow-2xl border border-white/10">
+      <div class="p-5 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+        <div class="lg:col-span-7 space-y-4">
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="bg-white rounded-xl px-3 py-1.5 shadow-md flex items-center">
+              <img src="/demo/app-movil/logo-pdvsa.png" alt="PDVSA" class="h-7 sm:h-8 w-auto object-contain" />
+            </div>
+            <span class="text-[#E6D35C] font-extrabold text-sm">×</span>
+            <div class="px-3 py-1.5 rounded-xl bg-white/10 border border-[#E6D35C]/40 flex items-center gap-1.5">
+              <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="#E6D35C" stroke-width="2.6" stroke-linecap="round">
+                <line x1="12" y1="3" x2="12" y2="21"/><line x1="4.2" y1="7.5" x2="19.8" y2="16.5"/><line x1="19.8" y1="7.5" x2="4.2" y2="16.5"/>
+              </svg>
+              <span class="font-editorial font-bold text-xl text-[#E6D35C] leading-none">siete</span>
+            </div>
+            <span class="px-3 py-1 rounded-full bg-[#D51C29] text-white text-[11px] font-extrabold tracking-wide uppercase">
+              Vista Institucional PDVSA
+            </span>
+          </div>
+
+          <h1 class="text-3xl sm:text-5xl font-extrabold leading-[1.06] tracking-tight">
+            Modernización Digital para <span class="font-editorial text-[#E6D35C]">Estaciones de Servicio PDV</span>
+          </h1>
+          <p class="text-xs sm:text-base text-purple-100/90 max-w-2xl leading-relaxed">
+            Kioscos de autoservicio 24/7 con <strong>$0 de inversión para la estación</strong>, separación oficial de combustibles (<strong>Gasolina 91</strong>, <strong>Súper Premium 97</strong> y <strong>Gasoil</strong>), liquidación bancaria directa por estación y <strong>Semáforo Nacional de Colas</strong> en los 24 estados de Venezuela.
+          </p>
+
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <a href="/" target="_blank" class="px-4 py-2.5 rounded-full bg-[#E6D35C] hover:bg-[#f0df73] text-[#2A0845] font-extrabold text-xs no-underline shadow-md">
+              🖥️ Probar Kiosco POS en Vivo ↗
+            </a>
+            <a href="/movil" target="_blank" class="px-4 py-2.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 text-white font-bold text-xs no-underline">
+              📱 App Móvil (Mapa 24 Estados) ↗
+            </a>
+            <a href="/docs/Folleto_Estaciones_de_Servicio_AsteriscoSiete.pdf" target="_blank" class="px-4 py-2.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 text-white font-bold text-xs no-underline">
+              📄 Folleto Estaciones PDV (PDF)
+            </a>
+            <a href="/docs/Video_Explicativo_AsteriscoSiete.html" target="_blank" class="px-4 py-2.5 rounded-full bg-[#D51C29] hover:bg-[#b81621] text-white font-extrabold text-xs no-underline">
+              ▶ Video Oficial
+            </a>
+            <a id="superadmin-btn" href="/admin-usuarios" class="hidden px-3.5 py-2.5 rounded-full bg-black/35 border border-[#E6D35C]/50 text-[#E6D35C] font-extrabold text-xs no-underline">
+              👑 Super Usuario
+            </a>
+            <button onclick="logoutViewer()" class="px-3.5 py-2.5 rounded-full bg-white/10 hover:bg-red-500/80 text-white font-bold text-xs cursor-pointer">
+              Salir
+            </button>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5">
+          <div class="rounded-[20px] overflow-hidden border border-white/20 shadow-2xl bg-black/30">
+            <img src="/demo/app-movil/banner-pdv.png" alt="Estación de Servicio PDV Venezuela" class="w-full h-44 sm:h-52 object-cover" />
+            <div class="p-4 grid grid-cols-3 gap-2 text-center bg-[#180428]/90">
+              <div>
+                <div class="text-lg sm:text-xl font-extrabold text-[#E6D35C] tabular-nums">$0</div>
+                <div class="text-[10px] text-purple-200 uppercase font-bold">Inversión E/S</div>
+              </div>
+              <div>
+                <div class="text-lg sm:text-xl font-extrabold text-emerald-400 tabular-nums">48 h</div>
+                <div class="text-[10px] text-purple-200 uppercase font-bold">Instalación</div>
+              </div>
+              <div>
+                <div class="text-lg sm:text-xl font-extrabold text-white tabular-nums">0,6 m²</div>
+                <div class="text-[10px] text-purple-200 uppercase font-bold">Espacio Seguro</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- TARIFARIO OFICIAL SEPARADO DE COMBUSTIBLES + BENEFICIOS CONCESIONARIO -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div class="lg:col-span-7 siete-card p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-extrabold uppercase tracking-wider text-[#D51C29]">Despacho Oficial PDVSA Venezuela</div>
+            <h2 class="text-xl font-extrabold text-[#1A1625]">Separación Exacta de Combustibles y Tasa BCV</h2>
+          </div>
+          <span class="px-3 py-1 rounded-full bg-[#EFEBF5] text-[#4A148C] text-xs font-extrabold tabular-nums">Ref. BCV · Bs 52,45 / $</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="rounded-[16px] bg-emerald-50 border border-emerald-200 p-4 space-y-1.5">
+            <div class="text-[10px] font-extrabold uppercase text-emerald-700">Internacional</div>
+            <div class="text-lg font-extrabold text-[#1A1625]">Gasolina 91</div>
+            <div class="text-2xl font-extrabold text-emerald-700 tabular-nums">$0,50 <span class="text-xs font-bold">/ L</span></div>
+            <div class="text-[11px] text-[#6E6A7C]">Liquidación directa a cuenta bancaria de la E/S sin manejo de efectivo.</div>
+          </div>
+          <div class="rounded-[16px] bg-[#2A0845] text-white border-2 border-[#E6D35C] p-4 space-y-1.5 shadow-md">
+            <div class="text-[10px] font-extrabold uppercase text-[#E6D35C]">Alto Octanaje</div>
+            <div class="text-lg font-extrabold text-white">Súper Premium 97</div>
+            <div class="text-2xl font-extrabold text-[#E6D35C] tabular-nums">$1,00 <span class="text-xs font-bold">/ L</span></div>
+            <div class="text-[11px] text-purple-200">Disponibilidad visible en tiempo real por estación en el mapa nacional.</div>
+          </div>
+          <div class="rounded-[16px] bg-[#F7F6F9] border border-[#EFEBF5] p-4 space-y-1.5">
+            <div class="text-[10px] font-extrabold uppercase text-[#4A148C]">Transporte / Carga</div>
+            <div class="text-lg font-extrabold text-[#1A1625]">Gasoil / Diésel</div>
+            <div class="text-2xl font-extrabold text-[#4A148C] tabular-nums">$0,50 <span class="text-xs font-bold">/ L</span></div>
+            <div class="text-[11px] text-[#6E6A7C]">Ideal para flotas comerciales con comprobante térmico 80mm y QR.</div>
+          </div>
+        </div>
+
+        <div class="rounded-[16px] bg-[#FAF6E6] border border-[#E6D35C]/70 p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <div>
+            <div class="font-extrabold text-[#2A0845]">✓ Cero Mezcla Contable</div>
+            <div class="text-[#6E6A7C] mt-0.5">El pago de combustible va directo a la cuenta del concesionario PDV; recargas y lotería liquidan aparte.</div>
+          </div>
+          <div>
+            <div class="font-extrabold text-[#2A0845]">✓ Norma PDVSA SI-S-04</div>
+            <div class="text-[#6E6A7C] mt-0.5">Tótem ubicado en área comercial no clasificada (≥ 6 m de surtidores) con puesta a tierra y UPS 1000VA.</div>
+          </div>
+          <div>
+            <div class="font-extrabold text-[#2A0845]">✓ Ingreso Pasivo Mensual</div>
+            <div class="text-[#6E6A7C] mt-0.5">La estación recibe renta/participación por espacio y reduce hasta 60% los cuellos de botella en caja.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CHECKLIST NORMATIVO & INTEGRACIÓN -->
+      <div class="lg:col-span-5 siete-card p-5 space-y-3.5">
+        <div class="text-xs font-extrabold uppercase tracking-wider text-[#8E24AA]">Cumplimiento y Operación</div>
+        <h2 class="text-xl font-extrabold text-[#1A1625]">Requisitos para Activar una Estación</h2>
+        <div class="space-y-2.5 text-xs">
+          <div class="rounded-[14px] bg-[#F7F6F9] border border-[#EFEBF5] p-3 flex items-start gap-2.5">
+            <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-extrabold shrink-0">01</span>
+            <div><strong>Espacio físico mínimo (0,6 m²):</strong> en tienda de conveniencia, pasillo techado o área administrativa fuera de zona explosiva (SI-S-04).</div>
+          </div>
+          <div class="rounded-[14px] bg-[#F7F6F9] border border-[#EFEBF5] p-3 flex items-start gap-2.5">
+            <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-extrabold shrink-0">02</span>
+            <div><strong>Toma eléctrica 110V:</strong> respaldada por UPS industrial incluido en el tótem + conectividad 4G LTE Dual-SIM (Movistar + Digitel).</div>
+          </div>
+          <div class="rounded-[14px] bg-[#F7F6F9] border border-[#EFEBF5] p-3 flex items-start gap-2.5">
+            <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-extrabold shrink-0">03</span>
+            <div><strong>Datos bancarios de la Estación:</strong> RIF, cuenta receptora, Pago Móvil C2P, Biopago BDV y opcional Zelle / Binance corporativo.</div>
+          </div>
+          <div class="rounded-[14px] bg-[#F7F6F9] border border-[#EFEBF5] p-3 flex items-start gap-2.5">
+            <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-extrabold shrink-0">04</span>
+            <div><strong>Despacho validado por QR:</strong> el islero escanea o verifica el ticket 80mm / recibo móvil del surtidor exacto (#01 al #08) al instante.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MONITOR NACIONAL DE ESTACIONES PDVSA EN VIVO (24 ESTADOS + GOOGLE MAPS + SEMÁFORO) -->
+    <section class="siete-card p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div class="text-xs font-extrabold uppercase tracking-wider text-[#D51C29]">🇻🇪 Red Nacional en Tiempo Real · 24 Estados</div>
+          <h2 class="text-xl font-extrabold text-[#1A1625]">Mapa Nacional de Estaciones PDVSA &amp; Semáforo de Colas</h2>
+          <div class="text-xs text-[#6E6A7C]">Filtra por Estado, Ciudad/Pueblo o Parroquia, verifica disponibilidad de 91 / Súper 97 / Gasoil y abre tráfico Google Maps en vivo.</div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-load-all" onclick="loadAllVe()"
+            class="px-4 py-2 rounded-full bg-[#2A0845] text-[#E6D35C] font-extrabold text-xs cursor-pointer shadow-sm">
+            📡 Cargar +1.200 Estaciones de Venezuela
+          </button>
+          <button onclick="toggleLayer()" id="btn-layer"
+            class="px-3.5 py-2 rounded-full bg-[#EFEBF5] text-[#4A148C] font-bold text-xs cursor-pointer">
+            🛰️ Satélite
+          </button>
+        </div>
+      </div>
+
+      <!-- KPIs Semáforo -->
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-center">
+        <div class="rounded-[14px] bg-[#F7F6F9] border border-[#EFEBF5] p-3">
+          <div id="st-total" class="text-2xl font-extrabold text-[#2A0845] tabular-nums">0</div>
+          <div class="text-[10px] font-bold uppercase text-[#6E6A7C]">Estaciones</div>
+        </div>
+        <div class="rounded-[14px] bg-emerald-50 border border-emerald-200 p-3">
+          <div id="st-green" class="text-2xl font-extrabold text-emerald-700 tabular-nums">0</div>
+          <div class="text-[10px] font-bold uppercase text-emerald-700">🟢 Sin Cola</div>
+        </div>
+        <div class="rounded-[14px] bg-amber-50 border border-amber-200 p-3">
+          <div id="st-yellow" class="text-2xl font-extrabold text-amber-800 tabular-nums">0</div>
+          <div class="text-[10px] font-bold uppercase text-amber-800">🟡 Moderada</div>
+        </div>
+        <div class="rounded-[14px] bg-red-50 border border-red-200 p-3">
+          <div id="st-red" class="text-2xl font-extrabold text-red-700 tabular-nums">0</div>
+          <div class="text-[10px] font-bold uppercase text-red-700">🔴 Cola Alta</div>
+        </div>
+        <div class="rounded-[14px] bg-[#FAF6E6] border border-[#E6D35C] p-3 col-span-2 sm:col-span-1">
+          <div id="st-s97" class="text-2xl font-extrabold text-[#2A0845] tabular-nums">0</div>
+          <div class="text-[10px] font-bold uppercase text-[#2A0845]">⭐ Súper 97</div>
+        </div>
+      </div>
+
+      <!-- Filtros Cascada -->
+      <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+        <select id="f-state" onchange="onFilterChange('state')" class="rounded-[12px] bg-[#F7F6F9] border border-[#EFEBF5] px-3 py-2.5 text-xs font-bold"></select>
+        <select id="f-city" onchange="onFilterChange('city')" class="rounded-[12px] bg-[#F7F6F9] border border-[#EFEBF5] px-3 py-2.5 text-xs font-bold"></select>
+        <select id="f-parish" onchange="onFilterChange('parish')" class="rounded-[12px] bg-[#F7F6F9] border border-[#EFEBF5] px-3 py-2.5 text-xs font-bold"></select>
+        <input id="f-query" type="text" oninput="renderStations()" placeholder="Buscar estación, pueblo o parroquia..."
+          class="rounded-[12px] bg-[#F7F6F9] border border-[#EFEBF5] px-3 py-2.5 text-xs font-semibold" />
+      </div>
+
+      <!-- Mapa + Listado -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-7">
+          <div id="pdvsa-map" class="w-full h-[380px] sm:h-[440px] rounded-[18px] overflow-hidden border border-[#EFEBF5] z-0"></div>
+        </div>
+        <div id="pdvsa-list" class="lg:col-span-5 space-y-2 max-h-[440px] overflow-y-auto pr-1"></div>
+      </div>
+    </section>
+
+    <footer class="text-center text-xs text-[#6E6A7C] pb-4">
+      *siete (AsteriscoSiete) × Estaciones de Servicio PDV · Plataforma Nacional Venezuela 2026
+    </footer>
+  </div>
+
+  <script>
+    const SMap = window.SIETE_STATIONS;
+    const STATIONS = SMap.catalog;
+    let mapLayer = 'ROAD';
+    let selState = 'ALL';
+    let selCity = 'ALL';
+    let selParish = 'ALL';
+    let selCode = STATIONS[0]?.code || '';
+
+    function sendPresencePing(evtType) {
+      fetch('/api/auth/ping', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ event: evtType || 'heartbeat', page: 'Vista PDVSA', slide: 1 })
+      }).then(r => {
+        if (r.status === 401 || r.status === 403) {
+          window.location.replace('/acceso?next=' + encodeURIComponent(window.location.pathname));
+          return null;
+        }
+        return r.json();
+      }).then(d => {
+        if (d && d.role === 'SUPERADMIN') document.getElementById('superadmin-btn')?.classList.remove('hidden');
+      }).catch(() => {});
+    }
+
+    function logoutViewer() {
+      fetch('/api/auth/logout', { method: 'POST' }).finally(() => window.location.replace('/acceso'));
+    }
+
+    function populateFilters() {
+      const states = Array.from(new Set(STATIONS.map(s => s.state))).sort((a,b) => a.localeCompare(b, 'es'));
+      const cities = Array.from(new Set(STATIONS.filter(s => selState === 'ALL' || s.state === selState).map(s => s.city))).sort((a,b) => a.localeCompare(b, 'es'));
+      const parishes = Array.from(new Set(STATIONS.filter(s => (selState === 'ALL' || s.state === selState) && (selCity === 'ALL' || s.city === selCity)).map(s => s.parish || s.city))).sort((a,b) => a.localeCompare(b, 'es'));
+
+      document.getElementById('f-state').innerHTML = `<option value="ALL">Todos los ${states.length} Estados</option>` +
+        states.map(x => `<option value="${x}" ${selState===x?'selected':''}>${x}</option>`).join('');
+      document.getElementById('f-city').innerHTML = `<option value="ALL">Todas las Ciudades/Pueblos (${cities.length})</option>` +
+        cities.map(x => `<option value="${x}" ${selCity===x?'selected':''}>${x}</option>`).join('');
+      document.getElementById('f-parish').innerHTML = `<option value="ALL">Todas las Parroquias (${parishes.length})</option>` +
+        parishes.map(x => `<option value="${x}" ${selParish===x?'selected':''}>${x}</option>`).join('');
+    }
+
+    function onFilterChange(kind) {
+      if (kind === 'state') {
+        selState = document.getElementById('f-state').value;
+        selCity = 'ALL';
+        selParish = 'ALL';
+      } else if (kind === 'city') {
+        selCity = document.getElementById('f-city').value;
+        selParish = 'ALL';
+      } else {
+        selParish = document.getElementById('f-parish').value;
+      }
+      populateFilters();
+      renderStations();
+    }
+
+    function getFiltered() {
+      const q = (document.getElementById('f-query').value || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      return STATIONS.filter(s => {
+        if (selState !== 'ALL' && s.state !== selState) return false;
+        if (selCity !== 'ALL' && s.city !== selCity) return false;
+        if (selParish !== 'ALL' && (s.parish || s.city) !== selParish) return false;
+        if (!q) return true;
+        const hay = `${s.name} ${s.state} ${s.city} ${s.parish || ''} ${s.code}`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        return hay.includes(q);
+      });
+    }
+
+    function renderStations() {
+      const filt = getFiltered();
+      document.getElementById('st-total').textContent = filt.length.toLocaleString('es-VE');
+      document.getElementById('st-green').textContent = filt.filter(s => s.traffic === 'GREEN').length;
+      document.getElementById('st-yellow').textContent = filt.filter(s => s.traffic === 'YELLOW').length;
+      document.getElementById('st-red').textContent = filt.filter(s => s.traffic === 'RED').length;
+      document.getElementById('st-s97').textContent = filt.filter(s => s.super97).length;
+
+      const listEl = document.getElementById('pdvsa-list');
+      listEl.innerHTML = filt.slice(0, 60).map(s => {
+        const tm = SMap.getTrafficMeta(s.traffic);
+        return `
+          <div onclick="selCode='${s.code}'; renderStations();"
+            class="rounded-[14px] p-3 border cursor-pointer transition ${selCode===s.code ? 'bg-[#FAF6E6] border-[#E6D35C]' : 'bg-[#F7F6F9] border-[#EFEBF5] hover:bg-white'}">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-xs font-extrabold text-[#1A1625] truncate">${s.name}</div>
+                <div class="text-[11px] text-[#6E6A7C] truncate">${s.state} · ${s.city} · Pqa. ${s.parish || s.city}</div>
+              </div>
+              ${SMap.renderTrafficLightHtml(s.traffic, true)}
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 mt-2">
+              <div class="flex flex-wrap gap-1 text-[10px] font-bold">
+                <span class="px-1.5 py-0.5 rounded ${s.g91 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-400 line-through'}">91 ($0,50)</span>
+                <span class="px-1.5 py-0.5 rounded ${s.super97 ? 'bg-[#2A0845] text-[#E6D35C]' : 'bg-slate-200 text-slate-400 line-through'}">Súper 97 ($1,00)</span>
+                <span class="px-1.5 py-0.5 rounded ${s.gasoil ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-400 line-through'}">Gasoil</span>
+              </div>
+              <a href="${SMap.googleMapsTrafficUrl(s)}" target="_blank" rel="noopener" onclick="event.stopPropagation();"
+                class="text-[11px] font-extrabold text-[#4A148C] no-underline hover:underline">🗺️ Cola Maps ↗</a>
+            </div>
+            <div class="text-[10px] text-[#6E6A7C] mt-1">${tm.label} · ~${s.carsInQueue} carros (${s.waitMin} min)</div>
+          </div>
+        `;
+      }).join('');
+
+      SMap.mountGoogleTrafficMap('pdvsa-map', filt.length ? filt : STATIONS, selCode, mapLayer, (code) => {
+        selCode = code;
+        renderStations();
+      });
+    }
+
+    function toggleLayer() {
+      mapLayer = mapLayer === 'ROAD' ? 'SAT' : 'ROAD';
+      document.getElementById('btn-layer').textContent = mapLayer === 'ROAD' ? '🛰️ Satélite' : '🗺️ Calles';
+      renderStations();
+    }
+
+    async function loadAllVe() {
+      const btn = document.getElementById('btn-load-all');
+      btn.disabled = true;
+      btn.textContent = '⏳ Cargando +1.200 E/S reales...';
+      const res = await SMap.loadAllVenezuelaStationsLive();
+      btn.disabled = false;
+      btn.textContent = `✓ ${res.count.toLocaleString('es-VE')} E/S Activas (24 Estados)`;
+      populateFilters();
+      renderStations();
+    }
+
+    populateFilters();
+    renderStations();
+    SMap.syncStationsFromServer(STATIONS).then(() => renderStations());
+    sendPresencePing('open');
+    setInterval(() => { if (!document.hidden) sendPresencePing('heartbeat'); }, 15000);
+  </script>
+</body>
+</html>

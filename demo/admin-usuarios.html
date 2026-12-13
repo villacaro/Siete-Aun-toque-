@@ -62,8 +62,12 @@
         </div>
         <div>
           <label class="block text-[11px] font-bold uppercase text-purple-200 mb-1">Contraseña</label>
-          <input id="adm-pass" type="password" required placeholder="••••••••"
-            class="w-full rounded-[12px] bg-white/10 border border-white/20 px-3.5 py-2.5 text-sm font-bold text-white focus:outline-none focus:border-[#E6D35C]" />
+          <div class="relative">
+            <input id="adm-pass" type="password" required placeholder="••••••••"
+              class="w-full rounded-[12px] bg-white/10 border border-white/20 px-3.5 py-2.5 pr-11 text-sm font-bold text-white focus:outline-none focus:border-[#E6D35C]" />
+            <button type="button" onclick="toggleEye('adm-pass', this)" title="Ver / ocultar contraseña"
+              class="absolute right-2.5 top-1/2 -translate-y-1/2 text-base text-[#E6D35C] hover:scale-110 transition cursor-pointer px-1">👁️</button>
+          </div>
         </div>
         <button type="submit" class="w-full py-3.5 rounded-[12px] bg-[#E6D35C] hover:bg-[#f0df73] text-[#2A0845] font-extrabold text-sm cursor-pointer">
           Entrar al Panel Administrativo →
@@ -95,6 +99,10 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
+        <a href="/pdvsa" target="_blank"
+          class="px-3.5 py-2 rounded-full bg-[#D51C29] hover:bg-[#b81621] text-white font-extrabold text-xs no-underline">
+          ⛽ Vista PDVSA ↗
+        </a>
         <a href="/docs/Presentacion_Inversionistas_AsteriscoSiete.html" target="_blank"
           class="px-3.5 py-2 rounded-full bg-[#E6D35C] text-[#2A0845] font-extrabold text-xs no-underline">
           Ver Presentación ↗
@@ -175,14 +183,22 @@
                 🎲 Generar contraseña segura
               </button>
             </div>
-            <input id="new-password" type="text" required placeholder="Ej: Siete-4829"
-              class="w-full rounded-[12px] bg-[#F7F6F9] border border-[#EFEBF5] focus:border-[#8E24AA] focus:outline-none px-3.5 py-2.5 text-sm font-extrabold tabular-nums" />
+            <div class="relative">
+              <input id="new-password" type="text" required placeholder="Ej: Siete-4829"
+                class="w-full rounded-[12px] bg-[#F7F6F9] border border-[#EFEBF5] focus:border-[#8E24AA] focus:outline-none px-3.5 py-2.5 pr-11 text-sm font-extrabold tabular-nums" />
+              <button type="button" onclick="toggleEye('new-password', this)" title="Ver / ocultar contraseña"
+                class="absolute right-2.5 top-1/2 -translate-y-1/2 text-base text-[#4A148C] hover:scale-110 transition cursor-pointer px-1">🙈</button>
+            </div>
           </div>
 
           <div class="rounded-[14px] bg-[#F7F6F9] border border-[#EFEBF5] p-3 space-y-2 text-xs font-semibold text-[#1A1625]">
             <label class="flex items-center gap-2 cursor-pointer">
               <input id="perm-docs" type="checkbox" checked class="accent-[#8E24AA] w-4 h-4" />
-              <span>Puede ver Presentación Interactiva + PDFs Financieros</span>
+              <span>Puede ver Presentación Inversionistas + PDFs</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input id="perm-pdvsa" type="checkbox" checked class="accent-[#D51C29] w-4 h-4" />
+              <span>⛽ Puede ver Vista Institucional PDVSA (/pdvsa)</span>
             </label>
             <label class="flex items-center gap-2 cursor-pointer">
               <input id="perm-video" type="checkbox" checked class="accent-[#8E24AA] w-4 h-4" />
@@ -211,10 +227,18 @@
           <form id="change-admin-pass-form" class="space-y-2.5 pt-2 border-t border-[#EFEBF5]">
             <div class="text-xs font-extrabold text-[#2A0845]">Cambiar mi contraseña de Administrador</div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <input id="cur-adm-pass" type="password" required placeholder="Contraseña actual"
-                class="rounded-[12px] bg-[#F7F6F9] border border-[#EFEBF5] px-3 py-2 text-xs font-semibold" />
-              <input id="new-adm-pass" type="password" required minlength="6" placeholder="Nueva contraseña (mín. 6)"
-                class="rounded-[12px] bg-[#F7F6F9] border border-[#EFEBF5] px-3 py-2 text-xs font-semibold" />
+              <div class="relative">
+                <input id="cur-adm-pass" type="password" required placeholder="Contraseña actual"
+                  class="w-full rounded-[12px] bg-[#F7F6F9] border border-[#EFEBF5] px-3 py-2 pr-9 text-xs font-semibold" />
+                <button type="button" onclick="toggleEye('cur-adm-pass', this)" title="Ver / ocultar"
+                  class="absolute right-2 top-1/2 -translate-y-1/2 text-sm cursor-pointer">👁️</button>
+              </div>
+              <div class="relative">
+                <input id="new-adm-pass" type="password" required minlength="6" placeholder="Nueva contraseña (mín. 6)"
+                  class="w-full rounded-[12px] bg-[#F7F6F9] border border-[#EFEBF5] px-3 py-2 pr-9 text-xs font-semibold" />
+                <button type="button" onclick="toggleEye('new-adm-pass', this)" title="Ver / ocultar"
+                  class="absolute right-2 top-1/2 -translate-y-1/2 text-sm cursor-pointer">👁️</button>
+              </div>
             </div>
             <button type="submit" class="w-full py-2.5 rounded-[12px] bg-[#EFEBF5] hover:bg-[#E4DAF2] text-[#4A148C] font-extrabold text-xs cursor-pointer">
               Actualizar Contraseña Admin
@@ -245,7 +269,21 @@
   </div>
 
   <script>
-    let lastPasswords = {}; // cache temporal en memoria del navegador para botón Copiar WhatsApp al recién crear/cambiar clave
+    let lastPasswords = {};
+    let revealedKeys = {};
+
+    function toggleEye(inputId, btn) {
+      const el = document.getElementById(inputId);
+      if (!el) return;
+      const show = el.type === 'password';
+      el.type = show ? 'text' : 'password';
+      if (btn) btn.textContent = show ? '🙈' : '👁️';
+    }
+
+    function toggleUserKey(uid) {
+      revealedKeys[uid] = !revealedKeys[uid];
+      loadDashboard();
+    }
 
     function showToast(msg) {
       const el = document.getElementById('toast');
@@ -276,13 +314,15 @@
       e.target.dataset.touched = e.target.value ? '1' : '';
     });
 
-    function copyInvite(name, username, plainPass) {
+    function copyInvite(name, username, plainPass, targetPath) {
       const base = window.location.origin;
-      const url = `${base}/docs/Presentacion_Inversionistas_AsteriscoSiete.html`;
+      const isPdv = targetPath === '/pdvsa';
+      const url = `${base}${targetPath || '/docs/Presentacion_Inversionistas_AsteriscoSiete.html'}`;
+      const title = isPdv ? 'Vista Institucional PDVSA × *siete (Estaciones de Servicio)' : 'Presentación Oficial de *siete (Red de Kioscos POS & App Móvil)';
       const passLine = plainPass ? `🔑 Contraseña: ${plainPass}` : `🔑 Contraseña: (la clave asignada por el administrador)`;
-      const text = `Hola ${name}, te comparto acceso privado a la Presentación Oficial de *siete (Red de Kioscos POS & App Móvil):\n\n🔗 Enlace: ${url}\n👤 Usuario: ${username}\n${passLine}\n\n¡Cualquier consulta estoy a la orden!`;
+      const text = `Hola ${name}, te comparto acceso privado a la ${title}:\n\n🔗 Enlace: ${url}\n👤 Usuario: ${username}\n${passLine}\n\n¡Cualquier consulta estoy a la orden!`;
       navigator.clipboard?.writeText(text).then(() => {
-        showToast('✓ Invitación lista para pegar en WhatsApp copiada');
+        showToast(isPdv ? '✓ Invitación PDVSA lista para WhatsApp copiada' : '✓ Invitación lista para pegar en WhatsApp copiada');
       }).catch(() => {
         prompt('Copia este mensaje para WhatsApp:', text);
       });
@@ -369,7 +409,7 @@
             : '<span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 text-[10px] font-bold">⏳ No vista aún</span>';
 
           const liveBadge = u.isOnlineNow
-            ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold"><span class="w-1.5 h-1.5 rounded-full bg-white live-dot"></span> EN VIVO AHORA${u.currentSlide ? ` · Lám. ${u.currentSlide}/13` : ''}</span>`
+            ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold"><span class="w-1.5 h-1.5 rounded-full bg-white live-dot"></span> EN VIVO AHORA · ${u.currentPage === 'Vista PDVSA' ? '⛽ Vista PDVSA' : (u.currentSlide ? `Lám. ${u.currentSlide}/13` : 'Presentación')}</span>`
             : '';
 
           const expTxt = u.expiresAt ? ('Vence: ' + new Date(u.expiresAt).toLocaleDateString('es-VE')) : 'Sin vencimiento';
@@ -378,6 +418,12 @@
             : (u.lastAccessAt ? ('Último login: ' + new Date(u.lastAccessAt).toLocaleString('es-VE')) : 'Aún no ha abierto la presentación');
           const safeName = u.name.replace(/'/g, "\\'");
           const safeUser = u.username.replace(/'/g, "\\'");
+          const plainKey = u.guestKey || lastPasswords[u.id] || '';
+          const safeKey = plainKey.replace(/'/g, "\\'");
+          const isShown = Boolean(revealedKeys[u.id]);
+          const keyDisplay = plainKey
+            ? `<span class="inline-flex items-center gap-1 ml-1">Clave: <strong class="text-[#2A0845] tabular-nums">${isShown ? plainKey : '••••••••'}</strong> <button type="button" onclick="toggleUserKey('${u.id}')" title="Ver / ocultar clave" class="cursor-pointer hover:scale-110 transition">${isShown ? '🙈' : '👁️'}</button></span>`
+            : '';
           return `
             <div class="rounded-[16px] ${u.isOnlineNow ? 'bg-emerald-50/70 border-2 border-emerald-400' : 'bg-[#F7F6F9] border border-[#EFEBF5]'} p-3.5 space-y-2.5">
               <div class="flex flex-wrap items-start justify-between gap-2">
@@ -389,13 +435,15 @@
                     ${seenBadge}
                   </div>
                   <div class="text-xs text-[#6E6A7C]">
-                    Usuario: <strong class="text-[#4A148C]">${u.username}</strong> · ${expTxt} · <strong class="tabular-nums">${u.viewCount || 0} apertura(s)</strong>
+                    Usuario: <strong class="text-[#4A148C]">${u.username}</strong> ${keyDisplay} · ${expTxt} · <strong class="tabular-nums">${u.viewCount || 0} apertura(s)</strong>
                   </div>
                   <div class="text-[11px] text-[#6E6A7C]">${lastTxt}</div>
                 </div>
                 <div class="flex flex-wrap gap-1.5">
-                  <button onclick="copyInvite('${safeName}','${safeUser}', lastPasswords['${u.id}'] || '')"
+                  <button onclick="copyInvite('${safeName}','${safeUser}','${safeKey}')"
                     class="px-2.5 py-1.5 rounded-[10px] bg-[#E6D35C] text-[#2A0845] text-[11px] font-extrabold cursor-pointer">📋 WhatsApp</button>
+                  <button onclick="copyInvite('${safeName}','${safeUser}','${safeKey}','/pdvsa')"
+                    class="px-2.5 py-1.5 rounded-[10px] bg-[#D51C29] text-white text-[11px] font-extrabold cursor-pointer">⛽ Link PDVSA</button>
                   <button onclick="resetUserPass('${u.id}','${safeName}','${safeUser}')"
                     class="px-2.5 py-1.5 rounded-[10px] bg-white border border-[#EFEBF5] text-[#4A148C] text-[11px] font-bold cursor-pointer">🔑 Clave</button>
                   <button onclick="toggleUserActive('${u.id}', ${!u.active})"
@@ -429,12 +477,13 @@
       const password = document.getElementById('new-password').value.trim();
       const expiryDays = parseInt(document.getElementById('new-expiry').value, 10);
       const canSeeDocs = document.getElementById('perm-docs').checked;
+      const canSeePdvsa = document.getElementById('perm-pdvsa').checked;
       const canSeeVideo = document.getElementById('perm-video').checked;
 
       const res = await fetch('/api/admin/users', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, username, password, expiryDays, canSeeDocs, canSeeVideo })
+        body: JSON.stringify({ name, username, password, expiryDays, canSeeDocs, canSeePdvsa, canSeeVideo })
       });
       const data = await res.json();
       if (!res.ok || !data.ok) return showToast('⚠️ ' + (data.error || 'No se pudo crear el usuario'));

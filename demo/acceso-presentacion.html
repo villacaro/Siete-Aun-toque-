@@ -64,8 +64,8 @@
           <input id="password" name="password" type="password" autocomplete="current-password" required
             placeholder="••••••••"
             class="w-full rounded-[14px] bg-white/10 border border-white/20 focus:border-[#E6D35C] focus:outline-none px-4 py-3 pr-12 text-sm font-semibold text-white placeholder-purple-200/45" />
-          <button type="button" onclick="togglePass()"
-            class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#E6D35C]/85 hover:text-[#E6D35C] cursor-pointer">Ver</button>
+          <button id="eye-btn" type="button" onclick="togglePass()" title="Ver / ocultar contraseña"
+            class="absolute right-3 top-1/2 -translate-y-1/2 text-base text-[#E6D35C] hover:scale-110 transition cursor-pointer">👁️</button>
         </div>
       </div>
 
@@ -91,7 +91,10 @@
 
     function togglePass() {
       const el = document.getElementById('password');
-      el.type = el.type === 'password' ? 'text' : 'password';
+      const show = el.type === 'password';
+      el.type = show ? 'text' : 'password';
+      const btn = document.getElementById('eye-btn');
+      if (btn) btn.textContent = show ? '🙈' : '👁️';
     }
 
     // Si ya tiene sesión válida, redirigir de inmediato

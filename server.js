@@ -19,6 +19,7 @@ const KIOSK_FILE = path.join(ROOT_DIR, 'demo', 'kiosco-demo.html');
 const MOBILE_FILE = path.join(ROOT_DIR, 'demo', 'app-movil', 'index.html');
 const ACCESS_FILE = path.join(ROOT_DIR, 'demo', 'acceso-presentacion.html');
 const ADMIN_USERS_FILE = path.join(ROOT_DIR, 'demo', 'admin-usuarios.html');
+const PDVSA_FILE = path.join(ROOT_DIR, 'demo', 'vista-pdvsa.html');
 const DATA_DIR = path.join(ROOT_DIR, 'data');
 const STATE_FILE = path.join(DATA_DIR, 'runtime-state.json');
 const AUTH_DB_FILE = path.join(DATA_DIR, 'auth-db.json');
@@ -81,6 +82,29 @@ function verifyPassword(password, stored) {
   const keyBuf = Buffer.from(keyHex, 'hex');
   if (derived.length !== keyBuf.length) return false;
   return crypto.timingSafeEqual(derived, keyBuf);
+}
+
+// Cifrado AES-256-GCM solo para que el Super Usuario pueda consultar con 👁️ la clave asignada a un invitado
+function encryptGuestHint(plain) {
+  const key = crypto.createHash('sha256').update(SESSION_SECRET).digest();
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const enc = Buffer.concat([cipher.update(String(plain), 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `${iv.toString('hex')}:${tag.toString('hex')}:${enc.toString('hex')}`;
+}
+
+function decryptGuestHint(blob) {
+  if (!blob || !blob.includes(':')) return '';
+  try {
+    const [ivHex, tagHex, encHex] = blob.split(':');
+    const key = crypto.createHash('sha256').update(SESSION_SECRET).digest();
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(ivHex, 'hex'));
+    decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
+    return Buffer.concat([decipher.update(Buffer.from(encHex, 'hex')), decipher.final()]).toString('utf8');
+  } catch {
+    return '';
+  }
 }
 
 function signSessionToken(payloadObj) {
@@ -207,6 +231,7 @@ function getAuthenticatedUser(req) {
 
 function isProtectedPath(pathname) {
   if (pathname === '/docs/Presentacion_Inversionistas_AsteriscoSiete.html') return 'DOCS';
+  if (pathname === '/pdvsa' || pathname === '/pdvsa/') return 'PDVSA';
   if (pathname.startsWith('/docs/') && pathname.toLowerCase().endsWith('.pdf')) return 'DOCS';
   if (
     authDb.settings.protectVideo &&
@@ -231,6 +256,7 @@ function serializeUserForAdmin(u) {
     createdAt: u.createdAt,
     expiresAt: u.expiresAt || null,
     canSeeDocs: u.canSeeDocs !== false,
+    canSeePdvsa: u.canSeePdvsa !== false,
     canSeeVideo: u.canSeeVideo !== false,
     viewedPresentation: Boolean(u.viewedPresentation),
     firstViewedAt: u.firstViewedAt || null,
@@ -242,7 +268,8 @@ function serializeUserForAdmin(u) {
     isOnlineNow,
     currentPage: u.currentPage || null,
     currentSlide: u.currentSlide || null,
-    maxSlideSeen: u.maxSlideSeen || 0
+    maxSlideSeen: u.maxSlideSeen || 0,
+    guestKey: u.passwordEnc ? decryptGuestHint(u.passwordEnc) : ''
   };
 }
 
@@ -602,11 +629,13 @@ const server = http.createServer(async (req, res) => {
           username,
           role: 'INVESTOR',
           passwordHash: hashPassword(password),
+          passwordEnc: encryptGuestHint(password),
           tokenVersion: 1,
           active: true,
           createdAt: new Date().toISOString(),
           expiresAt: expiryDays > 0 ? new Date(Date.now() + expiryDays * 86400_000).toISOString() : null,
           canSeeDocs: body.canSeeDocs !== false,
+          canSeePdvsa: body.canSeePdvsa !== false,
           canSeeVideo: body.canSeeVideo !== false,
           viewedPresentation: false,
           firstViewedAt: null,
@@ -643,6 +672,7 @@ const server = http.createServer(async (req, res) => {
           }
           if (typeof body.password === 'string' && body.password.trim().length >= 4) {
             target.passwordHash = hashPassword(body.password.trim());
+            target.passwordEnc = encryptGuestHint(body.password.trim());
             target.tokenVersion = (target.tokenVersion || 1) + 1;
             addAuditLog('superadmin', authDb.superadmin.name, `Cambió clave de @${target.username}`);
           }
@@ -773,7 +803,7 @@ const server = http.createServer(async (req, res) => {
       return serveStaticFile(req, res, ADMIN_USERS_FILE);
     }
 
-    // --- PROTECCIÓN SERVIDOR DE LA PRESENTACIÓN Y DOCUMENTOS ---
+    // --- PROTECCIÓN SERVIDOR DE LA PRESENTACIÓN, VISTA PDVSA Y DOCUMENTOS ---
     const guard = isProtectedPath(pathname);
     if (guard) {
       const user = getAuthenticatedUser(req);
@@ -781,11 +811,16 @@ const server = http.createServer(async (req, res) => {
         user &&
         (user.role === 'SUPERADMIN' ||
           (guard === 'DOCS' && user.canSeeDocs !== false) ||
+          (guard === 'PDVSA' && user.canSeePdvsa !== false) ||
           (guard === 'VIDEO' && user.canSeeVideo !== false));
 
       if (!allowed) {
         res.writeHead(302, { Location: `/acceso?next=${encodeURIComponent(req.url || pathname)}` });
         return res.end();
+      }
+
+      if (pathname === '/pdvsa' || pathname === '/pdvsa/') {
+        return serveStaticFile(req, res, PDVSA_FILE);
       }
 
       // Registrar descarga/vista de PDF en auditoría
