@@ -1,0 +1,51 @@
+{
+  "style": "bright, warm, smiling, crystal-clear Latin American Spanish TV commercial presenter, friendly and upbeat, crisp studio diction, never shouting",
+  "wide": [
+    {
+      "idx": 1,
+      "text": "Hola, Venezuela. Se acabaron las colas eternas y el efectivo al surtir gasolina. Llegó Asterisco Siete, el punto de venta inteligente que transforma las estaciones de servicio en todo el país."
+    },
+    {
+      "idx": 2,
+      "text": "Usarlo toma apenas unos segundos. Tocas tu surtidor del cero uno al cero ocho, eliges tu combustible y marcas el monto exacto en bolívares con tasa BCV en vivo."
+    },
+    {
+      "idx": 3,
+      "text": "¿Y lo mejor? Casa tu app móvil escaneando el QR del kiosco. En dos segundos sincronizas tu billetera, tu saldo y todos tus recibos en vivo."
+    },
+    {
+      "idx": 4,
+      "text": "Y además, todo está reunido en un solo lugar. Desde el mismo kiosco o en tu celular puedes jugar El Arrejuntao, con setenta y siete animalitos, triples y premios de hasta sesenta mil a uno."
+    },
+    {
+      "idx": 5,
+      "text": "Todo en un solo ticket. Recarga Movistar, Digitel, Simple TV, Inter o servicios básicos. Paga con tarjeta sin contacto, Pago Móvil ce dos pe, Biopago, billetera o USDT, con recibo impreso y digital al instante."
+    },
+    {
+      "idx": 6,
+      "text": "Para la estación, cero dólares de inversión, instalación en cuarenta y ocho horas e ingreso pasivo mensual. Y para tu marca, exclusividad total frente a más de seiscientos sesenta mil conductores al mes."
+    },
+    {
+      "idx": 7,
+      "text": "Red de Kioscos y App Móvil Asterisco Siete. Combustible, entretenimiento y pagos, todo a un toque."
+    }
+  ],
+  "reel": [
+    {
+      "idx": 1,
+      "text": "Hola, Venezuela. Olvídate de las colas para pagar gasolina. Llegó el Kiosco Punto de Venta Asterisco Siete."
+    },
+    {
+      "idx": 2,
+      "text": "¿Y lo mejor? Casa tu app móvil escaneando el QR del kiosco. En dos segundos sincronizas tu billetera, tu saldo y todos tus recibos en vivo."
+    },
+    {
+      "idx": 3,
+      "text": "En el mismo ticket juegas El Arrejuntao, hasta sesenta mil a uno, recargas teléfono o televisión y pagas con tarjeta, Pago Móvil o billetera."
+    },
+    {
+      "idx": 4,
+      "text": "Cero inversión para la estación y exclusividad ante seiscientos sesenta mil conductores al mes. Asterisco Siete, todo a un toque."
+    }
+  ]
+}
