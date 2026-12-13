@@ -64,9 +64,12 @@
           <label class="block text-[11px] font-bold uppercase text-purple-200 mb-1">Contraseña</label>
           <div class="relative">
             <input id="adm-pass" type="password" required placeholder="••••••••"
-              class="w-full rounded-[12px] bg-white/10 border border-white/20 px-3.5 py-2.5 pr-11 text-sm font-bold text-white focus:outline-none focus:border-[#E6D35C]" />
+              class="w-full rounded-[12px] bg-white/10 border border-white/20 px-3.5 py-2.5 pr-24 text-sm font-bold text-white focus:outline-none focus:border-[#E6D35C]" />
             <button type="button" onclick="toggleEye('adm-pass', this)" title="Ver / ocultar contraseña"
-              class="absolute right-2.5 top-1/2 -translate-y-1/2 text-base text-[#E6D35C] hover:scale-110 transition cursor-pointer px-1">👁️</button>
+              class="absolute right-2 top-1/2 -translate-y-1/2 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#E6D35C]/20 hover:bg-[#E6D35C]/30 border border-[#E6D35C]/50 text-[#E6D35C] text-[11px] font-extrabold cursor-pointer">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              <span>Ver</span>
+            </button>
           </div>
         </div>
         <button type="submit" class="w-full py-3.5 rounded-[12px] bg-[#E6D35C] hover:bg-[#f0df73] text-[#2A0845] font-extrabold text-sm cursor-pointer">
@@ -185,9 +188,12 @@
             </div>
             <div class="relative">
               <input id="new-password" type="text" required placeholder="Ej: Siete-4829"
-                class="w-full rounded-[12px] bg-[#F7F6F9] border border-[#EFEBF5] focus:border-[#8E24AA] focus:outline-none px-3.5 py-2.5 pr-11 text-sm font-extrabold tabular-nums" />
+                class="w-full rounded-[12px] bg-[#F7F6F9] border border-[#EFEBF5] focus:border-[#8E24AA] focus:outline-none px-3.5 py-2.5 pr-24 text-sm font-extrabold tabular-nums" />
               <button type="button" onclick="toggleEye('new-password', this)" title="Ver / ocultar contraseña"
-                class="absolute right-2.5 top-1/2 -translate-y-1/2 text-base text-[#4A148C] hover:scale-110 transition cursor-pointer px-1">🙈</button>
+                class="absolute right-2 top-1/2 -translate-y-1/2 inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#EFEBF5] text-[#4A148C] text-[11px] font-extrabold cursor-pointer">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                <span>Ocultar</span>
+              </button>
             </div>
           </div>
 
@@ -229,15 +235,15 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div class="relative">
                 <input id="cur-adm-pass" type="password" required placeholder="Contraseña actual"
-                  class="w-full rounded-[12px] bg-[#F7F6F9] border border-[#EFEBF5] px-3 py-2 pr-9 text-xs font-semibold" />
+                  class="w-full rounded-[12px] bg-[#F7F6F9] border border-[#EFEBF5] px-3 py-2 pr-16 text-xs font-semibold" />
                 <button type="button" onclick="toggleEye('cur-adm-pass', this)" title="Ver / ocultar"
-                  class="absolute right-2 top-1/2 -translate-y-1/2 text-sm cursor-pointer">👁️</button>
+                  class="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#EFEBF5] text-[#4A148C] text-[10px] font-extrabold cursor-pointer"><span>Ver</span></button>
               </div>
               <div class="relative">
                 <input id="new-adm-pass" type="password" required minlength="6" placeholder="Nueva contraseña (mín. 6)"
-                  class="w-full rounded-[12px] bg-[#F7F6F9] border border-[#EFEBF5] px-3 py-2 pr-9 text-xs font-semibold" />
+                  class="w-full rounded-[12px] bg-[#F7F6F9] border border-[#EFEBF5] px-3 py-2 pr-16 text-xs font-semibold" />
                 <button type="button" onclick="toggleEye('new-adm-pass', this)" title="Ver / ocultar"
-                  class="absolute right-2 top-1/2 -translate-y-1/2 text-sm cursor-pointer">👁️</button>
+                  class="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#EFEBF5] text-[#4A148C] text-[10px] font-extrabold cursor-pointer"><span>Ver</span></button>
               </div>
             </div>
             <button type="submit" class="w-full py-2.5 rounded-[12px] bg-[#EFEBF5] hover:bg-[#E4DAF2] text-[#4A148C] font-extrabold text-xs cursor-pointer">
@@ -277,7 +283,8 @@
       if (!el) return;
       const show = el.type === 'password';
       el.type = show ? 'text' : 'password';
-      if (btn) btn.textContent = show ? '🙈' : '👁️';
+      const sp = btn?.querySelector('span');
+      if (sp) sp.textContent = show ? 'Ocultar' : 'Ver';
     }
 
     function toggleUserKey(uid) {
