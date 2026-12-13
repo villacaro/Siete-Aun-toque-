@@ -1,21 +1,31 @@
 /**
  * *siete (AsteriscoSiete) — Servidor Producción Linux / DigitalOcean / Local
  * Cero dependencias externas (Node.js >= 18).
- * Sirve Kiosco POS (/), App Móvil (/movil), Videos MP4 con Range 206, Docs PDF/HTML
- * y APIs en vivo (/api/sync, /api/stations, /api/arrejuntao/results, /health).
+ * - Kiosco POS (/), App Móvil (/movil), Videos MP4 con Range 206, Docs PDF/HTML
+ * - Sistema de Super Usuario (/admin-usuarios) + Acceso Privado (/acceso)
+ * - Control de Visto + Presencia EN VIVO en tiempo real (/api/auth/ping)
+ * - APIs en vivo (/api/sync, /api/stations, /api/arrejuntao/results, /health)
  */
 const http = require('http');
 const https = require('https');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 
 const PORT = parseInt(process.env.PORT || '3077', 10);
 const HOST = process.env.HOST || '0.0.0.0';
 const ROOT_DIR = __dirname;
 const KIOSK_FILE = path.join(ROOT_DIR, 'demo', 'kiosco-demo.html');
 const MOBILE_FILE = path.join(ROOT_DIR, 'demo', 'app-movil', 'index.html');
+const ACCESS_FILE = path.join(ROOT_DIR, 'demo', 'acceso-presentacion.html');
+const ADMIN_USERS_FILE = path.join(ROOT_DIR, 'demo', 'admin-usuarios.html');
 const DATA_DIR = path.join(ROOT_DIR, 'data');
 const STATE_FILE = path.join(DATA_DIR, 'runtime-state.json');
+const AUTH_DB_FILE = path.join(DATA_DIR, 'auth-db.json');
+const AUTH_SECRET_FILE = path.join(DATA_DIR, 'auth-secret.txt');
+
+const SESSION_COOKIE = 'siete_session';
+const ONLINE_WINDOW_MS = 45_000; // 45s para considerar "EN VIVO AHORA"
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -36,6 +46,209 @@ const MIME_TYPES = {
   '.txt': 'text/plain; charset=utf-8'
 };
 
+fs.mkdirSync(DATA_DIR, { recursive: true });
+
+// ============================================================================
+// SEGURIDAD: HASH SCRYPT + COOKIE FIRMADA HMAC-SHA256 + BASE PERSISTENTE
+// ============================================================================
+function loadOrCreateSecret() {
+  if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16) {
+    return process.env.SESSION_SECRET;
+  }
+  try {
+    if (fs.existsSync(AUTH_SECRET_FILE)) {
+      const s = fs.readFileSync(AUTH_SECRET_FILE, 'utf8').trim();
+      if (s.length >= 32) return s;
+    }
+  } catch {}
+  const secret = crypto.randomBytes(32).toString('hex');
+  try { fs.writeFileSync(AUTH_SECRET_FILE, secret, { encoding: 'utf8', mode: 0o600 }); } catch {}
+  return secret;
+}
+
+const SESSION_SECRET = loadOrCreateSecret();
+
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(String(password), salt, 64).toString('hex');
+  return `${salt}:${hash}`;
+}
+
+function verifyPassword(password, stored) {
+  if (!stored || !stored.includes(':')) return false;
+  const [salt, keyHex] = stored.split(':');
+  const derived = crypto.scryptSync(String(password), salt, 64);
+  const keyBuf = Buffer.from(keyHex, 'hex');
+  if (derived.length !== keyBuf.length) return false;
+  return crypto.timingSafeEqual(derived, keyBuf);
+}
+
+function signSessionToken(payloadObj) {
+  const payloadB64 = Buffer.from(JSON.stringify(payloadObj), 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(payloadB64).digest('base64url');
+  return `${payloadB64}.${sig}`;
+}
+
+function verifySessionToken(token) {
+  if (!token || !token.includes('.')) return null;
+  const [payloadB64, sig] = token.split('.');
+  const expected = crypto.createHmac('sha256', SESSION_SECRET).update(payloadB64).digest('base64url');
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const obj = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
+    if (obj.exp && Date.now() > obj.exp) return null;
+    return obj;
+  } catch {
+    return null;
+  }
+}
+
+function parseCookies(req) {
+  const out = {};
+  const raw = req.headers.cookie || '';
+  for (const part of raw.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx > 0) {
+      const k = part.slice(0, idx).trim();
+      const v = part.slice(idx + 1).trim();
+      out[k] = decodeURIComponent(v);
+    }
+  }
+  return out;
+}
+
+function loadAuthDb() {
+  try {
+    if (fs.existsSync(AUTH_DB_FILE)) {
+      const db = JSON.parse(fs.readFileSync(AUTH_DB_FILE, 'utf8'));
+      db.users = Array.isArray(db.users) ? db.users : [];
+      db.logs = Array.isArray(db.logs) ? db.logs : [];
+      db.settings = { protectVideo: false, ...(db.settings || {}) };
+      if (!db.superadmin || !db.superadmin.passwordHash) {
+        db.superadmin = {
+          id: 'superadmin',
+          username: 'superadmin',
+          name: 'Super Usuario *siete',
+          role: 'SUPERADMIN',
+          passwordHash: hashPassword(process.env.SUPERADMIN_PASSWORD || 'Siete2026*')
+        };
+      }
+      return db;
+    }
+  } catch (err) {
+    console.warn('[*siete] Error leyendo auth-db.json, inicializando nuevo:', err.message);
+  }
+  const fresh = {
+    superadmin: {
+      id: 'superadmin',
+      username: 'superadmin',
+      name: 'Super Usuario *siete',
+      role: 'SUPERADMIN',
+      passwordHash: hashPassword(process.env.SUPERADMIN_PASSWORD || 'Siete2026*')
+    },
+    settings: {
+      protectVideo: false
+    },
+    users: [],
+    logs: []
+  };
+  saveAuthDb(fresh);
+  return fresh;
+}
+
+function saveAuthDb(db) {
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(AUTH_DB_FILE, JSON.stringify(db, null, 2), 'utf8');
+  } catch (err) {
+    console.warn('[*siete] Error guardando auth-db.json:', err.message);
+  }
+}
+
+const authDb = loadAuthDb();
+
+function addAuditLog(username, name, action) {
+  authDb.logs.unshift({
+    ts: new Date().toISOString(),
+    username,
+    name: name || username,
+    action
+  });
+  if (authDb.logs.length > 120) authDb.logs.length = 120;
+  saveAuthDb(authDb);
+}
+
+function getAuthenticatedUser(req) {
+  const cookies = parseCookies(req);
+  const sess = verifySessionToken(cookies[SESSION_COOKIE]);
+  if (!sess) return null;
+
+  if (sess.role === 'SUPERADMIN' && sess.uid === 'superadmin') {
+    return {
+      id: 'superadmin',
+      username: authDb.superadmin.username,
+      name: authDb.superadmin.name,
+      role: 'SUPERADMIN',
+      active: true,
+      canSeeDocs: true,
+      canSeeVideo: true
+    };
+  }
+
+  const u = authDb.users.find((x) => x.id === sess.uid);
+  if (!u) return null;
+  if (!u.active) return null;
+  if (u.expiresAt && Date.now() > new Date(u.expiresAt).getTime()) return null;
+  if (sess.ver && u.tokenVersion && sess.ver !== u.tokenVersion) return null;
+  return u;
+}
+
+function isProtectedPath(pathname) {
+  if (pathname === '/docs/Presentacion_Inversionistas_AsteriscoSiete.html') return 'DOCS';
+  if (pathname.startsWith('/docs/') && pathname.toLowerCase().endsWith('.pdf')) return 'DOCS';
+  if (
+    authDb.settings.protectVideo &&
+    (pathname === '/docs/Video_Explicativo_AsteriscoSiete.html' ||
+      (pathname.startsWith('/docs/') && pathname.toLowerCase().endsWith('.mp4')))
+  ) {
+    return 'VIDEO';
+  }
+  return null;
+}
+
+function serializeUserForAdmin(u) {
+  const now = Date.now();
+  const hbMs = u.lastHeartbeatAt ? new Date(u.lastHeartbeatAt).getTime() : 0;
+  const isOnlineNow = Boolean(u.active && hbMs && now - hbMs <= ONLINE_WINDOW_MS);
+  return {
+    id: u.id,
+    name: u.name,
+    username: u.username,
+    role: u.role || 'INVESTOR',
+    active: Boolean(u.active),
+    createdAt: u.createdAt,
+    expiresAt: u.expiresAt || null,
+    canSeeDocs: u.canSeeDocs !== false,
+    canSeeVideo: u.canSeeVideo !== false,
+    viewedPresentation: Boolean(u.viewedPresentation),
+    firstViewedAt: u.firstViewedAt || null,
+    lastViewedAt: u.lastViewedAt || null,
+    viewCount: u.viewCount || 0,
+    accessCount: u.accessCount || 0,
+    lastAccessAt: u.lastAccessAt || null,
+    lastHeartbeatAt: u.lastHeartbeatAt || null,
+    isOnlineNow,
+    currentPage: u.currentPage || null,
+    currentSlide: u.currentSlide || null,
+    maxSlideSeen: u.maxSlideSeen || 0
+  };
+}
+
+// ============================================================================
+// ESTADO RUNTIME KIOSCO / APP MÓVIL / SEMÁFOROS
+// ============================================================================
 const defaultState = {
   bcvRate: 52.45,
   kioskLinked: false,
@@ -64,7 +277,7 @@ function loadState() {
       return { ...defaultState, ...parsed, stationOverrides: parsed.stationOverrides || {} };
     }
   } catch (err) {
-    console.warn('[*siete] No se pudo cargar estado previo, usando por defecto:', err.message);
+    console.warn('[*siete] No se pudo cargar estado previo:', err.message);
   }
   return JSON.parse(JSON.stringify(defaultState));
 }
@@ -91,15 +304,16 @@ function todayISO() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-function sendJson(res, status, obj) {
+function sendJson(res, status, obj, extraHeaders = {}) {
   const body = Buffer.from(JSON.stringify(obj), 'utf8');
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Content-Length': body.length,
     'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type',
-    'Cache-Control': 'no-store'
+    'Cache-Control': 'no-store',
+    ...extraHeaders
   });
   res.end(body);
 }
@@ -142,9 +356,7 @@ function fetchHttps(urlStr) {
       }
     );
     req.on('error', reject);
-    req.on('timeout', () => {
-      req.destroy(new Error('Timeout'));
-    });
+    req.on('timeout', () => req.destroy(new Error('Timeout')));
   });
 }
 
@@ -202,6 +414,9 @@ function serveStaticFile(req, res, filePath) {
   });
 }
 
+// ============================================================================
+// SERVIDOR HTTP PRINCIPAL
+// ============================================================================
 const server = http.createServer(async (req, res) => {
   try {
     const parsedUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
@@ -210,18 +425,264 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'OPTIONS') {
       res.writeHead(204, {
         'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+        'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
         'Access-Control-Allow-Headers': 'Content-Type'
       });
       return res.end();
     }
 
-    // Health check para DigitalOcean App Platform / Load Balancer
+    // Health check
     if (pathname === '/health' && req.method === 'GET') {
       return sendJson(res, 200, { ok: true, app: 'asteriscosiete-kioskos', uptimeSec: Math.round(process.uptime()) });
     }
 
-    // Resultados oficiales en vivo EL ARREJUNTAO
+    // --- AUTENTICACIÓN (SUPER USUARIO E INVITADOS) ---
+    if (pathname === '/api/auth/me' && req.method === 'GET') {
+      const user = getAuthenticatedUser(req);
+      if (!user) return sendJson(res, 200, { authenticated: false });
+      return sendJson(res, 200, {
+        authenticated: true,
+        user: {
+          id: user.id,
+          username: user.username,
+          name: user.name,
+          role: user.role || 'INVESTOR',
+          canSeeDocs: user.canSeeDocs !== false,
+          canSeeVideo: user.canSeeVideo !== false
+        }
+      });
+    }
+
+    if (pathname === '/api/auth/login' && req.method === 'POST') {
+      const { username, password } = await readJsonBody(req);
+      const uNorm = String(username || '').trim().toLowerCase();
+      const pStr = String(password || '');
+
+      // 1. Verificar Super Usuario (acepta "superadmin" o "admin" como alias)
+      if (uNorm === authDb.superadmin.username.toLowerCase() || uNorm === 'admin') {
+        if (!verifyPassword(pStr, authDb.superadmin.passwordHash)) {
+          return sendJson(res, 401, { ok: false, error: 'Contraseña de Super Usuario incorrecta.' });
+        }
+        const token = signSessionToken({
+          uid: 'superadmin',
+          role: 'SUPERADMIN',
+          exp: Date.now() + 7 * 86400_000
+        });
+        addAuditLog(authDb.superadmin.username, authDb.superadmin.name, 'Inició sesión (Super Usuario)');
+        return sendJson(
+          res,
+          200,
+          {
+            ok: true,
+            user: {
+              id: 'superadmin',
+              username: authDb.superadmin.username,
+              name: authDb.superadmin.name,
+              role: 'SUPERADMIN'
+            }
+          },
+          { 'Set-Cookie': `${SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800` }
+        );
+      }
+
+      // 2. Verificar usuario invitado
+      const u = authDb.users.find((x) => x.username.toLowerCase() === uNorm);
+      if (!u || !verifyPassword(pStr, u.passwordHash)) {
+        return sendJson(res, 401, { ok: false, error: 'Usuario o contraseña incorrectos.' });
+      }
+      if (!u.active) {
+        return sendJson(res, 403, { ok: false, error: 'Este acceso está suspendido. Contacta al administrador de *siete.' });
+      }
+      if (u.expiresAt && Date.now() > new Date(u.expiresAt).getTime()) {
+        return sendJson(res, 403, { ok: false, error: 'Tu acceso temporal ha vencido. Solicita renovación al administrador.' });
+      }
+
+      u.accessCount = (u.accessCount || 0) + 1;
+      u.lastAccessAt = new Date().toISOString();
+      u.lastHeartbeatAt = new Date().toISOString();
+      saveAuthDb(authDb);
+      addAuditLog(u.username, u.name, 'Inició sesión en Sala Privada');
+
+      const token = signSessionToken({
+        uid: u.id,
+        role: u.role || 'INVESTOR',
+        ver: u.tokenVersion || 1,
+        exp: Date.now() + 7 * 86400_000
+      });
+      return sendJson(
+        res,
+        200,
+        { ok: true, user: { id: u.id, username: u.username, name: u.name, role: u.role || 'INVESTOR' } },
+        { 'Set-Cookie': `${SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800` }
+      );
+    }
+
+    if (pathname === '/api/auth/logout' && req.method === 'POST') {
+      const user = getAuthenticatedUser(req);
+      if (user && user.role !== 'SUPERADMIN') {
+        const rec = authDb.users.find((x) => x.id === user.id);
+        if (rec) {
+          rec.lastHeartbeatAt = null;
+          saveAuthDb(authDb);
+        }
+      }
+      return sendJson(
+        res,
+        200,
+        { ok: true },
+        { 'Set-Cookie': `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0` }
+      );
+    }
+
+    // Heartbeat en tiempo real desde la Presentación (marca VISTO + EN VIVO AHORA + lámina)
+    if (pathname === '/api/auth/ping' && req.method === 'POST') {
+      const user = getAuthenticatedUser(req);
+      if (!user) return sendJson(res, 401, { ok: false, error: 'Sesión no válida o revocada' });
+      const payload = await readJsonBody(req);
+      if (user.role !== 'SUPERADMIN') {
+        const rec = authDb.users.find((x) => x.id === user.id);
+        if (rec) {
+          const nowIso = new Date().toISOString();
+          const firstTime = !rec.viewedPresentation;
+          rec.viewedPresentation = true;
+          if (!rec.firstViewedAt) rec.firstViewedAt = nowIso;
+          rec.lastViewedAt = nowIso;
+          rec.lastHeartbeatAt = nowIso;
+          if (payload.page) rec.currentPage = String(payload.page).slice(0, 80);
+          const sl = parseInt(payload.slide || 0, 10);
+          if (sl > 0) {
+            rec.currentSlide = sl;
+            if (sl > (rec.maxSlideSeen || 0)) rec.maxSlideSeen = sl;
+          }
+          if (payload.event === 'open') {
+            rec.viewCount = (rec.viewCount || 0) + 1;
+            addAuditLog(rec.username, rec.name, firstTime ? 'Abrió la Presentación por primera vez (VISTO)' : 'Volvió a abrir la Presentación');
+          } else {
+            saveAuthDb(authDb);
+          }
+        }
+      }
+      return sendJson(res, 200, { ok: true, role: user.role, name: user.name });
+    }
+
+    // --- PANEL SUPER USUARIO (/api/admin/*) ---
+    if (pathname.startsWith('/api/admin/')) {
+      const actor = getAuthenticatedUser(req);
+      if (!actor || actor.role !== 'SUPERADMIN') {
+        return sendJson(res, 403, { ok: false, error: 'Acceso restringido al Super Usuario.' });
+      }
+
+      if (pathname === '/api/admin/users' && req.method === 'GET') {
+        return sendJson(res, 200, {
+          ok: true,
+          superadmin: { username: authDb.superadmin.username, name: authDb.superadmin.name },
+          settings: authDb.settings,
+          users: authDb.users.map(serializeUserForAdmin),
+          logs: authDb.logs.slice(0, 40)
+        });
+      }
+
+      if (pathname === '/api/admin/users' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const name = String(body.name || '').trim();
+        const username = String(body.username || '').trim().toLowerCase().replace(/[^a-z0-9._-]/g, '');
+        const password = String(body.password || '').trim();
+        const expiryDays = parseInt(body.expiryDays || 0, 10);
+
+        if (!name || !username || password.length < 4) {
+          return sendJson(res, 400, { ok: false, error: 'Nombre, usuario y contraseña (mín. 4 caracteres) son obligatorios.' });
+        }
+        if (username === 'superadmin' || username === 'admin' || authDb.users.some((x) => x.username.toLowerCase() === username)) {
+          return sendJson(res, 409, { ok: false, error: `El usuario "${username}" ya existe.` });
+        }
+
+        const newUser = {
+          id: 'u_' + crypto.randomBytes(6).toString('hex'),
+          name,
+          username,
+          role: 'INVESTOR',
+          passwordHash: hashPassword(password),
+          tokenVersion: 1,
+          active: true,
+          createdAt: new Date().toISOString(),
+          expiresAt: expiryDays > 0 ? new Date(Date.now() + expiryDays * 86400_000).toISOString() : null,
+          canSeeDocs: body.canSeeDocs !== false,
+          canSeeVideo: body.canSeeVideo !== false,
+          viewedPresentation: false,
+          firstViewedAt: null,
+          lastViewedAt: null,
+          viewCount: 0,
+          accessCount: 0,
+          lastAccessAt: null,
+          lastHeartbeatAt: null,
+          currentPage: null,
+          currentSlide: null,
+          maxSlideSeen: 0
+        };
+        authDb.users.unshift(newUser);
+        addAuditLog('superadmin', authDb.superadmin.name, `Creó usuario @${username} (${name})`);
+        return sendJson(res, 201, { ok: true, user: serializeUserForAdmin(newUser) });
+      }
+
+      const userIdMatch = /^\/api\/admin\/users\/([a-zA-Z0-9_-]+)$/.exec(pathname);
+      if (userIdMatch) {
+        const targetId = userIdMatch[1];
+        const idx = authDb.users.findIndex((x) => x.id === targetId);
+        if (idx === -1) return sendJson(res, 404, { ok: false, error: 'Usuario no encontrado.' });
+        const target = authDb.users[idx];
+
+        if (req.method === 'PATCH') {
+          const body = await readJsonBody(req);
+          if (typeof body.active === 'boolean') {
+            target.active = body.active;
+            if (!body.active) {
+              target.tokenVersion = (target.tokenVersion || 1) + 1;
+              target.lastHeartbeatAt = null;
+            }
+            addAuditLog('superadmin', authDb.superadmin.name, `${body.active ? 'Activó' : 'Suspendió'} acceso a @${target.username}`);
+          }
+          if (typeof body.password === 'string' && body.password.trim().length >= 4) {
+            target.passwordHash = hashPassword(body.password.trim());
+            target.tokenVersion = (target.tokenVersion || 1) + 1;
+            addAuditLog('superadmin', authDb.superadmin.name, `Cambió clave de @${target.username}`);
+          }
+          if (typeof body.expiryDays === 'number') {
+            target.expiresAt = body.expiryDays > 0 ? new Date(Date.now() + body.expiryDays * 86400_000).toISOString() : null;
+          }
+          saveAuthDb(authDb);
+          return sendJson(res, 200, { ok: true, user: serializeUserForAdmin(target) });
+        }
+
+        if (req.method === 'DELETE') {
+          authDb.users.splice(idx, 1);
+          addAuditLog('superadmin', authDb.superadmin.name, `Eliminó usuario @${target.username}`);
+          return sendJson(res, 200, { ok: true });
+        }
+      }
+
+      if (pathname === '/api/admin/settings' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        if (typeof body.protectVideo === 'boolean') authDb.settings.protectVideo = body.protectVideo;
+        saveAuthDb(authDb);
+        return sendJson(res, 200, { ok: true, settings: authDb.settings });
+      }
+
+      if (pathname === '/api/admin/password' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        if (!verifyPassword(String(body.currentPassword || ''), authDb.superadmin.passwordHash)) {
+          return sendJson(res, 400, { ok: false, error: 'La contraseña actual no coincide.' });
+        }
+        const np = String(body.newPassword || '').trim();
+        if (np.length < 6) {
+          return sendJson(res, 400, { ok: false, error: 'La nueva contraseña debe tener al menos 6 caracteres.' });
+        }
+        authDb.superadmin.passwordHash = hashPassword(np);
+        addAuditLog('superadmin', authDb.superadmin.name, 'Actualizó la contraseña del Super Usuario');
+        return sendJson(res, 200, { ok: true });
+      }
+    }
+
+    // --- RESULTADOS OFICIALES EL ARREJUNTAO ---
     if (pathname === '/api/arrejuntao/results' && req.method === 'GET') {
       const dateParam = /^\d{4}-\d{2}-\d{2}$/.test(parsedUrl.searchParams.get('date') || '')
         ? parsedUrl.searchParams.get('date')
@@ -252,7 +713,7 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
-    // Sincronización Kiosco POS <-> App Móvil
+    // --- SINCRONIZACIÓN KIOSCO POS <-> APP MÓVIL ---
     if (pathname === '/api/sync' && req.method === 'GET') {
       return sendJson(res, 200, syncState);
     }
@@ -275,7 +736,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, syncState);
     }
 
-    // Semáforos y disponibilidad de combustible (24 Estados)
+    // --- SEMÁFOROS Y ESTACIONES (24 ESTADOS) ---
     if (pathname === '/api/stations' && req.method === 'GET') {
       return sendJson(res, 200, { overrides: syncState.stationOverrides, serverTime: nowHHMM() });
     }
@@ -298,12 +759,46 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, overrides: syncState.stationOverrides });
     }
 
-    // Rutas principales
+    // --- RUTAS PRINCIPALES ---
     if (pathname === '/' || pathname === '/index.html') {
       return serveStaticFile(req, res, KIOSK_FILE);
     }
     if (pathname === '/movil' || pathname === '/movil/' || pathname === '/app-movil' || pathname === '/app-movil/') {
       return serveStaticFile(req, res, MOBILE_FILE);
+    }
+    if (pathname === '/acceso' || pathname === '/login') {
+      return serveStaticFile(req, res, ACCESS_FILE);
+    }
+    if (pathname === '/admin-usuarios' || pathname === '/admin' || pathname === '/superadmin') {
+      return serveStaticFile(req, res, ADMIN_USERS_FILE);
+    }
+
+    // --- PROTECCIÓN SERVIDOR DE LA PRESENTACIÓN Y DOCUMENTOS ---
+    const guard = isProtectedPath(pathname);
+    if (guard) {
+      const user = getAuthenticatedUser(req);
+      const allowed =
+        user &&
+        (user.role === 'SUPERADMIN' ||
+          (guard === 'DOCS' && user.canSeeDocs !== false) ||
+          (guard === 'VIDEO' && user.canSeeVideo !== false));
+
+      if (!allowed) {
+        res.writeHead(302, { Location: `/acceso?next=${encodeURIComponent(req.url || pathname)}` });
+        return res.end();
+      }
+
+      // Registrar descarga/vista de PDF en auditoría
+      if (user.role !== 'SUPERADMIN' && pathname.toLowerCase().endsWith('.pdf')) {
+        const rec = authDb.users.find((x) => x.id === user.id);
+        if (rec) {
+          rec.viewedPresentation = true;
+          if (!rec.firstViewedAt) rec.firstViewedAt = new Date().toISOString();
+          rec.lastViewedAt = new Date().toISOString();
+          rec.lastHeartbeatAt = new Date().toISOString();
+          addAuditLog(rec.username, rec.name, `Abrió documento ${path.basename(pathname)}`);
+        }
+      }
     }
 
     // Archivos estáticos seguros dentro de demo/ y docs/
@@ -326,8 +821,8 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => {
   console.log(`[*siete] Servidor activo en http://${HOST}:${PORT}`);
-  console.log(`  Kiosco POS:     http://localhost:${PORT}/`);
-  console.log(`  App Movil:      http://localhost:${PORT}/movil`);
-  console.log(`  Video Oficial:  http://localhost:${PORT}/docs/Video_Explicativo_AsteriscoSiete.html`);
-  console.log(`  Inversionistas: http://localhost:${PORT}/docs/Presentacion_Inversionistas_AsteriscoSiete.html`);
+  console.log(`  Kiosco POS:        http://localhost:${PORT}/`);
+  console.log(`  App Movil:         http://localhost:${PORT}/movil`);
+  console.log(`  Panel SuperAdmin:  http://localhost:${PORT}/admin-usuarios`);
+  console.log(`  Acceso Privado:    http://localhost:${PORT}/acceso`);
 });

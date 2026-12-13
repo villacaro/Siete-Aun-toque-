@@ -1002,16 +1002,48 @@
     <button onclick="nextSlide()" class="px-3.5 py-1.5 rounded-full bg-[#4A148C] hover:bg-[#3B0F70] text-white font-extrabold text-xs cursor-pointer">Siguiente →</button>
     <button onclick="window.print()" class="px-3.5 py-1.5 rounded-full bg-[#E6D35C] text-[#2A0845] font-extrabold text-xs cursor-pointer">Imprimir / PDF</button>
     <button onclick="toggleFs()" class="px-3 py-1.5 rounded-full bg-[#2A0845] text-white font-bold text-xs cursor-pointer">⛶</button>
+    <a id="superadmin-btn" href="/admin-usuarios" class="hidden px-3 py-1.5 rounded-full bg-[#2A0845] text-[#E6D35C] font-extrabold text-xs no-underline">👑 Panel</a>
+    <button onclick="logoutViewer()" class="px-3 py-1.5 rounded-full bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs cursor-pointer">Salir</button>
   </div>
 
   <script>
     const slides = Array.from(document.querySelectorAll('.slide'));
     let idx = 0;
 
+    function sendPresencePing(evtType) {
+      fetch('/api/auth/ping', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          event: evtType || 'heartbeat',
+          page: 'Presentación Inversionistas',
+          slide: idx + 1,
+          totalSlides: slides.length
+        })
+      }).then(r => {
+        if (r.status === 401 || r.status === 403) {
+          window.location.replace('/acceso?next=' + encodeURIComponent(window.location.pathname));
+          return null;
+        }
+        return r.json();
+      }).then(d => {
+        if (d && d.role === 'SUPERADMIN') {
+          document.getElementById('superadmin-btn')?.classList.remove('hidden');
+        }
+      }).catch(() => {});
+    }
+
+    function logoutViewer() {
+      fetch('/api/auth/logout', { method: 'POST' }).finally(() => {
+        window.location.replace('/acceso');
+      });
+    }
+
     function showSlide(n) {
       idx = Math.max(0, Math.min(slides.length - 1, n));
       slides.forEach((s, i) => s.classList.toggle('active', i === idx));
       document.getElementById('slide-indicator').textContent = `${idx + 1} / ${slides.length}`;
+      sendPresencePing('slide');
     }
     function nextSlide() { showSlide(idx + 1); }
     function prevSlide() { showSlide(idx - 1); }
@@ -1026,6 +1058,9 @@
       if (e.key === 'Home') showSlide(0);
       if (e.key === 'End') showSlide(slides.length - 1);
     });
+
+    sendPresencePing('open');
+    setInterval(() => { if (!document.hidden) sendPresencePing('heartbeat'); }, 15000);
   </script>
 </body>
 </html>

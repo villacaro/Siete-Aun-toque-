@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>*siete — Acceso Privado a Presentación</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      margin: 0;
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      background: radial-gradient(circle at 85% 12%, rgba(142, 36, 170, 0.45) 0%, transparent 45%),
+                  radial-gradient(circle at 12% 90%, rgba(230, 211, 92, 0.14) 0%, transparent 42%),
+                  linear-gradient(155deg, #160524 0%, #2A0845 50%, #3E0F6E 100%);
+      color: #fff;
+      min-height: 100vh;
+    }
+    .font-editorial { font-family: 'Fraunces', Georgia, serif; }
+    .font-instrument { font-family: 'Instrument Serif', Georgia, serif; }
+    .glass {
+      background: rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+  </style>
+</head>
+<body class="flex items-center justify-center p-4">
+  <div class="w-full max-w-md space-y-5">
+    <!-- Marca -->
+    <div class="text-center space-y-2">
+      <div class="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-white/10 border border-[#E6D35C]/40 shadow-lg">
+        <svg viewBox="0 0 24 24" class="w-6 h-6" fill="none" stroke="#E6D35C" stroke-width="2.6" stroke-linecap="round">
+          <line x1="12" y1="3" x2="12" y2="21"/>
+          <line x1="4.2" y1="7.5" x2="19.8" y2="16.5"/>
+          <line x1="19.8" y1="7.5" x2="4.2" y2="16.5"/>
+        </svg>
+        <span class="font-editorial font-bold text-2xl text-[#E6D35C] leading-none">siete</span>
+      </div>
+      <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">
+        Sala Privada de <span class="font-instrument italic text-[#E6D35C] font-normal text-3xl sm:text-4xl">Inversionistas</span>
+      </h1>
+      <p class="text-xs sm:text-sm text-purple-200/85">
+        Ingresa tus credenciales autorizadas para ver la Presentación y Documentación confidencial de <strong>*siete</strong>.
+      </p>
+    </div>
+
+    <!-- Tarjeta de Login -->
+    <form id="login-form" class="glass rounded-[24px] p-6 sm:p-7 space-y-4 shadow-2xl">
+      <div id="err-box" class="hidden rounded-xl bg-red-500/20 border border-red-400/50 text-red-100 px-3.5 py-2.5 text-xs font-semibold"></div>
+
+      <div>
+        <label for="username" class="block text-[11px] font-bold uppercase tracking-wider text-purple-200 mb-1.5">Usuario</label>
+        <input id="username" name="username" type="text" autocomplete="username" required
+          placeholder="Ej: jperez"
+          class="w-full rounded-[14px] bg-white/10 border border-white/20 focus:border-[#E6D35C] focus:outline-none px-4 py-3 text-sm font-semibold text-white placeholder-purple-200/45" />
+      </div>
+
+      <div>
+        <label for="password" class="block text-[11px] font-bold uppercase tracking-wider text-purple-200 mb-1.5">Contraseña</label>
+        <div class="relative">
+          <input id="password" name="password" type="password" autocomplete="current-password" required
+            placeholder="••••••••"
+            class="w-full rounded-[14px] bg-white/10 border border-white/20 focus:border-[#E6D35C] focus:outline-none px-4 py-3 pr-12 text-sm font-semibold text-white placeholder-purple-200/45" />
+          <button type="button" onclick="togglePass()"
+            class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#E6D35C]/85 hover:text-[#E6D35C] cursor-pointer">Ver</button>
+        </div>
+      </div>
+
+      <button id="submit-btn" type="submit"
+        class="w-full py-3.5 rounded-[14px] bg-[#E6D35C] hover:bg-[#f0df73] text-[#2A0845] font-extrabold text-sm shadow-lg transition cursor-pointer">
+        Ingresar a la Presentación →
+      </button>
+
+      <div class="pt-2 border-t border-white/10 flex items-center justify-between text-[11px] text-purple-200/75">
+        <span>Acceso confidencial · Solo invitados</span>
+        <a href="/admin-usuarios" class="text-[#E6D35C] hover:underline font-bold">Panel Admin →</a>
+      </div>
+    </form>
+
+    <div class="text-center text-[11px] text-purple-200/60">
+      *siete (AsteriscoSiete) · Red Nacional de Kioscos POS &amp; App Móvil · Venezuela 2026
+    </div>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const nextUrl = params.get('next') || '/docs/Presentacion_Inversionistas_AsteriscoSiete.html';
+
+    function togglePass() {
+      const el = document.getElementById('password');
+      el.type = el.type === 'password' ? 'text' : 'password';
+    }
+
+    // Si ya tiene sesión válida, redirigir de inmediato
+    fetch('/api/auth/me', { cache: 'no-store' })
+      .then(r => r.json())
+      .then(d => {
+        if (d && d.authenticated) {
+          if (nextUrl.startsWith('/admin-usuarios') && d.user.role !== 'SUPERADMIN') return;
+          window.location.replace(nextUrl);
+        }
+      }).catch(() => {});
+
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById('err-box');
+      const btn = document.getElementById('submit-btn');
+      errBox.classList.add('hidden');
+      btn.disabled = true;
+      btn.textContent = 'Verificando credenciales...';
+
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username: document.getElementById('username').value.trim(),
+            password: document.getElementById('password').value
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          errBox.textContent = data.error || 'Usuario o contraseña incorrectos.';
+          errBox.classList.remove('hidden');
+          btn.disabled = false;
+          btn.textContent = 'Ingresar a la Presentación →';
+          return;
+        }
+        const dest = (data.user.role === 'SUPERADMIN' && params.get('next') === '/admin-usuarios')
+          ? '/admin-usuarios'
+          : (nextUrl.startsWith('/') ? nextUrl : '/docs/Presentacion_Inversionistas_AsteriscoSiete.html');
+        window.location.replace(dest);
+      } catch {
+        errBox.textContent = 'Error de conexión con el servidor. Intenta nuevamente.';
+        errBox.classList.remove('hidden');
+        btn.disabled = false;
+        btn.textContent = 'Ingresar a la Presentación →';
+      }
+    });
+  </script>
+</body>
+</html>
