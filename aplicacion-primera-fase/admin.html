@@ -173,6 +173,32 @@
         : `<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
     }
 
+    function toCents(v) {
+      return Math.round((Number(v) || 0) * 100);
+    }
+    function fromCents(c) {
+      return Number((c / 100).toFixed(2));
+    }
+    function round2(v) {
+      return fromCents(toCents(v));
+    }
+    function sumBs(arr, fn) {
+      return fromCents((arr || []).reduce((acc, item) => acc + toCents(fn(item)), 0));
+    }
+    function distributeExactCents(totalBs, count) {
+      const n = Math.max(1, count);
+      const totalCents = toCents(totalBs);
+      const base = Math.floor(totalCents / n);
+      let rem = totalCents - base * n;
+      const out = [];
+      for (let i = 0; i < n; i++) {
+        const c = base + (rem > 0 ? 1 : 0);
+        if (rem > 0) rem -= 1;
+        out.push(fromCents(c));
+      }
+      return out;
+    }
+
     function fmtNum(v) {
       return Number(v || 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
@@ -265,50 +291,60 @@
     function buildClientStats() {
       const map = new Map();
       state.clients.forEach(c => {
-        const key = (c.name || c.email || 'Cliente').toLowerCase();
+        const key = (c.name || c.email || 'Cliente').trim().toLowerCase();
         map.set(key, {
           name: c.name || c.email,
           ci: c.ci || 'N/D',
           phone: c.phone || '',
           tickets: 0,
-          ingresosBs: 0,
-          ventaBs: 0,
-          premiosBs: 0,
-          commBs: 0,
-          egresosBs: 0,
-          operadorBs: 0
+          apuestas: 0,
+          ingresosCents: 0,
+          ventaCents: 0,
+          premiosCents: 0,
+          commCents: 0,
+          egresosCents: 0
         });
       });
 
       getFilteredOrders().forEach(o => {
-        const key = (o.customerName || 'Usuario *siete').toLowerCase();
+        if (o.status === 'RECHAZADO') return;
+        const key = (o.customerName || 'Usuario *siete').trim().toLowerCase();
         if (!map.has(key)) {
           map.set(key, {
             name: o.customerName || 'Usuario *siete',
             ci: 'N/D',
             phone: o.customerPhone || '',
-            tickets: 0, ingresosBs: 0, ventaBs: 0, premiosBs: 0, commBs: 0, egresosBs: 0, operadorBs: 0
+            tickets: 0, apuestas: 0, ingresosCents: 0, ventaCents: 0, premiosCents: 0, commCents: 0, egresosCents: 0
           });
         }
         const rec = map.get(key);
+        const plays = getOrderPlays(o);
         rec.tickets += 1;
-        if (o.status !== 'RECHAZADO') {
-          rec.ventaBs += Number(o.amountBs || 0);
-        }
+        rec.apuestas += plays.length;
+        rec.ventaCents += toCents(getOrderTotalBs(o));
       });
 
       getFilteredMovements().forEach(m => {
-        const key = (m.holder || 'Operación interna').toLowerCase();
+        const key = (m.holder || 'Operación interna').trim().toLowerCase();
         if (!map.has(key)) return;
         const rec = map.get(key);
-        if (m.type === 'INGRESO') rec.ingresosBs += Number(m.grossBs || 0);
-        else rec.egresosBs += Number(m.grossBs || 0);
-        rec.commBs += Number(m.commBs || 0);
+        if (m.type === 'INGRESO') rec.ingresosCents += toCents(m.grossBs);
+        else rec.egresosCents += toCents(m.grossBs);
+        rec.commCents += toCents(m.commBs);
       });
 
       const list = Array.from(map.values()).map(r => ({
-        ...r,
-        operadorBs: Number((r.ventaBs - r.premiosBs - r.commBs).toFixed(2))
+        name: r.name,
+        ci: r.ci,
+        phone: r.phone,
+        tickets: r.tickets,
+        apuestas: r.apuestas,
+        ingresosBs: fromCents(r.ingresosCents),
+        ventaBs: fromCents(r.ventaCents),
+        premiosBs: fromCents(r.premiosCents),
+        commBs: fromCents(r.commCents),
+        egresosBs: fromCents(r.egresosCents),
+        operadorBs: fromCents(r.ventaCents - r.premiosCents - r.commCents)
       }));
       const q = state.searchQuery.trim().toLowerCase();
       return q ? list.filter(r => `${r.name} ${r.ci} ${r.phone}`.toLowerCase().includes(q)) : list;
@@ -538,13 +574,90 @@
     }
 
     function getOrderPlays(o) {
-      if (Array.isArray(o.plays) && o.plays.length) return o.plays;
-      const nums = String(o.detail || '').match(/#?\d{1,5}/g) || [];
-      if (nums.length > 1) {
-        const each = Number((Number(o.amountBs || 0) / nums.length).toFixed(2));
-        return nums.map(n => ({ number: n.replace('#', ''), game: o.modeLabel || o.category, amountBs: each }));
+      // 1. Si el ticket ya guarda su desglose exacto de jugadas, usarlo directamente
+      if (Array.isArray(o.plays) && o.plays.length) {
+        return o.plays.map(p => ({
+          number: String(p.number ?? '').trim() || '—',
+          game: String(p.game || o.modeLabel || o.category),
+          amountBs: round2(p.amountBs)
+        }));
       }
-      return [{ number: nums[0]?.replace('#', '') || o.id, game: o.modeLabel || o.title || o.category, amountBs: Number(o.amountBs || 0) }];
+
+      const totalBs = round2(o.amountBs);
+
+      // 2. Recargas / TV / Servicios: siempre es 1 sola operación (NO dividir el número de teléfono)
+      if (o.category && o.category !== 'EL ARREJUNTAO') {
+        return [{
+          number: String(o.detail || o.id).replace(/^Telf\/Cta\s*/i, '').trim(),
+          game: o.modeLabel || o.title || o.category,
+          amountBs: totalBs
+        }];
+      }
+
+      // 3. Tickets antiguos de EL ARREJUNTAO (sin array plays[]): extraer SOLO la parte de jugada antes de " · "
+      const raw = String(o.playValue || o.detail || '').trim();
+      const playSegment = raw.split(/\s+·\s+/)[0].trim();
+      const gameBase = o.modeLabel || o.category || 'EL ARREJUNTAO';
+
+      // Caso Animalitos: "#05 León + #12 Caballo"
+      if (/#\d{1,2}\b/.test(playSegment)) {
+        const parts = playSegment.split('+').map(s => s.trim()).filter(Boolean);
+        const animals = parts.map(part => {
+          const m = part.match(/#(\d{1,2})\s*(.*)/);
+          return m ? { num: `#${m[1]}`, name: m[2]?.trim() ? `Animalito · ${m[2].trim()}` : 'Animalito' } : null;
+        }).filter(Boolean);
+        if (animals.length > 0) {
+          const amounts = distributeExactCents(totalBs, animals.length);
+          return animals.map((a, idx) => ({ number: a.num, game: a.name, amountBs: amounts[idx] }));
+        }
+      }
+
+      // Caso Numérico: "Terminal A (Permuta): 25, 52" o "Triple A·B: 742"
+      const colonIdx = playSegment.indexOf(':');
+      if (colonIdx >= 0) {
+        const labelPart = playSegment.slice(0, colonIdx).trim() || gameBase;
+        const valPart = playSegment.slice(colonIdx + 1).replace(/\(\d+\s*núm\.?\)/gi, '').trim();
+        let nums = [];
+        const rangeMatch = valPart.match(/^(\d{2,5})\.\.(\d{2,5})$/);
+        if (rangeMatch) {
+          const a = parseInt(rangeMatch[1], 10);
+          const b = parseInt(rangeMatch[2], 10);
+          const len = rangeMatch[1].length;
+          for (let n = a; n <= Math.min(b, a + 49); n++) nums.push(String(n).padStart(len, '0'));
+        } else {
+          nums = valPart.split(',').map(s => s.trim()).filter(s => /^\d{1,5}$/.test(s));
+        }
+
+        // Detectar múltiples posiciones tipo "Triple A·B" o "Terminal A·B·C"
+        const posMatch = labelPart.match(/^(Triple|Terminal)\s+([ABC](?:·[ABC])+)(.*)$/i);
+        const rows = [];
+        if (nums.length > 0) {
+          if (posMatch) {
+            const positions = posMatch[2].split('·');
+            positions.forEach(pos => {
+              nums.forEach(num => rows.push({ number: num, game: `${posMatch[1]} ${pos}${posMatch[3] || ''}` }));
+            });
+          } else {
+            nums.forEach(num => rows.push({ number: num, game: labelPart }));
+          }
+          const amounts = distributeExactCents(totalBs, rows.length);
+          return rows.map((r, idx) => ({ ...r, amountBs: amounts[idx] }));
+        }
+      }
+
+      return [{
+        number: playSegment || o.id,
+        game: gameBase,
+        amountBs: totalBs
+      }];
+    }
+
+    function getOrderTotalBs(o) {
+      const plays = getOrderPlays(o);
+      if (Array.isArray(o.plays) && o.plays.length) {
+        return sumBs(plays, p => p.amountBs);
+      }
+      return round2(o.amountBs);
     }
 
     function openDrillDown(type, value) {
@@ -561,17 +674,17 @@
     function renderMonitorTab() {
       const orders = getFilteredOrders().filter(o => o.status !== 'RECHAZADO');
       const movs = getFilteredMovements();
-      const totalVenta = orders.reduce((a, o) => a + Number(o.amountBs || 0), 0);
+      const totalVenta = sumBs(orders, o => getOrderTotalBs(o));
       const totalApuestas = orders.reduce((a, o) => a + getOrderPlays(o).length, 0);
-      const totalIngresos = movs.filter(m => m.type === 'INGRESO').reduce((a, m) => a + Number(m.grossBs || 0), 0);
-      const totalComm = movs.reduce((a, m) => a + Number(m.commBs || 0), 0);
-      const activeClients = new Set(orders.map(o => (o.customerName || '').toLowerCase())).size;
+      const totalIngresos = sumBs(movs.filter(m => m.type === 'INGRESO'), m => m.grossBs);
+      const totalComm = sumBs(movs, m => m.commBs);
+      const activeClients = new Set(orders.map(o => (o.customerName || '').trim().toLowerCase())).size;
 
       // NIVEL 2: VISTA DRILL-DOWN DE TICKETS (AL TOCAR CLIENTE, JUEGO, BANCO O NÚMERO)
       if (state.drillFilter) {
         const df = state.drillFilter;
         const matchingOrders = orders.filter(o => {
-          if (df.type === 'CLIENTE') return (o.customerName || 'Usuario *siete').toLowerCase() === df.value.toLowerCase();
+          if (df.type === 'CLIENTE') return (o.customerName || 'Usuario *siete').trim().toLowerCase() === df.value.trim().toLowerCase();
           if (df.type === 'JUEGO') return (o.modeLabel || o.category) === df.value;
           if (df.type === 'BANCO') return (o.method || 'Pago Móvil') === df.value;
           if (df.type === 'NUMERO') {
@@ -579,18 +692,16 @@
           }
           return true;
         });
-        const drillVenta = matchingOrders.reduce((a, o) => {
+        const drillRowStats = matchingOrders.map(o => {
+          const allPlays = getOrderPlays(o);
           if (df.type === 'NUMERO') {
-            return a + getOrderPlays(o).filter(p => String(p.number).replace(/^#/, '').padStart(2, '0') === df.value || String(p.number).replace(/^#/, '') === df.value).reduce((x, p) => x + Number(p.amountBs || 0), 0);
+            const matched = allPlays.filter(p => String(p.number).replace(/^#/, '').padStart(2, '0') === df.value || String(p.number).replace(/^#/, '') === df.value);
+            return { o, playsCount: matched.length, amountBs: sumBs(matched, p => p.amountBs) };
           }
-          return a + Number(o.amountBs || 0);
-        }, 0);
-        const drillPlays = matchingOrders.reduce((a, o) => {
-          if (df.type === 'NUMERO') {
-            return a + getOrderPlays(o).filter(p => String(p.number).replace(/^#/, '').padStart(2, '0') === df.value || String(p.number).replace(/^#/, '') === df.value).length;
-          }
-          return a + getOrderPlays(o).length;
-        }, 0);
+          return { o, playsCount: allPlays.length, amountBs: getOrderTotalBs(o) };
+        });
+        const drillVenta = sumBs(drillRowStats, r => r.amountBs);
+        const drillPlays = drillRowStats.reduce((a, r) => a + r.playsCount, 0);
         const labelPrefix = df.type === 'NUMERO' ? 'Número' : df.type === 'JUEGO' ? 'Juego' : df.type === 'BANCO' ? 'Banco' : 'Cliente';
 
         return `
@@ -635,10 +746,9 @@
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-[#F2F0F7]">
-                  ${matchingOrders.length === 0 ? `
+                  ${drillRowStats.length === 0 ? `
                     <tr><td colspan="7" class="py-8 text-center text-[#6E6A7C]">No hay tickets registrados para esta selección.</td></tr>
-                  ` : matchingOrders.map(o => {
-                    const plays = getOrderPlays(o);
+                  ` : drillRowStats.map(({ o, playsCount, amountBs }) => {
                     const stPill = o.status === 'APROBADO'
                       ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                       : o.status === 'RECHAZADO'
@@ -652,12 +762,21 @@
                         <td class="py-3.5 px-4 text-[#181326] tabular-nums">${new Date(o.createdAt).toLocaleDateString('es-VE', { day:'2-digit', month:'short', year:'numeric' })}</td>
                         <td class="py-3.5 px-4 font-bold text-[#181326]">${o.customerName}</td>
                         <td class="py-3.5 px-4 text-[#6E6A7C]">${o.method}${o.ref ? ' · #' + o.ref : ''}</td>
-                        <td class="py-3.5 px-4 text-right font-bold tabular-nums">${plays.length}</td>
-                        <td class="py-3.5 px-4 text-right font-extrabold tabular-nums">${fmtMoney(o.amountBs)}</td>
+                        <td class="py-3.5 px-4 text-right font-bold tabular-nums">${playsCount}</td>
+                        <td class="py-3.5 px-4 text-right font-extrabold tabular-nums">${fmtMoney(amountBs)}</td>
                       </tr>
                     `;
                   }).join('')}
                 </tbody>
+                ${drillRowStats.length > 0 ? `
+                  <tfoot>
+                    <tr class="border-t-2 border-[#ECEAF2] bg-[#FAF9FD] font-extrabold tabular-nums">
+                      <td class="py-3 px-4" colspan="5">Total (${drillRowStats.length} ${drillRowStats.length === 1 ? 'ticket' : 'tickets'})</td>
+                      <td class="py-3 px-4 text-right">${drillPlays}</td>
+                      <td class="py-3 px-4 text-right text-[#5B21B6]">${fmtMoney(drillVenta)}</td>
+                    </tr>
+                  </tfoot>
+                ` : ''}
               </table>
             </div>
           </div>
@@ -666,15 +785,17 @@
 
       let groupHtml = '';
       if (state.monitorGroupBy === 'MAPA') {
-        const salesByVal = new Map();
+        const salesByValCents = new Map();
         orders.forEach(o => {
           getOrderPlays(o).forEach(p => {
             const clean = String(p.number || '').replace(/^#/, '');
             if (!clean) return;
             const k = clean.length === 1 ? clean.padStart(2, '0') : clean;
-            salesByVal.set(k, (salesByVal.get(k) || 0) + Number(p.amountBs || 0));
+            salesByValCents.set(k, (salesByValCents.get(k) || 0) + toCents(p.amountBs));
           });
         });
+        const salesByVal = new Map();
+        salesByValCents.forEach((cents, k) => salesByVal.set(k, fromCents(cents)));
         const baseCells = [];
         for (let i = 0; i <= 75; i++) {
           const code = String(i).padStart(2, '0');
@@ -722,23 +843,27 @@
       } else {
         const grouped = new Map();
         orders.forEach(o => {
-          const key = state.monitorGroupBy === 'JUEGO'
+          const displayKey = state.monitorGroupBy === 'JUEGO'
             ? (o.modeLabel || o.category)
             : state.monitorGroupBy === 'BANCO'
               ? (o.method || 'Pago Móvil')
               : (o.customerName || 'Usuario *siete');
-          if (!grouped.has(key)) grouped.set(key, { key, tickets: 0, apuestas: 0, venta: 0, premios: 0 });
-          const g = grouped.get(key);
+          const normKey = state.monitorGroupBy === 'CLIENTE' ? displayKey.trim().toLowerCase() : displayKey;
+          if (!grouped.has(normKey)) grouped.set(normKey, { key: displayKey, tickets: 0, apuestas: 0, ventaCents: 0, premiosCents: 0 });
+          const g = grouped.get(normKey);
           g.tickets += 1;
           g.apuestas += getOrderPlays(o).length;
-          g.venta += Number(o.amountBs || 0);
+          g.ventaCents += toCents(getOrderTotalBs(o));
         });
         if (state.monitorGroupBy === 'CLIENTE') {
           state.clients.forEach(c => {
-            if (!grouped.has(c.name)) grouped.set(c.name, { key: c.name, tickets: 0, apuestas: 0, venta: 0, premios: 0 });
+            const normKey = (c.name || '').trim().toLowerCase();
+            if (normKey && !grouped.has(normKey)) grouped.set(normKey, { key: c.name, tickets: 0, apuestas: 0, ventaCents: 0, premiosCents: 0 });
           });
         }
-        const rows = Array.from(grouped.values()).sort((a, b) => b.venta - a.venta);
+        const rows = Array.from(grouped.values())
+          .map(r => ({ ...r, venta: fromCents(r.ventaCents), premios: fromCents(r.premiosCents) }))
+          .sort((a, b) => b.ventaCents - a.ventaCents);
         const colName = state.monitorGroupBy === 'JUEGO' ? 'Juego / Modalidad' : state.monitorGroupBy === 'BANCO' ? 'Banco / Canal' : 'Cliente';
 
         groupHtml = `
@@ -760,7 +885,7 @@
                 ` : rows.map(r => `
                   <tr onclick="openDrillDown('${state.monitorGroupBy}', '${r.key.replace(/'/g, "\\'")}')" class="hover:bg-[#FAF8FE] cursor-pointer transition">
                     <td class="py-3 px-4 font-bold text-[#6D28D9] hover:underline">${r.key}</td>
-                    <td class="py-3 px-4"><span class="px-2.5 py-1 rounded-full bg-[#F3F1F8] text-[#4C1D95] text-[11px] font-bold">${r.tickets > 0 ? `${r.tickets} jug. activas` : 'Sin jugadas'}</span></td>
+                    <td class="py-3 px-4"><span class="px-2.5 py-1 rounded-full bg-[#F3F1F8] text-[#4C1D95] text-[11px] font-bold">${r.apuestas > 0 ? `${r.apuestas} ${r.apuestas === 1 ? 'jugada' : 'jugadas'}` : 'Sin jugadas'}</span></td>
                     <td class="py-3 px-4 text-right font-bold tabular-nums">${r.tickets}</td>
                     <td class="py-3 px-4 text-right font-bold tabular-nums">${r.apuestas}</td>
                     <td class="py-3 px-4 text-right font-extrabold tabular-nums">${fmtMoney(r.venta)}</td>
@@ -847,10 +972,10 @@
 
     function renderTreasuryTab() {
       const movs = getFilteredMovements();
-      const ing = movs.filter(m => m.type === 'INGRESO').reduce((a, m) => a + Number(m.grossBs || 0), 0);
-      const egr = movs.filter(m => m.type === 'EGRESO').reduce((a, m) => a + Number(m.grossBs || 0), 0);
-      const comm = movs.reduce((a, m) => a + Number(m.commBs || 0), 0);
-      const net = ing - egr - comm;
+      const ing = sumBs(movs.filter(m => m.type === 'INGRESO'), m => m.grossBs);
+      const egr = sumBs(movs.filter(m => m.type === 'EGRESO'), m => m.grossBs);
+      const comm = sumBs(movs, m => m.commBs);
+      const net = fromCents(toCents(ing) - toCents(egr) - toCents(comm));
       const tf = state.treasuryForm;
       const grossPreview = Number(tf.grossBs || 0);
       const commPctEff = tf.channel.includes('Transferencia') ? 0 : Number(tf.commPct || 0);
@@ -1017,12 +1142,12 @@
 
     function renderClientsTab() {
       const rows = buildClientStats();
-      const totIng = rows.reduce((a, r) => a + r.ingresosBs, 0);
-      const totVen = rows.reduce((a, r) => a + r.ventaBs, 0);
-      const totPre = rows.reduce((a, r) => a + r.premiosBs, 0);
-      const totCom = rows.reduce((a, r) => a + r.commBs, 0);
-      const totEgr = rows.reduce((a, r) => a + r.egresosBs, 0);
-      const totOpe = rows.reduce((a, r) => a + r.operadorBs, 0);
+      const totIng = sumBs(rows, r => r.ingresosBs);
+      const totVen = sumBs(rows, r => r.ventaBs);
+      const totPre = sumBs(rows, r => r.premiosBs);
+      const totCom = sumBs(rows, r => r.commBs);
+      const totEgr = sumBs(rows, r => r.egresosBs);
+      const totOpe = sumBs(rows, r => r.operadorBs);
 
       return `
         <div class="space-y-4">
@@ -1064,7 +1189,7 @@
                       <div class="text-[11px] text-[#6E6A7C]">${r.ci} ${r.phone ? '· ' + r.phone : ''}</div>
                     </td>
                     <td class="py-3 px-4">
-                      <span class="px-2.5 py-1 rounded-full bg-[#F3F1F8] text-[#4C1D95] text-[11px] font-bold">${r.tickets > 0 ? `${r.tickets} jugadas` : 'Sin jugadas'}</span>
+                      <span class="px-2.5 py-1 rounded-full bg-[#F3F1F8] text-[#4C1D95] text-[11px] font-bold">${r.apuestas > 0 ? `${r.tickets} tk · ${r.apuestas} jug.` : 'Sin jugadas'}</span>
                     </td>
                     <td class="py-3 px-4 text-right tabular-nums">${fmtMoney(r.ingresosBs)}</td>
                     <td class="py-3 px-4 text-right font-bold tabular-nums">${fmtMoney(r.ventaBs)}</td>
@@ -1263,7 +1388,8 @@
                         </button>
                       ` : ''}
                       <div class="text-right tabular-nums">
-                        <div class="text-base font-extrabold text-[#5B21B6]">Bs ${fmtNum(o.amountBs)}</div>
+                        <div class="text-base font-extrabold text-[#5B21B6]">Bs ${fmtNum(getOrderTotalBs(o))}</div>
+                        <div class="text-[11px] font-bold text-[#181326]">${getOrderPlays(o).length} ${getOrderPlays(o).length === 1 ? 'jugada' : 'jugadas'}</div>
                         ${o.prizeBs > 0 ? `<div class="text-[11px] text-[#6E6A7C]">Premio Bs ${fmtNum(o.prizeBs)}</div>` : ''}
                       </div>
                       <div class="flex gap-1.5">
@@ -1469,6 +1595,9 @@
       const o = state.orders.find(x => x.id === state.selectedTicketId);
       if (!o) return '';
       const plays = getOrderPlays(o);
+      const playsSumBs = sumBs(plays, p => p.amountBs);
+      const declaredBs = round2(o.amountBs);
+      const hasDiff = toCents(playsSumBs) !== toCents(declaredBs);
       const stPill = o.status === 'APROBADO'
         ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
         : o.status === 'RECHAZADO'
@@ -1495,14 +1624,20 @@
 
               <div class="grid grid-cols-2 gap-3">
                 <div class="rounded-2xl bg-[#FAFAFC] border border-[#ECEAF2] p-3.5">
-                  <div class="text-[11px] font-semibold text-[#6E6A7C]">Monto total</div>
-                  <div class="text-lg font-extrabold text-[#181326] tabular-nums mt-0.5">${fmtMoney(o.amountBs)}</div>
+                  <div class="text-[11px] font-semibold text-[#6E6A7C]">Monto total exacto</div>
+                  <div class="text-lg font-extrabold text-[#181326] tabular-nums mt-0.5">${fmtMoney(playsSumBs)}</div>
                 </div>
                 <div class="rounded-2xl bg-[#FAFAFC] border border-[#ECEAF2] p-3.5">
                   <div class="text-[11px] font-semibold text-[#6E6A7C]">Jugadas</div>
                   <div class="text-lg font-extrabold text-[#181326] tabular-nums mt-0.5">${plays.length}</div>
                 </div>
               </div>
+
+              ${hasDiff ? `
+                <div class="rounded-xl px-3 py-2 bg-amber-50 border border-amber-300 text-amber-900 text-xs font-bold">
+                  ⚠️ Atención: Suma de jugadas (${fmtMoney(playsSumBs)}) difiere del monto registrado (${fmtMoney(declaredBs)}). Verifica el monto real en el recibo bancario antes de aprobar.
+                </div>
+              ` : ''}
 
               <div class="grid grid-cols-2 gap-3 text-xs pt-1">
                 <div>
@@ -1538,7 +1673,10 @@
               `}
 
               <div class="space-y-2">
-                <div class="text-sm font-extrabold text-[#181326]">Jugadas</div>
+                <div class="flex items-center justify-between">
+                  <div class="text-sm font-extrabold text-[#181326]">Jugadas (${plays.length})</div>
+                  <div class="text-[11px] font-bold text-[#5B21B6] tabular-nums">Suma exacta: ${fmtMoney(playsSumBs)}</div>
+                </div>
                 <div class="rounded-2xl border border-[#ECEAF2] overflow-hidden">
                   <table class="w-full text-left border-collapse text-xs">
                     <thead>
@@ -1557,6 +1695,12 @@
                         </tr>
                       `).join('')}
                     </tbody>
+                    <tfoot>
+                      <tr class="bg-[#FAF8FE] border-t-2 border-[#ECEAF2] font-extrabold text-[#181326]">
+                        <td class="py-2.5 px-3" colspan="2">Total exacto (${plays.length} ${plays.length === 1 ? 'jugada' : 'jugadas'})</td>
+                        <td class="py-2.5 px-3 text-right tabular-nums text-[#5B21B6]">${fmtMoney(playsSumBs)}</td>
+                      </tr>
+                    </tfoot>
                   </table>
                 </div>
               </div>

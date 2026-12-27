@@ -1062,6 +1062,19 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 409, { ok: false, blocked: true, error: fraud.blockReason, fraudCheck: fraud });
       }
 
+      const round2 = (n) => Number((Math.round((Number(n) || 0) * 100) / 100).toFixed(2));
+      const cleanPlays = Array.isArray(payload.plays)
+        ? payload.plays.slice(0, 120).map((p) => ({
+            number: String(p.number ?? '').trim(),
+            game: String(p.game ?? '').trim(),
+            amountBs: round2(p.amountBs)
+          }))
+        : [];
+      const playsSumCents = cleanPlays.reduce((acc, p) => acc + Math.round(p.amountBs * 100), 0);
+      const exactAmountBs = cleanPlays.length > 0 && playsSumCents > 0
+        ? Number((playsSumCents / 100).toFixed(2))
+        : round2(payload.amountBs);
+
       const id = String(payload.id || payload.folio || `ORD-${Date.now()}`);
       const order = {
         id,
@@ -1071,17 +1084,11 @@ const server = http.createServer(async (req, res) => {
         title: String(payload.title || 'Operación *siete v1.0'),
         detail: String(payload.playSummary || payload.detail || ''),
         playValue: String(payload.playSummary || payload.detail || ''),
-        plays: Array.isArray(payload.plays)
-          ? payload.plays.slice(0, 120).map((p) => ({
-              number: String(p.number ?? ''),
-              game: String(p.game ?? ''),
-              amountBs: Number(p.amountBs || 0)
-            }))
-          : [],
-        totalPlays: Number(payload.totalPlays || (Array.isArray(payload.plays) ? payload.plays.length : 1)) || 1,
-        unitBs: Number(payload.unitBs || payload.amountBs || 0),
-        amountBs: Number(payload.amountBs || 0),
-        prizeBs: Number(payload.prizeBs || 0),
+        plays: cleanPlays,
+        totalPlays: cleanPlays.length || Number(payload.totalPlays || 1) || 1,
+        unitBs: round2(payload.unitBs || (cleanPlays.length ? cleanPlays[0].amountBs : exactAmountBs)),
+        amountBs: exactAmountBs,
+        prizeBs: round2(payload.prizeBs),
         method: String(payload.method || 'Pago Móvil'),
         ref: fraud.cleanRef || String(payload.ref || ''),
         senderBank: String(payload.senderBank || ''),

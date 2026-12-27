@@ -1039,12 +1039,16 @@
 
       const buildPlaysArray = () => {
         if (!isLot) {
-          return [{ number: state.rechargeAccount, game: `Recarga ${state.rechargeProvider}`, amountBs: flow.amountBs }];
+          return [{ number: state.rechargeAccount, game: `Recarga ${state.rechargeProvider}`, amountBs: Number((Math.round(flow.amountBs * 100) / 100).toFixed(2)) }];
         }
+        if (Array.isArray(flow.payload?.plays) && flow.payload.plays.length) {
+          return flow.payload.plays;
+        }
+        const unit = Number((Math.round((st.unitBs || 0) * 100) / 100).toFixed(2));
         if (state.arrejuntaoMode === 'ANIMALITOS') {
           return state.selectedAnimals.map(c => {
             const a = ANIMALITOS.find(x => x.code === c);
-            return { number: `#${c}`, game: a ? `Animalito · ${a.name}` : `Animalito #${c}`, amountBs: st.unitBs };
+            return { number: `#${c}`, game: a ? `Animalito · ${a.name}` : `Animalito #${c}`, amountBs: unit };
           });
         }
         const cfg = getNumericPlayConfig(state.arrejuntaoMode);
@@ -1053,17 +1057,19 @@
         if (cfg && cfg.hasPos) {
           (st.positions || ['A']).forEach(pos => {
             (st.numbers || []).forEach(num => {
-              list.push({ number: num, game: `${cfg.baseName} ${pos}`, amountBs: st.unitBs });
+              list.push({ number: num, game: `${cfg.baseName} ${pos}`, amountBs: unit });
             });
           });
         } else {
           (st.numbers || []).forEach(num => {
-            list.push({ number: num, game: z ? `${cfg.baseName} (${z})` : (cfg ? cfg.baseName : st.label), amountBs: st.unitBs });
+            list.push({ number: num, game: z ? `${cfg.baseName} (${z})` : (cfg ? cfg.baseName : st.label), amountBs: unit });
           });
         }
         return list;
       };
       const playsBreakdown = buildPlaysArray();
+      const exactTotalBs = Number((playsBreakdown.reduce((acc, p) => acc + Math.round((Number(p.amountBs) || 0) * 100), 0) / 100).toFixed(2));
+      flow.amountBs = exactTotalBs;
 
       try {
         const res = await fetch('/api/v1/orders', {
@@ -1299,7 +1305,8 @@
     }
 
     function getArrejuntaoStats() {
-      const unitBs = Number(state.betAmountBs || 0);
+      const unitCents = Math.round((Number(state.betAmountBs) || 0) * 100);
+      const unitBs = Number((unitCents / 100).toFixed(2));
       const m = state.arrejuntaoMode;
       const cfg = getNumericPlayConfig(m);
       if (cfg) {
@@ -1307,10 +1314,21 @@
         const ptLabels = { DIRECTA: 'Directa', PERMUTA: 'Permuta', SERIE: 'Serie', CORRIDA: 'Corrida' };
         const nums = expandNumbersForPlay(state[cfg.field], cfg.len, pt, state.corridaEnd);
         const positions = cfg.hasPos ? (state.arrejuntaoPositions.length ? state.arrejuntaoPositions : ['A']) : [];
-        const posCount = cfg.hasPos ? positions.length : 1;
-        const totalPlays = Math.max(1, nums.length * posCount);
-        const totalBs = Number((unitBs * totalPlays).toFixed(2));
         const z = cfg.hasSign ? (ZODIAC_MAP[state.tripleSignoAbbrev] || { name: state.tripleSignoAbbrev }) : null;
+        const plays = [];
+        if (cfg.hasPos) {
+          positions.forEach(pos => {
+            nums.forEach(num => {
+              plays.push({ number: num, game: `${cfg.baseName} ${pos}`, amountBs: unitBs });
+            });
+          });
+        } else {
+          nums.forEach(num => {
+            plays.push({ number: num, game: z ? `${cfg.baseName} (${z.name})` : cfg.baseName, amountBs: unitBs });
+          });
+        }
+        const totalPlays = plays.length;
+        const totalBs = Number(((unitCents * totalPlays) / 100).toFixed(2));
         const posTxt = cfg.hasPos ? ` ${positions.join('·')}` : '';
         const ptTxt = pt !== 'DIRECTA' ? ` (${ptLabels[pt]})` : '';
         const numsPreview = nums.length <= 6
@@ -1324,15 +1342,20 @@
           playType: ptLabels[pt],
           positions,
           numbers: nums,
+          plays,
           totalPlays,
           unitBs,
           totalBs,
-          prizeBs: unitBs * cfg.mult,
+          prizeBs: Number(((unitCents * cfg.mult) / 100).toFixed(2)),
           summary
         };
       }
-      const count = Math.max(1, state.selectedAnimals.length);
-      const totalBs = Number((unitBs * count).toFixed(2));
+      const plays = state.selectedAnimals.map(c => {
+        const a = ANIMALITOS.find(x => x.code === c);
+        return { number: `#${c}`, game: a ? `Animalito · ${a.name}` : `Animalito #${c}`, amountBs: unitBs };
+      });
+      const count = plays.length;
+      const totalBs = Number(((unitCents * count) / 100).toFixed(2));
       const summary = state.selectedAnimals.map(c => {
         const a = ANIMALITOS.find(x => x.code === c);
         return a ? `#${a.code} ${a.name}` : c;
@@ -1340,14 +1363,15 @@
       return {
         mult: 40,
         rateText: '40 x 1',
-        label: `Animalito (${state.selectedAnimals.length})`,
+        label: `Animalito (${count})`,
         playType: 'Directa',
         positions: [],
         numbers: [...state.selectedAnimals],
+        plays,
         totalPlays: count,
         unitBs,
         totalBs,
-        prizeBs: unitBs * 40,
+        prizeBs: Number(((unitCents * 40) / 100).toFixed(2)),
         summary: summary || 'Elige animalitos'
       };
     }
@@ -1355,6 +1379,7 @@
     function finalizeArrejuntaoRecord(bs, methodLabel, ref, screenshotDataUrl = null, presetId = null, alreadyPosted = false) {
       const st = getArrejuntaoStats();
       const nowTime = new Date().toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' });
+      const exactTotalBs = Number((st.plays.reduce((acc, p) => acc + Math.round((Number(p.amountBs) || 0) * 100), 0) / 100).toFixed(2)) || bs;
       const t = {
         id: presetId || `ARJ-${Math.floor(100000 + Math.random() * 899999)}`,
         type: 'LOTTERY',
@@ -1366,13 +1391,14 @@
         unitBs: st.unitBs,
         rateText: st.rateText,
         playSummary: st.summary,
+        plays: st.plays,
         numbersList: st.numbers || [],
         animals: state.arrejuntaoMode === 'ANIMALITOS' ? [...state.selectedAnimals] : [],
         title: `EL ARREJUNTAO (${state.drawHour})`,
         detail: `${st.summary} · ${st.totalPlays} jug. · ${methodLabel}${ref ? ' #' + ref : ''}`,
         method: methodLabel,
         ref: ref || '',
-        amountBs: bs,
+        amountBs: exactTotalBs,
         prizeBs: st.prizeBs,
         screenshotDataUrl
       };
@@ -1381,7 +1407,7 @@
       if (!alreadyPosted) {
         syncTxToServer({ ...t, category: 'EL ARREJUNTAO', method: methodLabel });
       }
-      showToast(`🎟️ Ticket ${t.id} enviado a verificación (${st.totalPlays} jug.)`);
+      showToast(`🎟️ Ticket ${t.id} enviado a verificación (${st.totalPlays} jug. · Bs ${fmtBs(exactTotalBs)})`);
       state.tab = 'ARREJUNTAO';
       state.arrejuntaoSubTab = 'TICKETS';
       state.activeTicket = t;
@@ -1394,7 +1420,12 @@
         return showToast('Selecciona al menos un animalito.');
       }
       const m = state.arrejuntaoPayMethod === 'TRANSFERENCIA' ? 'TRANSFERENCIA' : 'PAGO_MOVIL';
-      return openPagoMovilValidation('ARREJUNTAO', `Boleto EL ARREJUNTAO (${state.drawHour}) · ${st.label} (${st.totalPlays} jug.)`, st.totalBs, { payChannel: m });
+      return openPagoMovilValidation('ARREJUNTAO', `Boleto EL ARREJUNTAO (${state.drawHour}) · ${st.label} (${st.totalPlays} jug. × Bs ${fmtBs(st.unitBs)})`, st.totalBs, {
+        payChannel: m,
+        plays: st.plays,
+        unitBs: st.unitBs,
+        totalPlays: st.totalPlays
+      });
     }
 
     function filterAnimalitosLive(val) {
@@ -2962,12 +2993,27 @@
               <span class="text-[11px] text-[#E6D35C]">Titular: ${st.holder} (${st.rif})</span>
             </div>
 
-            <div class="rounded-[16px] bg-[#2A0845] border border-[#E6D35C]/70 px-4 py-3.5 flex items-center justify-between gap-3">
-              <div>
-                <div class="text-xs text-purple-200">${amountLabel}</div>
-                <div class="text-2xl font-extrabold tabular-nums text-[#E6D35C] mt-0.5">${amountDisp}</div>
+            <div class="rounded-[16px] bg-[#2A0845] border border-[#E6D35C]/70 px-4 py-3.5 space-y-2">
+              <div class="flex items-center justify-between gap-3">
+                <div>
+                  <div class="text-xs text-purple-200">${amountLabel}</div>
+                  <div class="text-2xl font-extrabold tabular-nums text-[#E6D35C] mt-0.5">${amountDisp}</div>
+                </div>
+                <button onclick="copyField('${amountCopy}', 'Monto')" class="tap px-4 py-2 rounded-full bg-white/10 border border-white/25 text-xs font-bold cursor-pointer">Copiar</button>
               </div>
-              <button onclick="copyField('${amountCopy}', 'Monto')" class="tap px-4 py-2 rounded-full bg-white/10 border border-white/25 text-xs font-bold cursor-pointer">Copiar</button>
+              ${Array.isArray(flow.payload?.plays) && flow.payload.plays.length > 0 ? `
+                <div class="pt-2 border-t border-white/15 space-y-1 text-[11px] tabular-nums">
+                  <div class="font-bold text-purple-200">Desglose exacto (${flow.payload.plays.length} ${flow.payload.plays.length === 1 ? 'jugada' : 'jugadas'} × Bs ${fmtBs(flow.payload.unitBs)}):</div>
+                  <div class="max-h-24 overflow-y-auto space-y-0.5 pr-1">
+                    ${flow.payload.plays.map(p => `
+                      <div class="flex justify-between text-purple-100/90">
+                        <span><strong>${p.number}</strong> · ${p.game}</span>
+                        <span class="font-bold">Bs ${fmtBs(p.amountBs)}</span>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              ` : ''}
             </div>
 
             ${rows.map(([lbl, display, val]) => `
@@ -3102,6 +3148,23 @@
 
                 ${animalThumbs ? `
                   <div class="flex flex-wrap gap-1.5 justify-center py-1">${animalThumbs}</div>
+                ` : ''}
+
+                ${isLot && Array.isArray(tk.plays) && tk.plays.length > 0 ? `
+                  <div class="rounded-[14px] border border-[#EFEBF5] overflow-hidden text-xs">
+                    <div class="bg-[#FAF8FE] px-3 py-1.5 font-extrabold text-[#4A148C] flex justify-between">
+                      <span>Jugadas (${tk.plays.length})</span>
+                      <span class="tabular-nums">Total: Bs ${fmtBs(tk.amountBs)}</span>
+                    </div>
+                    <div class="divide-y divide-[#EFEBF5] max-h-36 overflow-y-auto">
+                      ${tk.plays.map(p => `
+                        <div class="px-3 py-1.5 flex items-center justify-between gap-2 tabular-nums">
+                          <span><strong class="font-mono text-[#2A0845]">${p.number}</strong> · ${p.game}</span>
+                          <span class="font-bold text-[#4A148C]">Bs ${fmtBs(p.amountBs)}</span>
+                        </div>
+                      `).join('')}
+                    </div>
+                  </div>
                 ` : ''}
 
                 <div class="space-y-2 text-xs">
