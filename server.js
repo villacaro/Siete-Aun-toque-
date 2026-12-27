@@ -439,12 +439,31 @@ function inspectReceiptImage(dataUrl) {
   }
 }
 
+function formatVeDateParts(ms) {
+  const veMs = Number(ms) - 4 * 3600 * 1000;
+  const d = new Date(veMs);
+  const yyyy = d.getUTCFullYear();
+  const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(d.getUTCDate()).padStart(2, '0');
+  const hh = String(d.getUTCHours()).padStart(2, '0');
+  const mi = String(d.getUTCMinutes()).padStart(2, '0');
+  const ss = String(d.getUTCSeconds()).padStart(2, '0');
+  return {
+    isoDate: `${yyyy}-${mm}-${dd}`,
+    hhmm: `${hh}:${mi}`,
+    hhmmss: `${hh}:${mi}:${ss}`,
+    display: `${dd}/${mm}/${yyyy} ${hh}:${mi}:${ss}`
+  };
+}
+
 function analyzePaymentFraud(payload, existingOrders) {
   const flags = [];
   let score = 0;
   let blocked = false;
   let blockReason = '';
 
+  const nowMs = Date.now();
+  const betVe = formatVeDateParts(nowMs);
   const rawRef = String(payload.ref || '').trim();
   const cleanRef = rawRef.replace(/\D/g, '');
   const refLast6 = cleanRef.slice(-6);
@@ -453,66 +472,134 @@ function analyzePaymentFraud(payload, existingOrders) {
   const imgH = Number(payload.imageHeight || 0);
   const imgInfo = inspectReceiptImage(payload.screenshotDataUrl);
 
-  // 1. Validación estricta de formato de referencia
+  // 1. Validación básica de referencia (solo bloquea si es vacía/inválida o patrón 000000 / 123456)
   if (cleanRef.length < 6 || cleanRef.length > 16) {
     blocked = true;
     blockReason = 'Número de referencia inválido: debe tener entre 6 y 16 dígitos numéricos reales del banco.';
   } else if (/^(\d)\1+$/.test(cleanRef) || FAKE_REF_PATTERNS.has(cleanRef) || FAKE_REF_PATTERNS.has(refLast6)) {
     blocked = true;
-    blockReason = `Referencia rechazada por patrón falso o genérico (#${cleanRef}). Ingresa la referencia real de tu banco.`;
+    blockReason = `Referencia rechazada por patrón genérico (#${cleanRef}). Ingresa la referencia real de tu banco.`;
   }
 
-  // 2. Bloqueo de Referencia Duplicada (exacta o últimos 6 dígitos)
-  if (!blocked) {
-    const dupRef = (existingOrders || []).find((o) => {
-      if (o.status === 'RECHAZADO') return false;
-      const oClean = String(o.ref || '').replace(/\D/g, '');
-      if (!oClean) return false;
-      return oClean === cleanRef || (oClean.length >= 6 && oClean.slice(-6) === refLast6);
-    });
-    if (dupRef) {
-      blocked = true;
-      blockReason = `🚨 REFERENCIA DUPLICADA: El número #${cleanRef} ya fue utilizado en el ticket ${dupRef.id} (${dupRef.customerName}).`;
+  // 2. Verificación precisa de DÍA, HORA y MINUTOS cercanos (~1 minuto) entre el pago y la apuesta (Hora VE UTC-4)
+  const payDateRaw = String(payload.paymentDate || '').trim();
+  const payTimeRaw = String(payload.paymentTime || '').trim();
+  const fileLastMod = Number(payload.fileLastModified || 0);
+
+  let paymentTimeIso = '';
+  let diffSeconds = null;
+  let fileDiffSeconds = null;
+  let timeStatus = 'NEAR'; // EXACT (<=90s) | NEAR (<=5m) | DELAYED (<=15m) | FAR (>15m) | WRONG_DAY | FUTURE
+  let timeLabel = `⏱️ Hora VE registrada: ${betVe.display}`;
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(payDateRaw) && /^\d{2}:\d{2}(:\d{2})?$/.test(payTimeRaw)) {
+    const timeFull = payTimeRaw.length === 5 ? `${payTimeRaw}:00` : payTimeRaw;
+    const payMs = Date.parse(`${payDateRaw}T${timeFull}-04:00`);
+    if (!Number.isNaN(payMs)) {
+      paymentTimeIso = new Date(payMs).toISOString();
+      diffSeconds = Math.round((nowMs - payMs) / 1000);
+      const absSec = Math.abs(diffSeconds);
+      const absMin = absSec / 60;
+
+      if (payDateRaw !== betVe.isoDate) {
+        timeStatus = 'WRONG_DAY';
+        timeLabel = `🚨 Día distinto: Pago ${payDateRaw} ${payTimeRaw} vs Apuesta ${betVe.isoDate} ${betVe.hhmm}`;
+        score += 60;
+        flags.push(`Fecha del pago (${payDateRaw}) no coincide con el día de la apuesta (${betVe.isoDate})`);
+      } else if (diffSeconds < -120) {
+        timeStatus = 'FUTURE';
+        timeLabel = `⚠️ Hora del pago adelantada (+${Math.round(absMin)} min respecto a la apuesta)`;
+        score += 25;
+        flags.push(`Hora del pago (${payTimeRaw}) está ${Math.round(absMin)} min por delante de la hora actual VE (${betVe.hhmm})`);
+      } else if (absSec <= 90) {
+        timeStatus = 'EXACT';
+        timeLabel = `✅ En tiempo real (~1 min · Δ ${absSec} seg vs apuesta)`;
+      } else if (absMin <= 5) {
+        timeStatus = 'NEAR';
+        timeLabel = `🟢 Cercano a la apuesta (${Math.round(absMin)} min de diferencia · mismo día)`;
+      } else if (absMin <= 15) {
+        timeStatus = 'DELAYED';
+        timeLabel = `🟡 Pago realizado ${Math.round(absMin)} min antes de la apuesta (mismo día)`;
+        score += 15;
+        flags.push(`Pago con ${Math.round(absMin)} min de diferencia respecto a la apuesta (esperado ~1 min)`);
+      } else {
+        timeStatus = 'FAR';
+        timeLabel = `⚠️ Hora lejana: ${Math.round(absMin)} min de diferencia (${payTimeRaw} vs ${betVe.hhmm})`;
+        score += 35;
+        flags.push(`Hora del pago (${payTimeRaw}) alejada ${Math.round(absMin)} min de la apuesta (${betVe.hhmm})`);
+      }
     }
   }
 
-  // 3. Bloqueo de Comprobante Idéntico (SHA-256) o Clonado / Reenviado (dHash visual)
-  if (!blocked && imgInfo.hasImage) {
+  if (fileLastMod > 0) {
+    fileDiffSeconds = Math.round((nowMs - fileLastMod) / 1000);
+    const fileVe = formatVeDateParts(fileLastMod);
+    if (fileVe.isoDate !== betVe.isoDate) {
+      score += 30;
+      flags.push(`La captura fue tomada otro día (${fileVe.display} VE)`);
+    } else if (fileDiffSeconds > 900) {
+      score += 20;
+      flags.push(`La captura tiene ${Math.round(fileDiffSeconds / 60)} min de antigüedad (${fileVe.hhmm} VE)`);
+    }
+  }
+
+  // 3. Revisión de Referencia / Comprobante repetido — NUNCA rechaza automáticamente el pago;
+  //    siempre lo recibe en PENDIENTE y levanta alerta clara para decisión en el Panel Administrativo.
+  let alertReason = '';
+  const dupRef = (existingOrders || []).find((o) => {
+    if (o.status === 'RECHAZADO') return false;
+    const oClean = String(o.ref || '').replace(/\D/g, '');
+    if (!oClean) return false;
+    return oClean === cleanRef || (oClean.length >= 6 && oClean.slice(-6) === refLast6);
+  });
+  if (dupRef) {
+    const dupDiffSec = Math.abs(Math.round((nowMs - Date.parse(dupRef.createdAt || nowMs)) / 1000));
+    score += 70;
+    alertReason = `Referencia #${cleanRef} ya registrada en ticket ${dupRef.id} (${dupRef.customerName}, hace ${dupDiffSec < 120 ? dupDiffSec + ' seg' : Math.round(dupDiffSec / 60) + ' min'})`;
+    flags.push(`🚨 ${alertReason}`);
+  }
+
+  if (imgInfo.hasImage) {
     const dupExact = (existingOrders || []).find(
-      (o) => o.fraudCheck && o.fraudCheck.imageSha256 && o.fraudCheck.imageSha256 === imgInfo.sha256
+      (o) => o.status !== 'RECHAZADO' && o.fraudCheck && o.fraudCheck.imageSha256 && o.fraudCheck.imageSha256 === imgInfo.sha256
     );
     if (dupExact) {
-      blocked = true;
-      blockReason = `🚨 COMPROBANTE REPETIDO: Esta misma captura ya fue enviada en el ticket ${dupExact.id}.`;
-    }
-  }
-  if (!blocked && dHash && dHash.length === 16) {
-    const dupVisual = (existingOrders || []).find((o) => {
-      const prevHash = o.fraudCheck && o.fraudCheck.imageDHash;
-      return prevHash && prevHash.length === 16 && hammingDistanceHex(prevHash, dHash) <= 6;
-    });
-    if (dupVisual) {
-      blocked = true;
-      blockReason = `🚨 SOSPECHA DE CLONACIÓN: La captura es visualmente igual (>90%) a la ya enviada en el ticket ${dupVisual.id}.`;
+      score += 65;
+      const msg = `Mismo archivo de captura ya enviado en ticket ${dupExact.id}`;
+      if (!alertReason) alertReason = msg;
+      flags.push(`🚨 ${msg}`);
+    } else if (dHash && dHash.length === 16) {
+      // Solo aviso suave si la imagen es casi idéntica (<=2 bits); dos recibos reales del mismo banco NO deben bloquearse
+      const dupVisual = (existingOrders || []).find((o) => {
+        if (o.status === 'RECHAZADO') return false;
+        const prevHash = o.fraudCheck && o.fraudCheck.imageDHash;
+        return prevHash && prevHash.length === 16 && hammingDistanceHex(prevHash, dHash) <= 2;
+      });
+      if (dupVisual) {
+        score += 20;
+        flags.push(`Aviso: captura visualmente muy parecida al ticket ${dupVisual.id} (verificar monto y hora en recibo)`);
+      }
     }
   }
 
-  // 4. Análisis forense de posible montaje / edición
+  // 4. Análisis forense de posible montaje / edición (solo alerta en Admin, nunca rechaza al cliente)
   if (imgInfo.editors.length > 0) {
     score += 65;
-    flags.push(`Posible montaje: metadatos de edición detectados (${imgInfo.editors.join(', ')})`);
+    const msg = `Posible montaje: metadatos de edición detectados (${imgInfo.editors.join(', ')})`;
+    if (!alertReason) alertReason = msg;
+    flags.push(`🚨 ${msg}`);
   }
   if (!imgInfo.hasImage) {
     score += 30;
     flags.push('Enviado sin captura del comprobante (verificar referencia directo en BDV)');
   } else {
-    if (imgInfo.byteLength < 12000) {
-      score += 25;
-      flags.push(`Archivo sospechosamente liviano (${Math.round(imgInfo.byteLength / 1024)} KB)`);
+    if (imgInfo.byteLength < 10000) {
+      score += 20;
+      flags.push(`Archivo liviano (${Math.round(imgInfo.byteLength / 1024)} KB)`);
     }
     if ((imgW > 0 && imgW < 220) || (imgH > 0 && imgH < 220)) {
-      score += 25;
-      flags.push(`Captura recortada o muy pequeña (${imgW}×${imgH}px)`);
+      score += 20;
+      flags.push(`Captura recortada o pequeña (${imgW}×${imgH}px)`);
     }
   }
   if (!String(payload.senderBank || '').trim()) {
@@ -528,10 +615,21 @@ function analyzePaymentFraud(payload, existingOrders) {
   return {
     blocked,
     blockReason,
+    alertReason,
     level,
     score: Math.min(100, score),
     flags,
     cleanRef,
+    betTimeVe: betVe.display,
+    paymentDate: payDateRaw || betVe.isoDate,
+    paymentTime: payTimeRaw || betVe.hhmm,
+    paymentTimeIso,
+    diffSeconds,
+    fileLastModified: fileLastMod || null,
+    fileTimeVe: fileLastMod > 0 ? formatVeDateParts(fileLastMod).display : '',
+    fileDiffSeconds,
+    timeStatus,
+    timeLabel,
     imageSha256: imgInfo.sha256,
     imageDHash: dHash || null,
     editors: imgInfo.editors,
@@ -1101,6 +1199,14 @@ const server = http.createServer(async (req, res) => {
           level: fraud.level,
           score: fraud.score,
           flags: fraud.flags,
+          betTimeVe: fraud.betTimeVe,
+          paymentDate: fraud.paymentDate,
+          paymentTime: fraud.paymentTime,
+          diffSeconds: fraud.diffSeconds,
+          fileTimeVe: fraud.fileTimeVe,
+          fileDiffSeconds: fraud.fileDiffSeconds,
+          timeStatus: fraud.timeStatus,
+          timeLabel: fraud.timeLabel,
           imageSha256: fraud.imageSha256,
           imageDHash: fraud.imageDHash,
           editors: fraud.editors
@@ -1108,6 +1214,21 @@ const server = http.createServer(async (req, res) => {
         status: 'PENDIENTE',
         createdAt: new Date().toISOString()
       };
+      if (fraud.level === 'HIGH' && fraud.alertReason) {
+        syncState.v1FraudLogs = [
+          {
+            id: `ALR-${Date.now().toString().slice(-6)}`,
+            createdAt: order.createdAt,
+            customerName: order.customerName,
+            customerPhone: order.senderPhone || order.customerPhone,
+            senderBank: order.senderBank,
+            ref: order.ref,
+            amountBs: order.amountBs,
+            reason: `Alerta en ticket ${order.id}: ${fraud.alertReason}`
+          },
+          ...(syncState.v1FraudLogs || [])
+        ].slice(0, 100);
+      }
       syncState.v1Orders = [order, ...(syncState.v1Orders || []).filter((o) => o.id !== id)].slice(0, 300);
       // Registrar cliente si es nuevo
       syncState.v1Clients = syncState.v1Clients || [];
