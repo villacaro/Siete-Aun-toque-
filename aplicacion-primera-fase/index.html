@@ -498,12 +498,13 @@
     ];
 
     const ARREJUNTAO_PRIZES = [
-      { mode: 'TRIPLE_A',     title: 'Triple A',               rate: '600 x 1',    mult: 600,   digits: '3 cifras',   featured: false },
-      { mode: 'TRIPLE_B',     title: 'Triple B',               rate: '600 x 1',    mult: 600,   digits: '3 cifras',   featured: false },
-      { mode: 'TRIPLE_SIGNO', title: 'Triple + Signo',         rate: '6.000 x 1',  mult: 6000,  digits: '3 cifras + signo', featured: true },
-      { mode: 'ANIMALITOS',   title: 'Animalito',              rate: '40 x 1',     mult: 40,    digits: '77 animalitos', featured: true },
-      { mode: 'ARRIMAO',      title: 'El Arrimao (4 cifras)',  rate: '6.000 x 1',  mult: 6000,  digits: '4 cifras',   featured: false },
-      { mode: 'PEGADITO',     title: 'El Pegadito (5 cifras)', rate: '60.000 x 1', mult: 60000, digits: '5 cifras',   featured: false }
+      { mode: 'TRIPLE',         title: 'Triple A · B · C',       rate: '600 x 1',    mult: 600,   digits: '3 cifras · A/B/C',     featured: false },
+      { mode: 'TERMINAL',       title: 'Terminal A · B · C',     rate: '60 x 1',     mult: 60,    digits: '2 cifras · A/B/C',     featured: false },
+      { mode: 'TRIPLE_SIGNO',   title: 'Triple + Signo',         rate: '6.000 x 1',  mult: 6000,  digits: '3 cifras + signo',     featured: true },
+      { mode: 'TERMINAL_SIGNO', title: 'Terminal + Signo',       rate: '600 x 1',    mult: 600,   digits: '2 cifras + signo',     featured: false },
+      { mode: 'ANIMALITOS',     title: 'Animalito',              rate: '40 x 1',     mult: 40,    digits: '77 animalitos',        featured: true },
+      { mode: 'ARRIMAO',        title: 'El Arrimao (4 cifras)',  rate: '6.000 x 1',  mult: 6000,  digits: '4 cifras',             featured: false },
+      { mode: 'PEGADITO',       title: 'El Pegadito (5 cifras)', rate: '60.000 x 1', mult: 60000, digits: '5 cifras',             featured: false }
     ];
 
     const ZODIAC_MAP = {
@@ -570,11 +571,15 @@
 
       // Entretenimiento EL ARREJUNTAO
       arrejuntaoSubTab: 'PLAY',
-      arrejuntaoMode: 'ANIMALITOS',
+      arrejuntaoMode: 'TRIPLE', // TRIPLE | TERMINAL | TRIPLE_SIGNO | TERMINAL_SIGNO | ANIMALITOS | ARRIMAO | PEGADITO
+      arrejuntaoPositions: ['A'], // Combinaciones libres de A, B, C (para Triple y Terminal)
+      arrejuntaoPlayType: 'DIRECTA', // DIRECTA | PERMUTA | SERIE | CORRIDA
+      corridaEnd: '749',
       arrejuntaoQuery: '',
       arrejuntaoPayMethod: 'PAGO_MOVIL',
       selectedAnimals: ['05'],
       tripleNumber: '742',
+      terminalNumber: '42',
       tripleSignoAbbrev: 'LIB',
       arrimaoNumber: '0441',
       pegaditoNumber: '11021',
@@ -1017,41 +1022,181 @@
       render();
     }
 
+    function updateArrejuntaoField(inputId, fieldKey, newVal) {
+      const pos = document.getElementById(inputId)?.selectionStart;
+      state[fieldKey] = newVal;
+      render();
+      const el = document.getElementById(inputId);
+      if (el) {
+        el.focus();
+        if (typeof pos === 'number' && el.type !== 'number') {
+          try { el.setSelectionRange(pos, pos); } catch {}
+        }
+      }
+    }
+
+    function toggleArrejuntaoPos(pos) {
+      const idx = state.arrejuntaoPositions.indexOf(pos);
+      if (idx >= 0) {
+        if (state.arrejuntaoPositions.length === 1) return showToast('Debes dejar al menos una posición (A, B o C)');
+        state.arrejuntaoPositions.splice(idx, 1);
+      } else {
+        state.arrejuntaoPositions.push(pos);
+        const order = { A: 0, B: 1, C: 2 };
+        state.arrejuntaoPositions.sort((a, b) => order[a] - order[b]);
+      }
+      render();
+    }
+
+    function setAllPositionsABC() {
+      state.arrejuntaoPositions = ['A', 'B', 'C'];
+      render();
+    }
+
+    function getUniquePermutations(str, maxCount = 30) {
+      const chars = str.split('');
+      const res = new Set();
+      function perm(arr, prefix) {
+        if (res.size >= maxCount) return;
+        if (arr.length === 0) { res.add(prefix); return; }
+        for (let i = 0; i < arr.length; i++) {
+          perm(arr.slice(0, i).concat(arr.slice(i + 1)), prefix + arr[i]);
+        }
+      }
+      perm(chars, '');
+      return Array.from(res);
+    }
+
+    function getNumericPlayConfig(mode) {
+      if (mode === 'TRIPLE')         return { field: 'tripleNumber',   len: 3, mult: 600,   rateText: '600 x 1',    baseName: 'Triple',          hasPos: true,  hasSign: false };
+      if (mode === 'TERMINAL')       return { field: 'terminalNumber', len: 2, mult: 60,    rateText: '60 x 1',     baseName: 'Terminal',        hasPos: true,  hasSign: false };
+      if (mode === 'TRIPLE_SIGNO')   return { field: 'tripleNumber',   len: 3, mult: 6000,  rateText: '6.000 x 1',  baseName: 'Triple + Signo',  hasPos: false, hasSign: true };
+      if (mode === 'TERMINAL_SIGNO') return { field: 'terminalNumber', len: 2, mult: 600,   rateText: '600 x 1',    baseName: 'Terminal + Signo',hasPos: false, hasSign: true };
+      if (mode === 'ARRIMAO')        return { field: 'arrimaoNumber',  len: 4, mult: 6000,  rateText: '6.000 x 1',  baseName: 'El Arrimao',      hasPos: false, hasSign: false };
+      if (mode === 'PEGADITO')       return { field: 'pegaditoNumber', len: 5, mult: 60000, rateText: '60.000 x 1', baseName: 'El Pegadito',     hasPos: false, hasSign: false };
+      return null;
+    }
+
+    function setPlayType(pt) {
+      state.arrejuntaoPlayType = pt;
+      const cfg = getNumericPlayConfig(state.arrejuntaoMode);
+      if (pt === 'CORRIDA' && cfg) {
+        const startNum = parseInt(state[cfg.field] || '0', 10) || 0;
+        const maxVal = Math.pow(10, cfg.len) - 1;
+        state.corridaEnd = String(Math.min(maxVal, startNum + 9)).padStart(cfg.len, '0');
+      }
+      render();
+    }
+
+    function bumpCorrida(step) {
+      const cfg = getNumericPlayConfig(state.arrejuntaoMode);
+      if (!cfg) return;
+      const startNum = parseInt(state[cfg.field] || '0', 10) || 0;
+      const maxVal = Math.pow(10, cfg.len) - 1;
+      state.corridaEnd = String(Math.min(maxVal, startNum + step)).padStart(cfg.len, '0');
+      render();
+    }
+
+    function expandNumbersForPlay(rawNum, len, playType, endRaw) {
+      const clean = String(rawNum || '').replace(/\D/g, '').slice(0, len);
+      if (clean.length < len) return [clean.padStart(len, '0')];
+      if (playType === 'PERMUTA') {
+        return getUniquePermutations(clean, 24);
+      }
+      if (playType === 'SERIE') {
+        const tail = clean.slice(1);
+        const out = [];
+        for (let d = 0; d <= 9; d++) out.push(String(d) + tail);
+        return out;
+      }
+      if (playType === 'CORRIDA') {
+        const a = parseInt(clean, 10) || 0;
+        const maxVal = Math.pow(10, len) - 1;
+        const bRaw = parseInt(String(endRaw || '').replace(/\D/g, ''), 10);
+        const b = isNaN(bRaw) ? Math.min(maxVal, a + 4) : Math.min(maxVal, Math.max(a, bRaw));
+        const limitEnd = Math.min(b, a + 49);
+        const out = [];
+        for (let n = a; n <= limitEnd; n++) out.push(String(n).padStart(len, '0'));
+        return out;
+      }
+      return [clean];
+    }
+
     function randomArrejuntao() {
       const m = state.arrejuntaoMode;
       if (m === 'ANIMALITOS') {
         const pick = ANIMALITOS[Math.floor(Math.random() * ANIMALITOS.length)].code;
         state.selectedAnimals = [pick];
-      } else if (m === 'TRIPLE_A' || m === 'TRIPLE_B') {
-        state.tripleNumber = String(Math.floor(Math.random() * 1000)).padStart(3, '0');
-      } else if (m === 'TRIPLE_SIGNO') {
-        state.tripleNumber = String(Math.floor(Math.random() * 1000)).padStart(3, '0');
-        const keys = Object.keys(ZODIAC_MAP);
-        state.tripleSignoAbbrev = keys[Math.floor(Math.random() * keys.length)];
-      } else if (m === 'ARRIMAO') {
-        state.arrimaoNumber = String(Math.floor(Math.random() * 10000)).padStart(4, '0');
-      } else if (m === 'PEGADITO') {
-        state.pegaditoNumber = String(Math.floor(Math.random() * 100000)).padStart(5, '0');
+      } else {
+        const cfg = getNumericPlayConfig(m);
+        if (cfg) {
+          const maxVal = Math.pow(10, cfg.len);
+          const n = Math.floor(Math.random() * maxVal);
+          state[cfg.field] = String(n).padStart(cfg.len, '0');
+          if (state.arrejuntaoPlayType === 'CORRIDA') {
+            state.corridaEnd = String(Math.min(maxVal - 1, n + 9)).padStart(cfg.len, '0');
+          }
+          if (cfg.hasSign) {
+            const keys = Object.keys(ZODIAC_MAP);
+            state.tripleSignoAbbrev = keys[Math.floor(Math.random() * keys.length)];
+          }
+        }
       }
       render();
     }
 
     function getArrejuntaoStats() {
-      const bs = Number(state.betAmountBs || 0);
+      const unitBs = Number(state.betAmountBs || 0);
       const m = state.arrejuntaoMode;
-      if (m === 'TRIPLE_A') return { mult: 600, rateText: '600 x 1', label: 'Triple A', prizeBs: bs * 600, summary: `Triple A #${state.tripleNumber || '---'}` };
-      if (m === 'TRIPLE_B') return { mult: 600, rateText: '600 x 1', label: 'Triple B', prizeBs: bs * 600, summary: `Triple B #${state.tripleNumber || '---'}` };
-      if (m === 'TRIPLE_SIGNO') {
-        const z = ZODIAC_MAP[state.tripleSignoAbbrev] || { name: state.tripleSignoAbbrev };
-        return { mult: 6000, rateText: '6.000 x 1', label: 'Triple + Signo', prizeBs: bs * 6000, summary: `${state.tripleNumber || '---'} · ${z.name}` };
+      const cfg = getNumericPlayConfig(m);
+      if (cfg) {
+        const pt = state.arrejuntaoPlayType || 'DIRECTA';
+        const ptLabels = { DIRECTA: 'Directa', PERMUTA: 'Permuta', SERIE: 'Serie', CORRIDA: 'Corrida' };
+        const nums = expandNumbersForPlay(state[cfg.field], cfg.len, pt, state.corridaEnd);
+        const positions = cfg.hasPos ? (state.arrejuntaoPositions.length ? state.arrejuntaoPositions : ['A']) : [];
+        const posCount = cfg.hasPos ? positions.length : 1;
+        const totalPlays = Math.max(1, nums.length * posCount);
+        const totalBs = Number((unitBs * totalPlays).toFixed(2));
+        const z = cfg.hasSign ? (ZODIAC_MAP[state.tripleSignoAbbrev] || { name: state.tripleSignoAbbrev }) : null;
+        const posTxt = cfg.hasPos ? ` ${positions.join('·')}` : '';
+        const ptTxt = pt !== 'DIRECTA' ? ` (${ptLabels[pt]})` : '';
+        const numsPreview = nums.length <= 6
+          ? nums.join(', ')
+          : `${nums[0]}..${nums[nums.length - 1]} (${nums.length} núm.)`;
+        const summary = `${cfg.baseName}${posTxt}${ptTxt}: ${numsPreview}${z ? ' · ' + z.name : ''}`;
+        return {
+          mult: cfg.mult,
+          rateText: cfg.rateText,
+          label: `${cfg.baseName}${posTxt}${ptTxt}`,
+          playType: ptLabels[pt],
+          positions,
+          numbers: nums,
+          totalPlays,
+          unitBs,
+          totalBs,
+          prizeBs: unitBs * cfg.mult,
+          summary
+        };
       }
-      if (m === 'ARRIMAO') return { mult: 6000, rateText: '6.000 x 1', label: 'El Arrimao (4 cifras)', prizeBs: bs * 6000, summary: `Arrimao #${state.arrimaoNumber || '----'}` };
-      if (m === 'PEGADITO') return { mult: 60000, rateText: '60.000 x 1', label: 'El Pegadito (5 cifras)', prizeBs: bs * 60000, summary: `Pegadito #${state.pegaditoNumber || '-----'}` };
+      const count = Math.max(1, state.selectedAnimals.length);
+      const totalBs = Number((unitBs * count).toFixed(2));
       const summary = state.selectedAnimals.map(c => {
         const a = ANIMALITOS.find(x => x.code === c);
         return a ? `#${a.code} ${a.name}` : c;
       }).join(' + ');
-      return { mult: 40, rateText: '40 x 1', label: `Animalito (${state.selectedAnimals.length})`, prizeBs: bs * 40, summary: summary || 'Elige animalitos' };
+      return {
+        mult: 40,
+        rateText: '40 x 1',
+        label: `Animalito (${state.selectedAnimals.length})`,
+        playType: 'Directa',
+        positions: [],
+        numbers: [...state.selectedAnimals],
+        totalPlays: count,
+        unitBs,
+        totalBs,
+        prizeBs: unitBs * 40,
+        summary: summary || 'Elige animalitos'
+      };
     }
 
     function finalizeArrejuntaoRecord(bs, methodLabel, ref, screenshotDataUrl = null) {
@@ -1063,11 +1208,15 @@
         time: `Hoy ${nowTime}`,
         drawHour: state.drawHour,
         modeLabel: st.label,
+        playType: st.playType,
+        totalPlays: st.totalPlays,
+        unitBs: st.unitBs,
         rateText: st.rateText,
         playSummary: st.summary,
+        numbersList: st.numbers || [],
         animals: state.arrejuntaoMode === 'ANIMALITOS' ? [...state.selectedAnimals] : [],
         title: `EL ARREJUNTAO (${state.drawHour})`,
-        detail: `${st.summary} · ${methodLabel}${ref ? ' #' + ref : ''}`,
+        detail: `${st.summary} · ${st.totalPlays} jug. · ${methodLabel}${ref ? ' #' + ref : ''}`,
         method: methodLabel,
         ref: ref || '',
         amountBs: bs,
@@ -1077,17 +1226,20 @@
       state.lotteryTickets.unshift(t);
       persistTicketsLocal();
       syncTxToServer({ ...t, category: 'EL ARREJUNTAO', method: methodLabel });
-      showToast(`🎟️ Ticket ${t.id} confirmado (Bs. ${fmtBs(bs)})`);
+      showToast(`🎟️ Ticket ${t.id} confirmado (${st.totalPlays} jug. · Bs. ${fmtBs(bs)})`);
       state.tab = 'ARREJUNTAO';
       state.arrejuntaoSubTab = 'TICKETS';
       state.activeTicket = t;
     }
 
     function buyArrejuntao() {
-      const bs = Number(state.betAmountBs || 0);
-      if (bs <= 0) return showToast('Coloca un monto en Bs.');
+      const st = getArrejuntaoStats();
+      if (st.unitBs <= 0 || st.totalBs <= 0) return showToast('Coloca un monto por jugada en Bs.');
+      if (state.arrejuntaoMode === 'ANIMALITOS' && state.selectedAnimals.length === 0) {
+        return showToast('Selecciona al menos un animalito.');
+      }
       const m = state.arrejuntaoPayMethod === 'TRANSFERENCIA' ? 'TRANSFERENCIA' : 'PAGO_MOVIL';
-      return openPagoMovilValidation('ARREJUNTAO', `Boleto EL ARREJUNTAO (${state.drawHour})`, bs, { payChannel: m });
+      return openPagoMovilValidation('ARREJUNTAO', `Boleto EL ARREJUNTAO (${state.drawHour}) · ${st.label} (${st.totalPlays} jug.)`, st.totalBs, { payChannel: m });
     }
 
     function filterAnimalitosLive(val) {
@@ -2329,13 +2481,13 @@
             </button>
           ` : ''}
 
-          <div class="grid grid-cols-3 gap-1.5">
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
             ${ARREJUNTAO_PRIZES.map(p => {
               const act = state.arrejuntaoMode === p.mode;
               return `
-                <button onclick="state.arrejuntaoMode='${p.mode}'; render();"
-                  class="tap rounded-[12px] px-2 py-2 text-left cursor-pointer border transition-all ${act ? 'bg-[#4A148C] text-white border-[#4A148C] shadow' : 'bg-white text-[#1A1625] border-[#EFEBF5]'}">
-                  <div class="text-[10px] font-bold truncate">${p.title.replace(' (4 cifras)','').replace(' (5 cifras)','')}</div>
+                <button onclick="state.arrejuntaoMode='${p.mode}'; if(state.arrejuntaoPlayType==='CORRIDA'){setPlayType('CORRIDA');}else{render();}"
+                  class="tap rounded-[12px] px-2.5 py-2 text-left cursor-pointer border transition-all ${act ? 'bg-[#4A148C] text-white border-[#4A148C] shadow' : 'bg-white text-[#1A1625] border-[#EFEBF5]'}">
+                  <div class="text-[11px] font-bold truncate">${p.title.replace(' (4 cifras)','').replace(' (5 cifras)','')}</div>
                   <div class="text-[11px] font-extrabold tabular-nums mt-0.5 ${act ? 'text-[#E6D35C]' : 'text-[#8E24AA]'}">${p.rate}</div>
                 </button>
               `;
@@ -2361,47 +2513,114 @@
                 ${renderAnimalitoCardsHtml(filteredAnimals)}
               </div>
             </div>
-          ` : (state.arrejuntaoMode === 'TRIPLE_A' || state.arrejuntaoMode === 'TRIPLE_B') ? `
-            <div class="siete-card p-4 text-center space-y-2">
-              <div class="text-xs font-extrabold text-[#4A148C] uppercase">${state.arrejuntaoMode === 'TRIPLE_A' ? 'Triple A' : 'Triple B'} · Paga 600 x 1</div>
-              <input type="text" inputmode="numeric" maxlength="3" value="${state.tripleNumber}"
-                oninput="state.tripleNumber=this.value.replace(/\\D/g,'').slice(0,3);"
-                class="w-40 text-center tabular-nums text-3xl font-extrabold rounded-[14px] border-2 border-[#8E24AA] bg-[#EFEBF5] text-[#2A0845] py-2.5" />
-            </div>
-          ` : state.arrejuntaoMode === 'TRIPLE_SIGNO' ? `
-            <div class="siete-card p-4 space-y-3">
-              <div class="text-center">
-                <div class="text-xs font-extrabold text-[#4A148C] uppercase">Triple + Signo · Paga 6.000 x 1</div>
-                <input type="text" inputmode="numeric" maxlength="3" value="${state.tripleNumber}"
-                  oninput="state.tripleNumber=this.value.replace(/\\D/g,'').slice(0,3);"
-                  class="mt-2 w-40 text-center tabular-nums text-3xl font-extrabold rounded-[14px] border-2 border-[#8E24AA] bg-[#EFEBF5] text-[#2A0845] py-2" />
+          ` : (() => {
+            const cfg = getNumericPlayConfig(state.arrejuntaoMode);
+            const pt = state.arrejuntaoPlayType || 'DIRECTA';
+            const isPeg = state.arrejuntaoMode === 'PEGADITO';
+            const nums = st.numbers || [];
+            return `
+              <div class="${isPeg ? 'rounded-[18px] p-4 space-y-3 border border-[#E6D35C]/60 text-white' : 'siete-card p-4 space-y-3'}"
+                ${isPeg ? 'style="background: linear-gradient(135deg, #2A0845 0%, #4A148C 100%);"' : ''}>
+                <div class="text-center">
+                  <div class="text-xs font-extrabold uppercase ${isPeg ? 'text-[#E6D35C]' : 'text-[#4A148C]'}">
+                    ${isPeg ? '🏆 Premio Mayor · ' : ''}${cfg.baseName} (${cfg.len} cifras) · Paga ${cfg.rateText}
+                  </div>
+                </div>
+
+                ${cfg.hasPos ? `
+                  <!-- Selector de Posiciones A, B, C (puedes elegir una o combinarlas) -->
+                  <div class="space-y-1.5">
+                    <div class="flex items-center justify-between text-[10px] font-bold uppercase text-[#6E6A7C]">
+                      <span>Elige Posición (A, B o C)</span>
+                      <button type="button" onclick="setAllPositionsABC()" class="text-[#8E24AA] underline cursor-pointer">Marcar A+B+C</button>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2">
+                      ${['A','B','C'].map(pos => {
+                        const on = state.arrejuntaoPositions.includes(pos);
+                        return `
+                          <button type="button" onclick="toggleArrejuntaoPos('${pos}')"
+                            class="tap py-2.5 rounded-[12px] text-xs font-extrabold border-2 cursor-pointer transition-all ${on ? 'bg-[#4A148C] text-[#E6D35C] border-[#4A148C] shadow' : 'bg-[#F7F6F9] text-[#6E6A7C] border-[#EFEBF5]'}">
+                            ${on ? '✓ ' : ''}${cfg.baseName} ${pos}
+                          </button>
+                        `;
+                      }).join('')}
+                    </div>
+                  </div>
+                ` : ''}
+
+                <!-- Selector Directa / Permuta / Serie / Corrida -->
+                <div class="space-y-1.5">
+                  <div class="text-[10px] font-bold uppercase ${isPeg ? 'text-purple-200' : 'text-[#6E6A7C]'}">Tipo de Jugada</div>
+                  <div class="grid grid-cols-4 gap-1.5">
+                    ${[
+                      ['DIRECTA', 'Directa'],
+                      ['PERMUTA', '🔀 Permuta'],
+                      ['SERIE',   '🔢 Serie'],
+                      ['CORRIDA', '🏃 Corrida']
+                    ].map(([k, lbl]) => `
+                      <button type="button" onclick="setPlayType('${k}')"
+                        class="tap py-2 px-1 rounded-[11px] text-[11px] font-extrabold cursor-pointer border ${pt===k ? (isPeg ? 'bg-[#E6D35C] text-[#2A0845] border-[#E6D35C]' : 'bg-[#2A0845] text-[#E6D35C] border-[#2A0845] shadow-xs') : (isPeg ? 'bg-white/10 text-purple-100 border-white/15' : 'bg-[#F7F6F9] text-[#6E6A7C] border-[#EFEBF5]')}">
+                        ${lbl}
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
+
+                <!-- Ingreso del Número (y rango Hasta si es Corrida) -->
+                <div class="${pt==='CORRIDA' ? 'grid grid-cols-2 gap-2.5' : 'flex justify-center'}">
+                  <div class="text-center">
+                    ${pt==='CORRIDA' ? `<label class="text-[10px] font-bold uppercase block mb-1 ${isPeg ? 'text-purple-200' : 'text-[#6E6A7C]'}">Desde</label>` : ''}
+                    <input id="arj-main-num" type="text" inputmode="numeric" maxlength="${cfg.len}" value="${state[cfg.field]}"
+                      oninput="updateArrejuntaoField('arj-main-num','${cfg.field}',this.value.replace(/\\D/g,'').slice(0,${cfg.len}))"
+                      class="${pt==='CORRIDA' ? 'w-full' : 'w-48'} text-center tabular-nums text-3xl font-extrabold rounded-[14px] border-2 ${isPeg ? 'border-[#E6D35C] bg-[#160A26] text-[#E6D35C]' : 'border-[#8E24AA] bg-[#EFEBF5] text-[#2A0845]'} py-2.5 tracking-widest" />
+                  </div>
+                  ${pt==='CORRIDA' ? `
+                    <div class="text-center">
+                      <label class="text-[10px] font-bold uppercase block mb-1 ${isPeg ? 'text-purple-200' : 'text-[#6E6A7C]'}">Hasta</label>
+                      <input id="arj-end-num" type="text" inputmode="numeric" maxlength="${cfg.len}" value="${state.corridaEnd}"
+                        oninput="updateArrejuntaoField('arj-end-num','corridaEnd',this.value.replace(/\\D/g,'').slice(0,${cfg.len}))"
+                        class="w-full text-center tabular-nums text-3xl font-extrabold rounded-[14px] border-2 ${isPeg ? 'border-[#E6D35C] bg-[#160A26] text-[#E6D35C]' : 'border-[#8E24AA] bg-[#EFEBF5] text-[#2A0845]'} py-2.5 tracking-widest" />
+                    </div>
+                  ` : ''}
+                </div>
+
+                ${pt==='CORRIDA' ? `
+                  <div class="flex justify-center gap-2">
+                    <button type="button" onclick="bumpCorrida(4)" class="tap px-3 py-1 rounded-full text-[10px] font-extrabold cursor-pointer ${isPeg ? 'bg-white/15 text-[#E6D35C]' : 'bg-[#EFEBF5] text-[#4A148C]'}">Corrida de 5</button>
+                    <button type="button" onclick="bumpCorrida(9)" class="tap px-3 py-1 rounded-full text-[10px] font-extrabold cursor-pointer ${isPeg ? 'bg-white/15 text-[#E6D35C]' : 'bg-[#EFEBF5] text-[#4A148C]'}">Corrida de 10</button>
+                    <button type="button" onclick="bumpCorrida(19)" class="tap px-3 py-1 rounded-full text-[10px] font-extrabold cursor-pointer ${isPeg ? 'bg-white/15 text-[#E6D35C]' : 'bg-[#EFEBF5] text-[#4A148C]'}">Corrida de 20</button>
+                  </div>
+                ` : ''}
+
+                <!-- Vista previa de combinaciones generadas (Permuta / Serie / Corrida) -->
+                ${(nums.length > 1 || st.totalPlays > 1) ? `
+                  <div class="rounded-[14px] p-2.5 space-y-1.5 ${isPeg ? 'bg-white/10 border border-white/15' : 'bg-[#F7F6F9] border border-[#EFEBF5]'}">
+                    <div class="flex items-center justify-between text-[10px] font-extrabold ${isPeg ? 'text-[#E6D35C]' : 'text-[#4A148C]'}">
+                      <span>Combinaciones (${nums.length} núm.${cfg.hasPos ? ' × ' + st.positions.length + ' pos.' : ''} = ${st.totalPlays} jugadas)</span>
+                    </div>
+                    <div class="flex flex-wrap gap-1 max-h-24 overflow-y-auto">
+                      ${nums.slice(0, 30).map(n => `
+                        <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold tabular-nums ${isPeg ? 'bg-[#160A26] text-[#E6D35C] border border-[#E6D35C]/40' : 'bg-white text-[#2A0845] border border-[#EFEBF5]'}">${n}</span>
+                      `).join('')}
+                      ${nums.length > 30 ? `<span class="text-[10px] font-bold opacity-80">+${nums.length - 30} más</span>` : ''}
+                    </div>
+                  </div>
+                ` : ''}
+
+                ${cfg.hasSign ? `
+                  <div class="grid grid-cols-4 gap-1.5 pt-1">
+                    ${Object.entries(ZODIAC_MAP).map(([ab, meta]) => `
+                      <button type="button" onclick="state.tripleSignoAbbrev='${ab}'; render();"
+                        class="tap rounded-[12px] p-1.5 flex flex-col items-center border cursor-pointer ${state.tripleSignoAbbrev===ab ? 'bg-[#2A0845] text-[#E6D35C] border-[#E6D35C]' : 'bg-[#F7F6F9] text-[#1A1625] border-[#EFEBF5]'}">
+                        <img src="/demo/app-movil/signos/${ab}.png" alt="${meta.name}" class="w-8 h-8 rounded-full object-cover" />
+                        <span class="text-[9px] font-bold mt-1 truncate w-full text-center">${meta.name}</span>
+                      </button>
+                    `).join('')}
+                  </div>
+                ` : ''}
               </div>
-              <div class="grid grid-cols-4 gap-1.5">
-                ${Object.entries(ZODIAC_MAP).map(([ab, meta]) => `
-                  <button onclick="state.tripleSignoAbbrev='${ab}'; render();"
-                    class="tap rounded-[12px] p-1.5 flex flex-col items-center border cursor-pointer ${state.tripleSignoAbbrev===ab ? 'bg-[#2A0845] text-[#E6D35C] border-[#E6D35C]' : 'bg-[#F7F6F9] text-[#1A1625] border-[#EFEBF5]'}">
-                    <img src="/demo/app-movil/signos/${ab}.png" alt="${meta.name}" class="w-8 h-8 rounded-full object-cover" />
-                    <span class="text-[9px] font-bold mt-1 truncate w-full text-center">${meta.name}</span>
-                  </button>
-                `).join('')}
-              </div>
-            </div>
-          ` : state.arrejuntaoMode === 'ARRIMAO' ? `
-            <div class="siete-card p-4 text-center space-y-2">
-              <div class="text-xs font-extrabold text-[#4A148C] uppercase">El Arrimao (4 cifras) · Paga 6.000 x 1</div>
-              <input type="text" inputmode="numeric" maxlength="4" value="${state.arrimaoNumber}"
-                oninput="state.arrimaoNumber=this.value.replace(/\\D/g,'').slice(0,4);"
-                class="w-44 text-center tabular-nums text-3xl font-extrabold rounded-[14px] border-2 border-[#8E24AA] bg-[#EFEBF5] text-[#2A0845] py-2.5 tracking-widest" />
-            </div>
-          ` : `
-            <div class="rounded-[18px] p-4 text-center space-y-2 border border-[#E6D35C]/60" style="background: linear-gradient(135deg, #2A0845 0%, #4A148C 100%);">
-              <div class="text-[10px] font-extrabold uppercase tracking-widest text-[#E6D35C]">🏆 Premio Mayor · El Pegadito (5 cifras)</div>
-              <div class="text-xl font-extrabold text-white tabular-nums">60.000 x 1</div>
-              <input type="text" inputmode="numeric" maxlength="5" value="${state.pegaditoNumber}"
-                oninput="state.pegaditoNumber=this.value.replace(/\\D/g,'').slice(0,5);"
-                class="w-52 text-center tabular-nums text-3xl font-extrabold rounded-[14px] border-2 border-[#E6D35C] bg-[#160A26] text-[#E6D35C] py-2.5 tracking-widest" />
-            </div>
-          `}
+            `;
+          })()}
 
           <div class="grid grid-cols-5 gap-1">
             ${DRAW_HOURS.map(h => `
@@ -2411,13 +2630,13 @@
 
           <div class="siete-card p-3.5 space-y-2">
             <div class="flex justify-between text-xs font-semibold text-[#6E6A7C]">
-              <span>MONTO APUESTA EN BS.</span>
-              <span class="tabular-nums text-[#8E24AA]">$${bsToUsd(state.betAmountBs).toFixed(2)} USD</span>
+              <span>MONTO POR JUGADA EN BS.</span>
+              <span class="tabular-nums text-[#8E24AA]">Total (${st.totalPlays} jug.): Bs ${fmtBs(st.totalBs)} · $${bsToUsd(st.totalBs).toFixed(2)}</span>
             </div>
             <div class="relative flex items-center">
               <span class="absolute left-3 text-lg font-bold text-[#4A148C]">Bs</span>
-              <input type="number" inputmode="decimal" min="1" step="10" value="${state.betAmountBs}"
-                oninput="state.betAmountBs=parseFloat(this.value)||0;"
+              <input id="arj-bet-amt" type="number" inputmode="decimal" min="1" step="10" value="${state.betAmountBs}"
+                oninput="updateArrejuntaoField('arj-bet-amt','betAmountBs',parseFloat(this.value)||0)"
                 class="w-full rounded-[12px] bg-[#F7F6F9] border border-[#EFEBF5] focus:border-[#8E24AA] focus:outline-none pl-10 pr-3 py-2 text-2xl font-bold tabular-nums text-[#1A1625]" />
             </div>
           </div>
@@ -2434,8 +2653,8 @@
 
           <button onclick="buyArrejuntao()" class="tap w-full py-4 rounded-[14px] bg-[#8E24AA] text-white font-bold text-sm shadow-lg cursor-pointer tabular-nums">
             ${state.arrejuntaoPayMethod === 'TRANSFERENCIA'
-              ? `Ver Cuenta y Subir Transferencia · Bs ${fmtBs(state.betAmountBs)}`
-              : `Ver Datos y Subir Pago Móvil · Bs ${fmtBs(state.betAmountBs)}`}
+              ? `Ver Cuenta y Subir Transferencia · Bs ${fmtBs(st.totalBs)}`
+              : `Ver Datos y Subir Pago Móvil · Bs ${fmtBs(st.totalBs)}`}
           </button>
         `;
       }

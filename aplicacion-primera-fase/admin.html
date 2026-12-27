@@ -662,9 +662,10 @@
               <select onchange="state.monitorTypeFilter=this.value; render();" class="pill-input">
                 <option value="ALL" ${state.monitorTypeFilter==='ALL'?'selected':''}>Todos los tipos</option>
                 <option value="Animalito" ${state.monitorTypeFilter==='Animalito'?'selected':''}>Animalito</option>
-                <option value="Triple A" ${state.monitorTypeFilter==='Triple A'?'selected':''}>Triple A</option>
-                <option value="Triple B" ${state.monitorTypeFilter==='Triple B'?'selected':''}>Triple B</option>
-                <option value="Signo" ${state.monitorTypeFilter==='Signo'?'selected':''}>Triple + Signo</option>
+                <option value="Triple" ${state.monitorTypeFilter==='Triple'?'selected':''}>Triple (A / B / C)</option>
+                <option value="Terminal" ${state.monitorTypeFilter==='Terminal'?'selected':''}>Terminal (A / B / C)</option>
+                <option value="Triple + Signo" ${state.monitorTypeFilter==='Triple + Signo'?'selected':''}>Triple + Signo</option>
+                <option value="Terminal + Signo" ${state.monitorTypeFilter==='Terminal + Signo'?'selected':''}>Terminal + Signo</option>
                 <option value="Arrimao" ${state.monitorTypeFilter==='Arrimao'?'selected':''}>El Arrimao</option>
                 <option value="Pegadito" ${state.monitorTypeFilter==='Pegadito'?'selected':''}>El Pegadito</option>
               </select>
