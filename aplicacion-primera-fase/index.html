@@ -280,7 +280,8 @@
       authView: 'REGISTER',
       authBusy: false,
       authForm: {
-        fullName: '', docPrefix: 'V', docNumber: '', phone: '', email: '', password: '', otpInput: '', expectedOtp: '742819'
+        fullName: '', docPrefix: 'V', docNumber: '', phone: '', email: '', loginId: '', password: '', confirmPassword: '', newPassword: '',
+        showPass: false, showConfirmPass: false, showNewPass: false, otpInput: '', expectedOtp: '742819'
       },
       googleDraft: { email: '', fullName: '', avatarColor: '#4A148C', customEmail: '' },
 
@@ -790,8 +791,40 @@
     }
 
     // =========================================================================
-    // REGISTRO OPCIONAL / GOOGLE
+    // REGISTRO CON CORREO + TELÉFONO + OJITO DE CONTRASEÑA + VALIDACIÓN GOOGLE
     // =========================================================================
+    function getSavedAccounts() {
+      try { return JSON.parse(localStorage.getItem('siete_v1_accounts') || '[]') || []; } catch { return []; }
+    }
+    function saveAccountRecord(rec) {
+      const list = getSavedAccounts().filter(a => a.email !== rec.email);
+      list.unshift(rec);
+      try { localStorage.setItem('siete_v1_accounts', JSON.stringify(list)); } catch {}
+    }
+
+    function eyeIconSvg(visible) {
+      return visible
+        ? `<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`
+        : `<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
+    }
+
+    function toggleAuthEye(inputId, stateKey, btnEl) {
+      state.authForm[stateKey] = !state.authForm[stateKey];
+      const inp = document.getElementById(inputId);
+      if (inp) inp.type = state.authForm[stateKey] ? 'text' : 'password';
+      if (btnEl) {
+        btnEl.innerHTML = eyeIconSvg(state.authForm[stateKey]);
+        btnEl.setAttribute('aria-label', state.authForm[stateKey] ? 'Ocultar contraseña' : 'Ver contraseña');
+      }
+    }
+
+    function formatVePhone(raw) {
+      const d = String(raw || '').replace(/\D/g, '').slice(0, 11);
+      if (!d) return '';
+      if (d.startsWith('0')) return `+58 ${d.slice(1, 4)}-${d.slice(4, 7)}-${d.slice(7)}`;
+      return `+58 ${d}`;
+    }
+
     function persistAndEnterApp(userObj) {
       state.user = {
         ...userObj,
@@ -802,7 +835,7 @@
       state.showAuthFlow = false;
       state.tab = 'HOME';
       try { localStorage.setItem('siete_auth_user', JSON.stringify(state.user)); } catch {}
-      showToast(`✓ Bienvenido a *siete v1.0, ${state.user.fullName}`);
+      showToast(userObj.googleVerified ? `✓ Cuenta validada con Google (${state.user.email})` : `✓ Bienvenido a *siete v1.0, ${state.user.fullName}`);
       render();
     }
 
@@ -812,21 +845,115 @@
       render();
     }
 
+    function openGooglePicker() {
+      state.authView = 'GOOGLE_PICKER';
+      render();
+    }
+
     function selectGoogleAccount(fullName, email) {
-      if (!email || !email.includes('@')) return showToast('Ingresa un correo Google válido');
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      if (!cleanEmail || !cleanEmail.includes('@')) return showToast('Ingresa un correo Google válido (@gmail.com)');
       state.authBusy = true;
       render();
       setTimeout(() => {
         state.authBusy = false;
-        persistAndEnterApp({
-          fullName: fullName.trim() || email.split('@')[0],
-          email: email.trim().toLowerCase(),
-          documentId: 'V-24551209',
-          phone: '+58 412-555-4821',
-          googleVerified: true,
-          balanceBs: state.user.balanceBs
-        });
+        state.googleDraft = {
+          email: cleanEmail,
+          fullName: String(fullName || '').trim() || cleanEmail.split('@')[0],
+          avatarColor: '#8E24AA',
+          customEmail: ''
+        };
+        state.authForm.fullName = state.googleDraft.fullName;
+        state.authForm.email = state.googleDraft.email;
+        state.authView = 'GOOGLE_PHONE';
+        showToast('✓ Cuenta de Google validada · Completa tu teléfono');
+        render();
       }, 650);
+    }
+
+    function completeGoogleRegistration() {
+      const digits = state.authForm.phone.replace(/\D/g, '');
+      if (digits.length < 10) return showToast('Ingresa un número de teléfono válido (ej. 04125551234)');
+      const phoneFmt = formatVePhone(digits);
+      const acc = {
+        fullName: state.googleDraft.fullName || state.authForm.fullName || 'Usuario *siete',
+        email: state.googleDraft.email,
+        phone: phoneFmt,
+        phoneRaw: digits,
+        googleVerified: true,
+        password: ''
+      };
+      saveAccountRecord(acc);
+      persistAndEnterApp(acc);
+    }
+
+    function submitManualRegister() {
+      const f = state.authForm;
+      const name = f.fullName.trim();
+      const email = f.email.trim().toLowerCase();
+      const phoneDigits = f.phone.replace(/\D/g, '');
+      if (name.length < 3) return showToast('Ingresa tu nombre y apellido');
+      if (!email.includes('@') || !email.includes('.')) return showToast('Ingresa un correo electrónico válido');
+      if (phoneDigits.length < 10) return showToast('Ingresa un teléfono válido (ej. 04125551234)');
+      if (f.password.length < 6) return showToast('La contraseña debe tener al menos 6 caracteres');
+      if (f.confirmPassword && f.confirmPassword !== f.password) return showToast('Las contraseñas no coinciden');
+
+      const acc = {
+        fullName: name,
+        email,
+        phone: formatVePhone(phoneDigits),
+        phoneRaw: phoneDigits,
+        password: f.password,
+        googleVerified: false
+      };
+      saveAccountRecord(acc);
+      persistAndEnterApp(acc);
+    }
+
+    function submitManualLogin() {
+      const f = state.authForm;
+      const idRaw = (f.loginId || f.email || '').trim().toLowerCase();
+      const idDigits = idRaw.replace(/\D/g, '');
+      if (!idRaw) return showToast('Ingresa tu correo electrónico o teléfono');
+      if (f.password.length < 4) return showToast('Ingresa tu contraseña');
+
+      const accounts = getSavedAccounts();
+      const found = accounts.find(a =>
+        a.email === idRaw || (idDigits.length >= 10 && a.phoneRaw && a.phoneRaw.endsWith(idDigits.slice(-10)))
+      );
+      if (found) {
+        if (found.password && found.password !== f.password) {
+          return showToast('Contraseña incorrecta · Toca el ojito 👁️ para verificarla');
+        }
+        return persistAndEnterApp(found);
+      }
+      persistAndEnterApp({
+        fullName: idRaw.includes('@') ? idRaw.split('@')[0] : 'Usuario *siete',
+        email: idRaw.includes('@') ? idRaw : `${idDigits}@siete.ve`,
+        phone: idDigits.length >= 10 ? formatVePhone(idDigits) : '+58 412-555-4821',
+        googleVerified: false
+      });
+    }
+
+    function submitForgotPassword() {
+      const f = state.authForm;
+      const idRaw = (f.loginId || f.email || '').trim().toLowerCase();
+      if (!idRaw) return showToast('Ingresa tu correo o teléfono registrado');
+      if (f.newPassword.length < 6) return showToast('La nueva contraseña debe tener al menos 6 caracteres');
+      const accounts = getSavedAccounts();
+      const idDigits = idRaw.replace(/\D/g, '');
+      const idx = accounts.findIndex(a =>
+        a.email === idRaw || (idDigits.length >= 10 && a.phoneRaw && a.phoneRaw.endsWith(idDigits.slice(-10)))
+      );
+      if (idx >= 0) {
+        accounts[idx].password = f.newPassword;
+        try { localStorage.setItem('siete_v1_accounts', JSON.stringify(accounts)); } catch {}
+      }
+      f.password = f.newPassword;
+      f.newPassword = '';
+      state.authView = 'LOGIN';
+      showToast('✓ Contraseña actualizada correctamente · Ya puedes iniciar sesión');
+      render();
     }
 
     function logoutAuthSession() {
@@ -839,6 +966,167 @@
 
     function renderAuthScreen() {
       const f = state.authForm;
+      const googleIconSvg = `
+        <svg viewBox="0 0 24 24" class="w-5 h-5 shrink-0">
+          <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+          <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
+          <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+        </svg>
+      `;
+
+      // SELECTOR DE CUENTA GOOGLE (VALIDACIÓN CON GOOGLE)
+      if (state.authView === 'GOOGLE_PICKER') {
+        const accounts = [
+          { name: 'Carolina Villalobos', email: 'carolina.villalobos7@gmail.com', color: '#4A148C' },
+          { name: 'Carlos Mendoza', email: 'carlos.mendoza@gmail.com', color: '#8E24AA' }
+        ];
+        return `
+          <div class="flex-1 hero-royal px-5 py-8 flex flex-col justify-center min-h-[100dvh]">
+            <div class="bg-white rounded-[24px] p-6 shadow-2xl space-y-4 text-[#1A1625]">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  ${googleIconSvg}
+                  <span class="text-sm font-bold text-[#1A1625]">Validar con Google</span>
+                </div>
+                <button onclick="state.authView='REGISTER'; render();" class="tap w-8 h-8 rounded-full bg-[#F7F6F9] text-xs font-bold text-[#6E6A7C] cursor-pointer">✕</button>
+              </div>
+
+              <div>
+                <h2 class="text-lg font-extrabold text-[#1A1625]">Elige tu cuenta de Google</h2>
+                <p class="text-xs text-[#6E6A7C] mt-0.5">Para validar tu acceso en <strong class="text-[#4A148C]">*siete v1.0</strong></p>
+              </div>
+
+              ${state.authBusy ? `
+                <div class="py-8 text-center space-y-2">
+                  <div class="w-10 h-10 mx-auto rounded-full border-4 border-[#EFEBF5] border-t-[#8E24AA] animate-spin"></div>
+                  <div class="text-xs font-bold text-[#4A148C]">Validando identidad con Google...</div>
+                </div>
+              ` : `
+                <div class="divide-y divide-[#EFEBF5] border border-[#EFEBF5] rounded-[16px] overflow-hidden">
+                  ${accounts.map(acc => `
+                    <button onclick="selectGoogleAccount('${acc.name}', '${acc.email}')"
+                      class="tap w-full px-4 py-3.5 flex items-center gap-3 hover:bg-[#F7F6F9] text-left cursor-pointer">
+                      <span class="w-10 h-10 rounded-full text-white text-xs font-bold flex items-center justify-center shrink-0" style="background:${acc.color}">
+                        ${getInitials(acc.name)}
+                      </span>
+                      <div class="min-w-0">
+                        <div class="text-sm font-bold text-[#1A1625] truncate">${acc.name}</div>
+                        <div class="text-xs text-[#6E6A7C] truncate">${acc.email}</div>
+                      </div>
+                    </button>
+                  `).join('')}
+                </div>
+
+                <div class="pt-1 space-y-2">
+                  <label class="text-[11px] font-bold text-[#6E6A7C] uppercase">O escribe otro correo Gmail</label>
+                  <div class="flex gap-2">
+                    <input type="email" value="${state.googleDraft.customEmail}"
+                      oninput="state.googleDraft.customEmail=this.value;"
+                      placeholder="tu.correo@gmail.com"
+                      class="flex-1 rounded-[12px] bg-[#F7F6F9] border border-[#EFEBF5] px-3 py-2.5 text-xs font-semibold focus:outline-none focus:border-[#8E24AA]" />
+                    <button onclick="selectGoogleAccount(state.googleDraft.customEmail.split('@')[0], state.googleDraft.customEmail)"
+                      class="tap px-4 py-2.5 rounded-[12px] bg-[#4A148C] text-white text-xs font-bold cursor-pointer">Validar</button>
+                  </div>
+                </div>
+              `}
+            </div>
+          </div>
+        `;
+      }
+
+      // PASO 2 GOOGLE: CONFIRMAR TELÉFONO VENEZOLANO
+      if (state.authView === 'GOOGLE_PHONE') {
+        return `
+          <div class="flex-1 hero-royal px-5 py-8 flex flex-col justify-between min-h-[100dvh] text-white">
+            <div class="flex items-center justify-between">
+              ${sieteLogo('#E6D35C', '#E6D35C', 'text-[22px]')}
+              <span class="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[11px] font-bold">✓ Google Verificado</span>
+            </div>
+
+            <div class="bg-white rounded-[24px] p-6 text-[#1A1625] shadow-2xl space-y-4 my-auto">
+              <div class="flex items-center gap-3 pb-3 border-b border-[#EFEBF5]">
+                <div class="w-11 h-11 rounded-full bg-[#4A148C] text-[#E6D35C] font-bold text-sm flex items-center justify-center">
+                  ${getInitials(state.googleDraft.fullName)}
+                </div>
+                <div class="min-w-0">
+                  <div class="text-sm font-extrabold truncate">${state.googleDraft.fullName}</div>
+                  <div class="text-xs text-emerald-700 font-semibold truncate">✓ ${state.googleDraft.email}</div>
+                </div>
+              </div>
+
+              <div>
+                <h2 class="text-lg font-extrabold text-[#1A1625]">Agrega tu <span class="font-editorial text-[#8E24AA]">teléfono</span></h2>
+                <p class="text-xs text-[#6E6A7C] mt-0.5">Para validar tus recargas, boletos y reportes en *siete v1.0.</p>
+              </div>
+
+              <div>
+                <label class="text-xs font-bold text-[#1A1625]">Teléfono (Venezuela)</label>
+                <input type="tel" inputmode="numeric" value="${f.phone}"
+                  oninput="state.authForm.phone=this.value.replace(/\\D/g,'').slice(0,11);"
+                  placeholder="04125551234"
+                  class="mt-1.5 w-full rounded-[12px] bg-[#F7F6F9] border border-[#EFEBF5] focus:border-[#8E24AA] focus:outline-none px-3.5 py-3 text-sm font-bold tabular-nums" />
+              </div>
+
+              <button onclick="completeGoogleRegistration()"
+                class="tap w-full py-3.5 rounded-[12px] bg-[#8E24AA] text-white font-bold text-sm shadow-lg cursor-pointer">
+                Activar mi Cuenta *siete →
+              </button>
+            </div>
+            <div></div>
+          </div>
+        `;
+      }
+
+      // RECUPERAR CONTRASEÑA (CON OJITO)
+      if (state.authView === 'FORGOT') {
+        return `
+          <div class="flex-1 hero-royal px-5 pt-5 pb-8 flex flex-col justify-between min-h-[100dvh] text-white">
+            <div class="flex items-center justify-between">
+              <button onclick="state.authView='LOGIN'; render();" class="tap px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 text-xs font-bold text-white cursor-pointer">← Volver</button>
+              <span class="text-[11px] font-semibold text-[#E6D35C]">Recuperar acceso</span>
+            </div>
+
+            <div class="bg-white rounded-[24px] p-6 text-[#1A1625] shadow-2xl space-y-4 my-auto">
+              <div>
+                <h2 class="text-xl font-extrabold text-[#1A1625]">Restablecer <span class="font-editorial text-[#8E24AA]">contraseña</span></h2>
+                <p class="text-xs text-[#6E6A7C] mt-1">Ingresa tu correo o teléfono registrado y crea tu nueva contraseña.</p>
+              </div>
+
+              <div class="space-y-3">
+                <div>
+                  <label class="text-xs font-bold text-[#1A1625]">Correo electrónico o teléfono</label>
+                  <input type="text" value="${f.loginId || f.email}" oninput="state.authForm.loginId=this.value;"
+                    placeholder="correo@gmail.com o 04125551234"
+                    class="mt-1.5 w-full rounded-[12px] bg-[#F7F6F9] border border-[#EFEBF5] focus:border-[#8E24AA] focus:outline-none px-3.5 py-3 text-sm font-semibold" />
+                </div>
+
+                <div>
+                  <label class="text-xs font-bold text-[#1A1625]">Nueva contraseña</label>
+                  <div class="relative mt-1.5 flex items-center">
+                    <input id="auth-new-pass" type="${f.showNewPass ? 'text' : 'password'}" value="${f.newPassword}"
+                      oninput="state.authForm.newPassword=this.value;"
+                      placeholder="Mínimo 6 caracteres"
+                      class="w-full rounded-[12px] bg-[#F7F6F9] border border-[#EFEBF5] focus:border-[#8E24AA] focus:outline-none pl-3.5 pr-12 py-3 text-sm font-semibold" />
+                    <button type="button" onclick="toggleAuthEye('auth-new-pass', 'showNewPass', this)"
+                      aria-label="${f.showNewPass ? 'Ocultar contraseña' : 'Ver contraseña'}"
+                      class="tap absolute right-2 p-2 rounded-lg text-[#4A148C] hover:bg-[#EFEBF5] cursor-pointer">
+                      ${eyeIconSvg(f.showNewPass)}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <button onclick="submitForgotPassword()"
+                class="tap w-full py-3.5 rounded-[12px] bg-[#8E24AA] text-white font-bold text-sm shadow-lg cursor-pointer">
+                Guardar nueva contraseña →
+              </button>
+            </div>
+            <div></div>
+          </div>
+        `;
+      }
+
       const isLogin = state.authView === 'LOGIN';
       return `
         <div class="flex-1 hero-royal px-5 pt-5 pb-8 flex flex-col justify-between min-h-[100dvh] text-white">
@@ -847,7 +1135,7 @@
               <button onclick="state.showAuthFlow=false; render();" class="tap px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 text-xs font-bold text-white cursor-pointer">← Volver</button>
               <span class="text-[11px] font-semibold text-[#E6D35C]">Primera Fase v1.0</span>
             </div>
-            <div class="text-center space-y-2">
+            <div class="text-center space-y-1.5">
               <div class="flex justify-center">${sieteLogo('#E6D35C', '#E6D35C', 'text-[26px]')}</div>
               <h1 class="font-editorial text-[30px] font-bold text-[#E6D35C] leading-none pt-1">Tu cuenta *siete</h1>
               <p class="text-xs text-purple-200/90">Guarda tus boletos, recargas y reportes de semáforo.</p>
@@ -856,31 +1144,130 @@
 
           <div class="bg-white rounded-[24px] p-5 text-[#1A1625] shadow-2xl space-y-3.5 mt-4">
             <div class="grid grid-cols-2 p-1 rounded-full bg-[#EFEBF5]">
-              <button onclick="state.authView='REGISTER'; render();" class="tap py-2 rounded-full text-xs font-bold cursor-pointer ${!isLogin ? 'bg-white text-[#4A148C]' : 'text-[#6E6A7C]'}">Crear cuenta</button>
-              <button onclick="state.authView='LOGIN'; render();" class="tap py-2 rounded-full text-xs font-bold cursor-pointer ${isLogin ? 'bg-white text-[#4A148C]' : 'text-[#6E6A7C]'}">Iniciar sesión</button>
+              <button onclick="state.authView='REGISTER'; render();" class="tap py-2 rounded-full text-xs font-bold cursor-pointer ${!isLogin ? 'bg-white text-[#4A148C] shadow-xs' : 'text-[#6E6A7C]'}">Crear cuenta</button>
+              <button onclick="state.authView='LOGIN'; render();" class="tap py-2 rounded-full text-xs font-bold cursor-pointer ${isLogin ? 'bg-white text-[#4A148C] shadow-xs' : 'text-[#6E6A7C]'}">Iniciar sesión</button>
             </div>
 
-            <button onclick="selectGoogleAccount('Carlos Mendoza', 'carlos.mendoza@gmail.com')"
+            <!-- Botón Oficial Validar con Google -->
+            <button onclick="openGooglePicker()"
               class="tap w-full py-3 px-4 rounded-[12px] bg-white border-2 border-[#EFEBF5] hover:border-[#8E24AA] flex items-center justify-center gap-2.5 text-sm font-bold text-[#1A1625] cursor-pointer">
-              <span>${state.authBusy ? 'Validando Google...' : 'Continuar con Google'}</span>
+              ${googleIconSvg}
+              <span>${isLogin ? 'Iniciar sesión con Google' : 'Registrarse y validar con Google'}</span>
             </button>
 
-            <div class="space-y-2.5">
-              ${!isLogin ? `
-                <input type="text" value="${f.fullName}" oninput="state.authForm.fullName=this.value;" placeholder="Nombre y Apellido"
-                  class="w-full rounded-[12px] bg-[#F7F6F9] border border-[#EFEBF5] px-3.5 py-2.5 text-sm font-semibold" />
-              ` : ''}
-              <input type="email" value="${f.email}" oninput="state.authForm.email=this.value;" placeholder="Correo electrónico"
-                class="w-full rounded-[12px] bg-[#F7F6F9] border border-[#EFEBF5] px-3.5 py-2.5 text-sm font-semibold" />
-              <input type="password" value="${f.password}" oninput="state.authForm.password=this.value;" placeholder="Contraseña"
-                class="w-full rounded-[12px] bg-[#F7F6F9] border border-[#EFEBF5] px-3.5 py-2.5 text-sm font-semibold" />
-              <button onclick="if(!state.authForm.email.includes('@')){showToast('Ingresa un correo válido');}else{persistAndEnterApp({fullName:state.authForm.fullName||state.authForm.email.split('@')[0],email:state.authForm.email,documentId:'V-24551209',phone:'+58 412-555-4821',googleVerified:false});}"
-                class="tap w-full py-3.5 rounded-[12px] bg-[#8E24AA] text-white font-bold text-sm shadow-lg cursor-pointer">
-                ${isLogin ? 'Entrar →' : 'Crear cuenta →'}
-              </button>
+            <div class="flex items-center gap-3 text-[11px] text-[#6E6A7C] font-semibold">
+              <span class="flex-1 h-px bg-[#EFEBF5]"></span>
+              <span>o con correo y teléfono</span>
+              <span class="flex-1 h-px bg-[#EFEBF5]"></span>
             </div>
+
+            ${!isLogin ? `
+              <div class="space-y-3">
+                <div>
+                  <label class="text-xs font-bold text-[#1A1625]">Nombre y Apellido</label>
+                  <input type="text" value="${f.fullName}" oninput="state.authForm.fullName=this.value;"
+                    placeholder="Ej. Carolina Villalobos"
+                    class="mt-1 w-full rounded-[12px] bg-[#F7F6F9] border border-[#EFEBF5] focus:border-[#8E24AA] focus:outline-none px-3.5 py-2.5 text-sm font-semibold" />
+                </div>
+
+                <div>
+                  <label class="text-xs font-bold text-[#1A1625]">Correo electrónico</label>
+                  <input type="email" value="${f.email}" oninput="state.authForm.email=this.value;"
+                    placeholder="tu.correo@gmail.com"
+                    class="mt-1 w-full rounded-[12px] bg-[#F7F6F9] border border-[#EFEBF5] focus:border-[#8E24AA] focus:outline-none px-3.5 py-2.5 text-sm font-semibold" />
+                </div>
+
+                <div>
+                  <label class="text-xs font-bold text-[#1A1625]">Teléfono</label>
+                  <input type="tel" inputmode="numeric" value="${f.phone}"
+                    oninput="state.authForm.phone=this.value.replace(/\\D/g,'').slice(0,11);"
+                    placeholder="Ej. 04125551234"
+                    class="mt-1 w-full rounded-[12px] bg-[#F7F6F9] border border-[#EFEBF5] focus:border-[#8E24AA] focus:outline-none px-3.5 py-2.5 text-sm font-semibold tabular-nums" />
+                </div>
+
+                <div>
+                  <label class="text-xs font-bold text-[#1A1625]">Contraseña</label>
+                  <div class="relative mt-1 flex items-center">
+                    <input id="auth-reg-pass" type="${f.showPass ? 'text' : 'password'}" value="${f.password}"
+                      oninput="state.authForm.password=this.value;"
+                      placeholder="Mínimo 6 caracteres"
+                      class="w-full rounded-[12px] bg-[#F7F6F9] border border-[#EFEBF5] focus:border-[#8E24AA] focus:outline-none pl-3.5 pr-12 py-2.5 text-sm font-semibold" />
+                    <button type="button" onclick="toggleAuthEye('auth-reg-pass', 'showPass', this)"
+                      aria-label="${f.showPass ? 'Ocultar contraseña' : 'Ver contraseña'}"
+                      class="tap absolute right-2 p-2 rounded-lg text-[#4A148C] hover:bg-[#EFEBF5] cursor-pointer">
+                      ${eyeIconSvg(f.showPass)}
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label class="text-xs font-bold text-[#1A1625]">Confirmar contraseña</label>
+                  <div class="relative mt-1 flex items-center">
+                    <input id="auth-reg-confirm" type="${f.showConfirmPass ? 'text' : 'password'}" value="${f.confirmPassword}"
+                      oninput="state.authForm.confirmPassword=this.value;"
+                      placeholder="Repite tu contraseña"
+                      class="w-full rounded-[12px] bg-[#F7F6F9] border border-[#EFEBF5] focus:border-[#8E24AA] focus:outline-none pl-3.5 pr-12 py-2.5 text-sm font-semibold" />
+                    <button type="button" onclick="toggleAuthEye('auth-reg-confirm', 'showConfirmPass', this)"
+                      aria-label="${f.showConfirmPass ? 'Ocultar contraseña' : 'Ver contraseña'}"
+                      class="tap absolute right-2 p-2 rounded-lg text-[#4A148C] hover:bg-[#EFEBF5] cursor-pointer">
+                      ${eyeIconSvg(f.showConfirmPass)}
+                    </button>
+                  </div>
+                </div>
+
+                <button onclick="submitManualRegister()"
+                  class="tap w-full py-3.5 rounded-[12px] bg-[#8E24AA] text-white font-bold text-sm shadow-lg cursor-pointer">
+                  Crear cuenta →
+                </button>
+
+                <div class="text-center text-xs text-[#6E6A7C] pt-1">
+                  ¿Ya tienes una cuenta?
+                  <button onclick="state.authView='LOGIN'; render();" class="font-bold text-[#4A148C] underline cursor-pointer">Iniciar sesión</button>
+                </div>
+              </div>
+            ` : `
+              <div class="space-y-3">
+                <div>
+                  <label class="text-xs font-bold text-[#1A1625]">Correo electrónico o Teléfono</label>
+                  <input type="text" value="${f.loginId || f.email}" oninput="state.authForm.loginId=this.value;"
+                    placeholder="correo@gmail.com o 04125551234"
+                    class="mt-1 w-full rounded-[12px] bg-[#F7F6F9] border border-[#EFEBF5] focus:border-[#8E24AA] focus:outline-none px-3.5 py-2.5 text-sm font-semibold" />
+                </div>
+
+                <div>
+                  <div class="flex items-center justify-between">
+                    <label class="text-xs font-bold text-[#1A1625]">Contraseña</label>
+                    <button type="button" onclick="state.authView='FORGOT'; render();"
+                      class="text-xs font-semibold text-[#4A148C] hover:underline cursor-pointer">¿Olvidaste tu contraseña?</button>
+                  </div>
+                  <div class="relative mt-1 flex items-center">
+                    <input id="auth-login-pass" type="${f.showPass ? 'text' : 'password'}" value="${f.password}"
+                      oninput="state.authForm.password=this.value;"
+                      placeholder="Tu contraseña"
+                      class="w-full rounded-[12px] bg-[#F7F6F9] border border-[#EFEBF5] focus:border-[#8E24AA] focus:outline-none pl-3.5 pr-12 py-2.5 text-sm font-semibold" />
+                    <button type="button" onclick="toggleAuthEye('auth-login-pass', 'showPass', this)"
+                      aria-label="${f.showPass ? 'Ocultar contraseña' : 'Ver contraseña'}"
+                      class="tap absolute right-2 p-2 rounded-lg text-[#4A148C] hover:bg-[#EFEBF5] cursor-pointer">
+                      ${eyeIconSvg(f.showPass)}
+                    </button>
+                  </div>
+                </div>
+
+                <button onclick="submitManualLogin()"
+                  class="tap w-full py-3.5 rounded-[12px] bg-[#8E24AA] text-white font-bold text-sm shadow-lg cursor-pointer">
+                  Iniciar sesión
+                </button>
+
+                <div class="text-center text-xs text-[#6E6A7C] pt-1">
+                  ¿No tienes una cuenta?
+                  <button onclick="state.authView='REGISTER'; render();" class="font-bold text-[#4A148C] underline cursor-pointer">Regístrate</button>
+                </div>
+              </div>
+            `}
           </div>
-          <div></div>
+          <div class="text-center text-[11px] text-purple-200/75 mt-3">
+            Validación con Google OAuth + Registro Correo &amp; Teléfono *siete v1.0
+          </div>
         </div>
       `;
     }
@@ -1738,7 +2125,11 @@
             <span class="px-3 py-1 rounded-full bg-[#EFEBF5] text-[#4A148C] text-[11px] font-extrabold">Aplicación Primera Fase · v1.0</span>
             <div>
               <div class="text-base font-bold text-[#1A1625]">${state.user.fullName}</div>
-              <div class="text-xs text-[#6E6A7C]">${state.user.documentId || 'V-24551209'} · ${state.user.phone}</div>
+              <div class="text-xs text-[#6E6A7C]">${state.user.email || ''}</div>
+              <div class="text-xs font-semibold text-[#4A148C] mt-0.5">${state.user.phone || ''}</div>
+              <div class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${state.user.googleVerified ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-[#EFEBF5] text-[#4A148C]'}">
+                ${state.user.googleVerified ? '✓ Validado con Google' : '✓ Cuenta Correo y Teléfono'}
+              </div>
             </div>
             <button onclick="openManualAuthFlow('REGISTER')"
               class="tap w-full py-3 rounded-[12px] bg-[#FAF6E6] text-[#2A0845] font-bold text-xs border border-[#E6D35C] cursor-pointer">
