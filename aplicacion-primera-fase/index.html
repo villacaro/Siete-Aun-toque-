@@ -447,31 +447,43 @@
     const SERVICE_RECIPIENTS = {
       ARREJUNTAO: {
         name: 'Lotería EL ARREJUNTAO (*siete)',
-        holder: 'Operadora Lotería *siete, C.A.',
-        rif: 'J-50112233-9',
+        holder: 'Carolina Del C Villalobos',
+        accountType: 'VES',
+        rif: 'V08098897',
+        pagoMovilCi: '8098897',
         bank: '0102 · Banco de Venezuela',
         bankCode: '0102',
-        accountNumber: '0102-0771-10-0000777007',
-        phone: '0414-7770007',
-        zelleEmail: 'loteria@siete.ve',
-        zelleHolder: 'Siete Gaming Entertainment LLC',
-        binanceId: '777001928',
-        usdtTrc20: 'TLot777xK9mP3nR8wL2sD5cF6aH4jK7sP'
+        accountNumber: '01020105570000595829',
+        phone: '0414-4523610'
       },
       TELECOM: {
         name: 'Recargas y Servicios *siete',
-        holder: 'Servicios Digitales *siete, C.A.',
-        rif: 'J-50445566-1',
-        bank: '0134 · Banesco',
-        bankCode: '0134',
-        accountNumber: '0134-0912-33-9120045678',
-        phone: '0412-9001122',
-        zelleEmail: 'recargas@siete.ve',
-        zelleHolder: 'Siete Digital Payments LLC',
-        binanceId: '504455661',
-        usdtTrc20: 'TSrv900mQ2kP4nR8wL3sD9cF5aH6jK8xZ'
+        holder: 'Carolina Del C Villalobos',
+        accountType: 'VES',
+        rif: 'V08098897',
+        pagoMovilCi: '8098897',
+        bank: '0102 · Banco de Venezuela',
+        bankCode: '0102',
+        accountNumber: '01020105570000595829',
+        phone: '0414-4523610'
       }
     };
+
+    async function syncV1BankConfig() {
+      try {
+        const res = await fetch('/api/v1/config', { cache: 'no-store' });
+        if (!res.ok) return;
+        const cfg = await res.json();
+        if (cfg && cfg.bankConfig) {
+          ['ARREJUNTAO', 'TELECOM'].forEach(k => {
+            SERVICE_RECIPIENTS[k] = { ...SERVICE_RECIPIENTS[k], ...cfg.bankConfig };
+          });
+        }
+        if (cfg && typeof cfg.bcvRate === 'number' && cfg.bcvRate > 0) {
+          state.bcvRate = cfg.bcvRate;
+        }
+      } catch {}
+    }
 
     const TELECOM_PROVIDERS = [
       { code: 'MOVISTAR', name: 'Movistar', desc: 'Telefonía 4G', group: 'TELEFONIA' },
@@ -716,6 +728,18 @@
           body: JSON.stringify({ ticket: ticketObj, newBalanceBs: state.user.balanceBs })
         });
       } catch {}
+      try {
+        await fetch('/api/v1/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ...ticketObj,
+            customerName: state.user?.fullName || 'Usuario *siete',
+            customerEmail: state.user?.email || '',
+            customerPhone: state.user?.phone || ''
+          })
+        });
+      } catch {}
     }
 
     // =========================================================================
@@ -888,9 +912,9 @@
       const usd = bsToUsd(flow.amountBs).toFixed(2);
       let msg = '';
       if (flow.payChannel === 'TRANSFERENCIA') {
-        msg = `Transferencia Bancaria ${st.name}\nBanco: ${st.bank}\nCuenta: ${st.accountNumber}\nRIF: ${st.rif}\nTitular: ${st.holder}\nMonto exacto: Bs ${fmtBs(flow.amountBs)}`;
+        msg = `Transferencia Bancaria (${st.accountType || 'VES'})\nBanco: ${st.bank}\nTipo de cuenta: ${st.accountType || 'VES'}\nCuenta: ${st.accountNumber}\nCédula: ${st.rif}\nTitular: ${st.holder}\nMonto exacto: Bs ${fmtBs(flow.amountBs)}`;
       } else {
-        msg = `Pago Móvil ${st.name}\nBanco: ${st.bank}\nTeléfono: ${st.phone}\nRIF: ${st.rif}\nMonto exacto: Bs ${fmtBs(flow.amountBs)}`;
+        msg = `Pago Móvil *siete\nBanco: ${st.bank}\nTeléfono: ${st.phone}\nCédula: ${st.pagoMovilCi || st.rif}\nTitular: ${st.holder}\nMonto exacto: Bs ${fmtBs(flow.amountBs)}`;
       }
       navigator.clipboard?.writeText(msg).catch(() => {});
       showToast('✓ Todos los datos copiados al portapapeles');
@@ -1182,6 +1206,11 @@
       state.showAuthFlow = false;
       state.tab = 'HOME';
       try { localStorage.setItem('siete_auth_user', JSON.stringify(state.user)); } catch {}
+      fetch('/api/v1/clients/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(state.user)
+      }).catch(() => {});
       showToast(userObj.googleVerified ? `✓ Cuenta validada con Google (${state.user.email})` : `✓ Bienvenido a *siete v1.0, ${state.user.fullName}`);
       render();
     }
@@ -2527,14 +2556,16 @@
       const rows = ch === 'TRANSFERENCIA'
         ? [
             ['Banco', st.bank, st.bankCode],
+            ['Tipo de cuenta', st.accountType || 'VES', st.accountType || 'VES'],
             ['Número de Cuenta Bancaria', st.accountNumber, st.accountNumber.replace(/-/g, '')],
-            ['RIF Jurídico', st.rif, st.rif],
+            ['Cédula', st.rif, st.rif],
             ['Titular', st.holder, st.holder]
           ]
         : [
             ['Banco', st.bank, st.bankCode],
             ['Teléfono Pago Móvil', st.phone, st.phone.replace(/-/g, '')],
-            ['RIF / Cédula', st.rif, st.rif]
+            ['Cédula Pago Móvil', st.pagoMovilCi || '8098897', st.pagoMovilCi || '8098897'],
+            ['Titular', st.holder, st.holder]
           ];
 
       return `
@@ -2554,7 +2585,7 @@
 
             <div class="text-xs text-purple-200 px-1">
               Servicio: <strong class="text-white">${flow.title}</strong><br/>
-              <span class="text-[11px] text-[#E6D35C]">Cuenta receptora exclusiva: ${st.name} (${st.rif})</span>
+              <span class="text-[11px] text-[#E6D35C]">Titular: ${st.holder} (${st.rif})</span>
             </div>
 
             <div class="rounded-[16px] bg-[#2A0845] border border-[#E6D35C]/70 px-4 py-3.5 flex items-center justify-between gap-3">
@@ -2858,6 +2889,7 @@
       }
     }
 
+    syncV1BankConfig().then(() => render());
     SMap.syncStationsFromServer(STATIONS).then(() => render());
     setInterval(() => {
       SMap.syncStationsFromServer(STATIONS).then(changed => {

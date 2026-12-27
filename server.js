@@ -18,6 +18,7 @@ const ROOT_DIR = __dirname;
 const KIOSK_FILE = path.join(ROOT_DIR, 'demo', 'kiosco-demo.html');
 const MOBILE_FILE = path.join(ROOT_DIR, 'demo', 'app-movil', 'index.html');
 const FASE1_FILE = path.join(ROOT_DIR, 'aplicacion-primera-fase', 'index.html');
+const FASE1_ADMIN_FILE = path.join(ROOT_DIR, 'aplicacion-primera-fase', 'admin.html');
 const ACCESS_FILE = path.join(ROOT_DIR, 'demo', 'acceso-presentacion.html');
 const ADMIN_USERS_FILE = path.join(ROOT_DIR, 'demo', 'admin-usuarios.html');
 const PDVSA_FILE = path.join(ROOT_DIR, 'demo', 'vista-pdvsa.html');
@@ -295,14 +296,54 @@ const defaultState = {
       method: 'Billetera *7'
     }
   ],
-  stationOverrides: {}
+  stationOverrides: {},
+  v1Orders: [],
+  v1TreasuryMovements: [],
+  v1Clients: [
+    {
+      name: 'Carolina Del C Villalobos',
+      ci: 'V-8098897',
+      phone: '0414-4523610',
+      email: 'carolina.villalobos7@gmail.com',
+      createdAt: '2026-12-27T12:00:00.000Z'
+    }
+  ],
+  v1BankConfig: {
+    bank: '0102 · Banco de Venezuela',
+    bankCode: '0102',
+    accountType: 'VES',
+    accountNumber: '01020105570000595829',
+    rif: 'V08098897',
+    pagoMovilCi: '8098897',
+    phone: '0414-4523610',
+    holder: 'Carolina Del C Villalobos',
+    bdvDesc: 'BANCO DE VENEZUELA (0102) VES · 01020105570000595829',
+    bdvCommInPct: 1.5,
+    bdvCommOutPct: 0.3,
+    bancamigaDesc: 'BANCAMIGA (0172) PAGO MÓVIL',
+    bancamigaPhone: '',
+    bancamigaRif: 'V08098897',
+    bancamigaCommInPct: 1.5,
+    bancamigaCommOutPct: 0.3,
+    interbankInPct: 0.3,
+    interbankOutPct: 0.3,
+    fixedFeeBs: 0
+  }
 };
 
 function loadState() {
   try {
     if (fs.existsSync(STATE_FILE)) {
       const parsed = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
-      return { ...defaultState, ...parsed, stationOverrides: parsed.stationOverrides || {} };
+      return {
+        ...defaultState,
+        ...parsed,
+        stationOverrides: parsed.stationOverrides || {},
+        v1Orders: Array.isArray(parsed.v1Orders) ? parsed.v1Orders : [],
+        v1TreasuryMovements: Array.isArray(parsed.v1TreasuryMovements) ? parsed.v1TreasuryMovements : [],
+        v1Clients: Array.isArray(parsed.v1Clients) && parsed.v1Clients.length ? parsed.v1Clients : defaultState.v1Clients,
+        v1BankConfig: { ...defaultState.v1BankConfig, ...(parsed.v1BankConfig || {}) }
+      };
     }
   } catch (err) {
     console.warn('[*siete] No se pudo cargar estado previo:', err.message);
@@ -352,7 +393,7 @@ function readJsonBody(req) {
     let size = 0;
     req.on('data', (chunk) => {
       size += chunk.length;
-      if (size < 1024 * 1024) chunks.push(chunk);
+      if (size < 3 * 1024 * 1024) chunks.push(chunk);
     });
     req.on('end', () => {
       try {
@@ -767,6 +808,203 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, syncState);
     }
 
+    // --- API PRIMERA FASE v1.0 (TESORERÍA, MONITOR, CLIENTES Y ÓRDENES ADMIN) ---
+    if (pathname === '/api/v1/config' && req.method === 'GET') {
+      return sendJson(res, 200, {
+        ok: true,
+        bcvRate: syncState.bcvRate,
+        bankConfig: syncState.v1BankConfig || defaultState.v1BankConfig
+      });
+    }
+
+    if (pathname === '/api/v1/config' && req.method === 'POST') {
+      const user = getAuthenticatedUser(req);
+      if (!user || user.role !== 'SUPERADMIN') return sendJson(res, 403, { ok: false, error: 'Requiere sesión de Administrador.' });
+      const body = await readJsonBody(req);
+      if (typeof body.bcvRate === 'number' && body.bcvRate > 0) syncState.bcvRate = body.bcvRate;
+      if (body.bankConfig && typeof body.bankConfig === 'object') {
+        const prev = syncState.v1BankConfig || defaultState.v1BankConfig;
+        const bc = body.bankConfig;
+        syncState.v1BankConfig = {
+          ...prev,
+          bank: String(bc.bank ?? prev.bank).trim(),
+          bankCode: String(bc.bankCode ?? prev.bankCode).trim(),
+          accountType: String(bc.accountType ?? prev.accountType).trim(),
+          accountNumber: String(bc.accountNumber ?? prev.accountNumber).trim(),
+          rif: String(bc.rif ?? prev.rif).trim(),
+          pagoMovilCi: String(bc.pagoMovilCi ?? prev.pagoMovilCi).trim(),
+          phone: String(bc.phone ?? prev.phone).trim(),
+          holder: String(bc.holder ?? prev.holder).trim(),
+          bdvDesc: String(bc.bdvDesc ?? prev.bdvDesc).trim(),
+          bdvCommInPct: Number(bc.bdvCommInPct ?? prev.bdvCommInPct) || 0,
+          bdvCommOutPct: Number(bc.bdvCommOutPct ?? prev.bdvCommOutPct) || 0,
+          bancamigaDesc: String(bc.bancamigaDesc ?? prev.bancamigaDesc).trim(),
+          bancamigaPhone: String(bc.bancamigaPhone ?? prev.bancamigaPhone).trim(),
+          bancamigaRif: String(bc.bancamigaRif ?? prev.bancamigaRif).trim(),
+          bancamigaCommInPct: Number(bc.bancamigaCommInPct ?? prev.bancamigaCommInPct) || 0,
+          bancamigaCommOutPct: Number(bc.bancamigaCommOutPct ?? prev.bancamigaCommOutPct) || 0,
+          interbankInPct: Number(bc.interbankInPct ?? prev.interbankInPct) || 0,
+          interbankOutPct: Number(bc.interbankOutPct ?? prev.interbankOutPct) || 0,
+          fixedFeeBs: Number(bc.fixedFeeBs ?? prev.fixedFeeBs) || 0
+        };
+      }
+      saveState(syncState);
+      return sendJson(res, 200, { ok: true, bcvRate: syncState.bcvRate, bankConfig: syncState.v1BankConfig });
+    }
+
+    if (pathname === '/api/v1/clients/register' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const email = String(body.email || '').trim().toLowerCase();
+      const phone = String(body.phone || '').trim();
+      const name = String(body.fullName || body.name || '').trim();
+      if (name || email || phone) {
+        syncState.v1Clients = syncState.v1Clients || [];
+        const exists = syncState.v1Clients.find((c) => (email && c.email === email) || (phone && c.phone === phone));
+        if (!exists) {
+          syncState.v1Clients.unshift({
+            name: name || email || phone,
+            ci: String(body.documentId || body.ci || 'N/D'),
+            phone,
+            email,
+            googleVerified: Boolean(body.googleVerified),
+            createdAt: new Date().toISOString()
+          });
+          saveState(syncState);
+        }
+      }
+      return sendJson(res, 200, { ok: true });
+    }
+
+    if (pathname === '/api/v1/orders' && req.method === 'POST') {
+      const payload = await readJsonBody(req);
+      const id = String(payload.id || payload.folio || `ORD-${Date.now()}`);
+      const order = {
+        id,
+        category: String(payload.category || 'EL ARREJUNTAO'),
+        modeLabel: String(payload.modeLabel || payload.category || 'Animalito'),
+        drawHour: String(payload.drawHour || ''),
+        title: String(payload.title || 'Operación *siete v1.0'),
+        detail: String(payload.playSummary || payload.detail || ''),
+        playValue: String(payload.playSummary || payload.detail || ''),
+        amountBs: Number(payload.amountBs || 0),
+        prizeBs: Number(payload.prizeBs || 0),
+        method: String(payload.method || 'Pago Móvil'),
+        ref: String(payload.ref || ''),
+        customerName: String(payload.customerName || 'Usuario *siete'),
+        customerEmail: String(payload.customerEmail || ''),
+        customerPhone: String(payload.customerPhone || ''),
+        screenshotDataUrl: typeof payload.screenshotDataUrl === 'string' && payload.screenshotDataUrl.length < 1_800_000 ? payload.screenshotDataUrl : null,
+        status: 'PENDIENTE',
+        createdAt: new Date().toISOString()
+      };
+      syncState.v1Orders = [order, ...(syncState.v1Orders || []).filter((o) => o.id !== id)].slice(0, 300);
+      // Registrar cliente si es nuevo
+      syncState.v1Clients = syncState.v1Clients || [];
+      if (order.customerName && !syncState.v1Clients.some((c) => c.name.toLowerCase() === order.customerName.toLowerCase())) {
+        syncState.v1Clients.unshift({
+          name: order.customerName,
+          ci: 'N/D',
+          phone: order.customerPhone,
+          email: order.customerEmail,
+          createdAt: order.createdAt
+        });
+      }
+      saveState(syncState);
+      return sendJson(res, 201, { ok: true, order });
+    }
+
+    if (pathname === '/api/v1/orders' && req.method === 'GET') {
+      const user = getAuthenticatedUser(req);
+      if (!user || user.role !== 'SUPERADMIN') return sendJson(res, 403, { ok: false, error: 'Requiere sesión de Administrador.' });
+      return sendJson(res, 200, {
+        ok: true,
+        orders: syncState.v1Orders || [],
+        movements: syncState.v1TreasuryMovements || [],
+        clients: syncState.v1Clients || [],
+        bcvRate: syncState.bcvRate,
+        bankConfig: syncState.v1BankConfig || defaultState.v1BankConfig,
+        stationOverridesCount: Object.keys(syncState.stationOverrides || {}).length
+      });
+    }
+
+    if (pathname.startsWith('/api/v1/orders/') && req.method === 'PATCH') {
+      const user = getAuthenticatedUser(req);
+      if (!user || user.role !== 'SUPERADMIN') return sendJson(res, 403, { ok: false, error: 'Requiere sesión de Administrador.' });
+      const targetId = decodeURIComponent(pathname.slice('/api/v1/orders/'.length));
+      const body = await readJsonBody(req);
+      const ord = (syncState.v1Orders || []).find((o) => o.id === targetId);
+      if (!ord) return sendJson(res, 404, { ok: false, error: 'Orden no encontrada.' });
+      if (['PENDIENTE', 'APROBADO', 'RECHAZADO'].includes(body.status)) {
+        ord.status = body.status;
+        ord.reviewedAt = new Date().toISOString();
+        ord.reviewedBy = user.name || 'Administrador';
+        // Al aprobar, conciliar automáticamente en el Libro Bancario si aún no existe
+        if (body.status === 'APROBADO') {
+          syncState.v1TreasuryMovements = syncState.v1TreasuryMovements || [];
+          if (!syncState.v1TreasuryMovements.some((m) => m.orderId === ord.id)) {
+            const cfg = syncState.v1BankConfig || defaultState.v1BankConfig;
+            const isPm = String(ord.method || '').toLowerCase().includes('móvil') || String(ord.method || '').toLowerCase().includes('movil');
+            const commPct = isPm ? Number(cfg.bdvCommInPct ?? 1.5) : 0;
+            const grossBs = Number(ord.amountBs || 0);
+            const commBs = Number(((grossBs * commPct) / 100 + Number(cfg.fixedFeeBs || 0)).toFixed(2));
+            const netBs = Number((grossBs - commBs).toFixed(2));
+            syncState.v1TreasuryMovements.unshift({
+              id: `MOV-${Date.now().toString().slice(-6)}`,
+              orderId: ord.id,
+              date: new Date().toISOString(),
+              type: 'INGRESO',
+              procedure: `INGRESO · ${ord.category}`,
+              bank: cfg.bank || 'Banco de Venezuela (0102)',
+              channel: isPm ? 'Pago Móvil (Con comisión)' : 'Transferencia Bancaria',
+              holder: ord.customerName,
+              ci: ord.customerPhone || '',
+              ref: ord.ref || ord.id,
+              concept: `${ord.title} · ${ord.detail}`,
+              grossBs,
+              commPct,
+              commBs,
+              netBs
+            });
+          }
+        }
+      }
+      saveState(syncState);
+      return sendJson(res, 200, { ok: true, order: ord, movements: syncState.v1TreasuryMovements || [] });
+    }
+
+    if (pathname === '/api/v1/treasury' && req.method === 'POST') {
+      const user = getAuthenticatedUser(req);
+      if (!user || user.role !== 'SUPERADMIN') return sendJson(res, 403, { ok: false, error: 'Requiere sesión de Administrador.' });
+      const body = await readJsonBody(req);
+      const grossBs = Number(body.grossBs || 0);
+      if (grossBs <= 0) return sendJson(res, 400, { ok: false, error: 'El monto bruto debe ser mayor a 0.' });
+      const commPct = Number(body.commPct || 0);
+      const fixedFee = Number((syncState.v1BankConfig || defaultState.v1BankConfig).fixedFeeBs || 0);
+      const commBs = Number(((grossBs * commPct) / 100 + fixedFee).toFixed(2));
+      const isOut = String(body.type || 'INGRESO').toUpperCase() === 'EGRESO';
+      const netBs = Number((isOut ? grossBs + commBs : grossBs - commBs).toFixed(2));
+      const mov = {
+        id: `MOV-${Date.now().toString().slice(-6)}`,
+        date: new Date().toISOString(),
+        type: isOut ? 'EGRESO' : 'INGRESO',
+        procedure: String(body.procedure || (isOut ? 'EGRESO · Pago Premio / Retiro' : 'INGRESO · Acreditar Recarga')),
+        bank: String(body.bank || 'Banco de Venezuela (0102)'),
+        channel: String(body.channel || 'Pago Móvil (Con comisión)'),
+        holder: String(body.holder || 'Operación interna'),
+        ci: String(body.ci || ''),
+        phone: String(body.phone || ''),
+        ref: String(body.ref || ''),
+        concept: String(body.concept || ''),
+        grossBs,
+        commPct,
+        commBs,
+        netBs
+      };
+      syncState.v1TreasuryMovements = [mov, ...(syncState.v1TreasuryMovements || [])].slice(0, 500);
+      saveState(syncState);
+      return sendJson(res, 201, { ok: true, movement: mov, movements: syncState.v1TreasuryMovements });
+    }
+
     // --- SEMÁFOROS Y ESTACIONES (24 ESTADOS) ---
     if (pathname === '/api/stations' && req.method === 'GET') {
       return sendJson(res, 200, { overrides: syncState.stationOverrides, serverTime: nowHHMM() });
@@ -806,6 +1044,16 @@ const server = http.createServer(async (req, res) => {
       pathname === '/aplicacion-primera-fase/'
     ) {
       return serveStaticFile(req, res, FASE1_FILE);
+    }
+    if (
+      pathname === '/primera-fase/admin' ||
+      pathname === '/primera-fase/admin/' ||
+      pathname === '/v1/admin' ||
+      pathname === '/v1/admin/' ||
+      pathname === '/admin-v1' ||
+      pathname === '/admin-primera-fase'
+    ) {
+      return serveStaticFile(req, res, FASE1_ADMIN_FILE);
     }
     if (pathname === '/acceso' || pathname === '/login') {
       return serveStaticFile(req, res, ACCESS_FILE);
@@ -871,6 +1119,7 @@ server.listen(PORT, HOST, () => {
   console.log(`  Kiosco POS:        http://localhost:${PORT}/`);
   console.log(`  App Movil:         http://localhost:${PORT}/movil`);
   console.log(`  Primera Fase v1.0: http://localhost:${PORT}/primera-fase`);
+  console.log(`  Admin v1.0:        http://localhost:${PORT}/primera-fase/admin`);
   console.log(`  Panel SuperAdmin:  http://localhost:${PORT}/admin-usuarios`);
   console.log(`  Acceso Privado:    http://localhost:${PORT}/acceso`);
 });

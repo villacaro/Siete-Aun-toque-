@@ -1,0 +1,1289 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#2A0845" />
+  <link rel="icon" href="/aplicacion-primera-fase/icon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <title>*siete — Panel Administrativo &amp; Tesorería (v1.0)</title>
+  <script src="/demo/stations-data.js?v=2"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      margin: 0;
+      background: #FAFAFC;
+      color: #181326;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .font-editorial { font-family: 'Fraunces', Georgia, serif; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .hero-royal {
+      background: radial-gradient(circle at 85% 15%, rgba(142, 36, 170, 0.45) 0%, transparent 48%),
+                  linear-gradient(155deg, #1E0534 0%, #2A0845 55%, #4A148C 100%);
+    }
+    .panel-card {
+      background: #FFFFFF;
+      border-radius: 18px;
+      border: 1px solid #ECEAF2;
+      box-shadow: 0 2px 12px rgba(24, 19, 38, 0.03);
+    }
+    .btn-purple {
+      background: linear-gradient(135deg, #7C3AED 0%, #6D28D9 100%);
+      color: #FFFFFF;
+    }
+    .btn-purple:hover { filter: brightness(1.06); }
+    .pill-input {
+      background: #FFFFFF;
+      border: 1px solid #E5E2EE;
+      border-radius: 9999px;
+      padding: 0.42rem 0.85rem;
+      font-size: 12px;
+      font-weight: 600;
+      color: #181326;
+    }
+    .field-box {
+      width: 100%;
+      background: #FFFFFF;
+      border: 1px solid #E2DFEC;
+      border-radius: 12px;
+      padding: 0.62rem 0.85rem;
+      font-size: 13px;
+      font-weight: 600;
+      color: #181326;
+      outline: none;
+    }
+    .field-box:focus { border-color: #7C3AED; box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.12); }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #FFFFFF; }
+      .panel-card { box-shadow: none; border-color: #DDD; }
+    }
+  </style>
+</head>
+<body class="min-h-screen">
+  <div id="toast" class="no-print fixed top-4 right-4 z-50 hidden rounded-2xl bg-[#2A0845] text-white px-4 py-3 text-xs font-bold shadow-2xl border border-[#F8C54C]/50"></div>
+  <div id="root"></div>
+
+  <script>
+    const SMap = window.SIETE_STATIONS;
+    const STATIONS = SMap.catalog;
+
+    function isoToday(offsetDays = 0) {
+      const d = new Date(Date.now() + offsetDays * 86400000);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    const state = {
+      checkingAuth: true,
+      user: null,
+      loginUser: 'superadmin',
+      loginPass: '',
+      showLoginPass: false,
+      loginErr: '',
+
+      tab: 'MONITOR', // MONITOR | ORDERS | TREASURY | CLIENTS | BANK | STATIONS
+      dateFrom: isoToday(-6),
+      dateTo: isoToday(0),
+      productFilter: 'ALL', // ALL | EL ARREJUNTAO | RECARGAS
+      currency: 'VES', // VES | USD
+      searchQuery: '',
+
+      // Monitor
+      monitorGroupBy: 'CLIENTE', // CLIENTE | JUEGO | BANCO | MAPA
+      monitorTypeFilter: 'ALL',
+      monitorDrawFilter: 'ALL',
+      heatSearch: '',
+      heatSort: 'MOST_SOLD',
+
+      // Orders approval
+      orderFilter: 'ALL',
+
+      // Treasury manual entry
+      showTreasuryForm: false,
+      treasuryForm: {
+        type: 'INGRESO',
+        procedure: 'INGRESO · Acreditar Recarga / Jugada',
+        clientName: '',
+        bank: 'Banco de Venezuela (0102)',
+        channel: 'Pago Móvil (Con comisión)',
+        grossBs: 1000,
+        commPct: 1.5,
+        ref: '',
+        holder: '',
+        ci: '',
+        phone: '',
+        concept: ''
+      },
+
+      // Live Data
+      orders: [],
+      movements: [],
+      clients: [],
+      bcvRate: 52.45,
+      bankConfig: {
+        bank: '0102 · Banco de Venezuela',
+        bankCode: '0102',
+        accountType: 'VES',
+        accountNumber: '01020105570000595829',
+        rif: 'V08098897',
+        pagoMovilCi: '8098897',
+        phone: '0414-4523610',
+        holder: 'Carolina Del C Villalobos',
+        bdvDesc: 'BANCO DE VENEZUELA (0102) VES · 01020105570000595829',
+        bdvCommInPct: 1.5,
+        bdvCommOutPct: 0.3,
+        bancamigaDesc: 'BANCAMIGA (0172) PAGO MÓVIL',
+        bancamigaPhone: '',
+        bancamigaRif: 'V08098897',
+        bancamigaCommInPct: 1.5,
+        bancamigaCommOutPct: 0.3,
+        interbankInPct: 0.3,
+        interbankOutPct: 0.3,
+        fixedFeeBs: 0
+      },
+
+      stationStateFilter: 'ALL',
+      stationQuery: '',
+      previewImg: null,
+      savingBank: false
+    };
+
+    function sieteIcon(size = 'w-7 h-7') {
+      return `
+        <svg viewBox="0 0 5 5" class="${size} shrink-0" fill="#F8C54C" aria-hidden="true">
+          <rect x="2" y="0" width="1" height="5"/>
+          <rect x="1" y="2" width="3" height="1"/>
+          <rect x="0" y="1" width="1" height="1"/>
+          <rect x="4" y="1" width="1" height="1"/>
+          <rect x="0" y="3" width="1" height="1"/>
+          <rect x="4" y="3" width="1" height="1"/>
+        </svg>
+      `;
+    }
+
+    function eyeSvg(vis) {
+      return vis
+        ? `<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`
+        : `<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
+    }
+
+    function fmtNum(v) {
+      return Number(v || 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function fmtMoney(bsVal) {
+      const n = Number(bsVal || 0);
+      if (state.currency === 'USD') return `$ ${fmtNum(n / (state.bcvRate || 52.45))}`;
+      return `Bs ${fmtNum(n)}`;
+    }
+    function fmtPeriod() {
+      return `${state.dateFrom} — ${state.dateTo}`;
+    }
+
+    let toastT = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastT);
+      toastT = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function inDateRange(isoStr) {
+      if (!isoStr) return true;
+      const d = String(isoStr).slice(0, 10);
+      if (state.dateFrom && d < state.dateFrom) return false;
+      if (state.dateTo && d > state.dateTo) return false;
+      return true;
+    }
+
+    function getFilteredOrders() {
+      const q = state.searchQuery.trim().toLowerCase();
+      return state.orders.filter(o => {
+        if (!inDateRange(o.createdAt)) return false;
+        if (state.productFilter === 'EL ARREJUNTAO' && o.category !== 'EL ARREJUNTAO') return false;
+        if (state.productFilter === 'RECARGAS' && o.category === 'EL ARREJUNTAO') return false;
+        if (state.monitorTypeFilter !== 'ALL' && !(o.modeLabel || '').toLowerCase().includes(state.monitorTypeFilter.toLowerCase())) return false;
+        if (state.monitorDrawFilter !== 'ALL' && o.drawHour !== state.monitorDrawFilter) return false;
+        if (q) {
+          const hay = `${o.id} ${o.customerName} ${o.customerPhone} ${o.ref} ${o.detail} ${o.title}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function getFilteredMovements() {
+      const q = state.searchQuery.trim().toLowerCase();
+      return state.movements.filter(m => {
+        if (!inDateRange(m.date)) return false;
+        if (q) {
+          const hay = `${m.id} ${m.holder} ${m.ci} ${m.ref} ${m.bank} ${m.concept}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function downloadCsv(filename, headers, rows) {
+      const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const csv = [headers.map(esc).join(','), ...rows.map(r => r.map(esc).join(','))].join('\n');
+      const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`✓ Archivo ${filename} descargado`);
+    }
+
+    function exportTreasuryCsv() {
+      const movs = getFilteredMovements();
+      downloadCsv(
+        `libro_bancario_siete_${state.dateFrom}_${state.dateTo}.csv`,
+        ['Fecha', 'ID', 'Tipo', 'Procedimiento', 'Banco', 'Canal', 'Titular', 'CI/Telf', 'Referencia', 'Bruto Bs', 'Comision %', 'Comision Bs', 'Neto Banco Bs'],
+        movs.map(m => [new Date(m.date).toLocaleString('es-VE'), m.id, m.type, m.procedure, m.bank, m.channel, m.holder, m.ci, m.ref, m.grossBs, m.commPct, m.commBs, m.netBs])
+      );
+    }
+
+    function exportClientsCsv() {
+      const rows = buildClientStats();
+      downloadCsv(
+        `estado_cuenta_clientes_siete_${state.dateFrom}_${state.dateTo}.csv`,
+        ['Cliente', 'CI', 'Telefono', 'Jugadas', 'Ingresos Bs', 'Venta Apostado Bs', 'Premios Bs', 'Comision Pago Movil Bs', 'Egresos Bs', 'Saldo Operador Bs'],
+        rows.map(r => [r.name, r.ci, r.phone, r.tickets, r.ingresosBs, r.ventaBs, r.premiosBs, r.commBs, r.egresosBs, r.operadorBs])
+      );
+    }
+
+    function buildClientStats() {
+      const map = new Map();
+      state.clients.forEach(c => {
+        const key = (c.name || c.email || 'Cliente').toLowerCase();
+        map.set(key, {
+          name: c.name || c.email,
+          ci: c.ci || 'N/D',
+          phone: c.phone || '',
+          tickets: 0,
+          ingresosBs: 0,
+          ventaBs: 0,
+          premiosBs: 0,
+          commBs: 0,
+          egresosBs: 0,
+          operadorBs: 0
+        });
+      });
+
+      getFilteredOrders().forEach(o => {
+        const key = (o.customerName || 'Usuario *siete').toLowerCase();
+        if (!map.has(key)) {
+          map.set(key, {
+            name: o.customerName || 'Usuario *siete',
+            ci: 'N/D',
+            phone: o.customerPhone || '',
+            tickets: 0, ingresosBs: 0, ventaBs: 0, premiosBs: 0, commBs: 0, egresosBs: 0, operadorBs: 0
+          });
+        }
+        const rec = map.get(key);
+        rec.tickets += 1;
+        if (o.status !== 'RECHAZADO') {
+          rec.ventaBs += Number(o.amountBs || 0);
+        }
+      });
+
+      getFilteredMovements().forEach(m => {
+        const key = (m.holder || 'Operación interna').toLowerCase();
+        if (!map.has(key)) return;
+        const rec = map.get(key);
+        if (m.type === 'INGRESO') rec.ingresosBs += Number(m.grossBs || 0);
+        else rec.egresosBs += Number(m.grossBs || 0);
+        rec.commBs += Number(m.commBs || 0);
+      });
+
+      const list = Array.from(map.values()).map(r => ({
+        ...r,
+        operadorBs: Number((r.ventaBs - r.premiosBs - r.commBs).toFixed(2))
+      }));
+      const q = state.searchQuery.trim().toLowerCase();
+      return q ? list.filter(r => `${r.name} ${r.ci} ${r.phone}`.toLowerCase().includes(q)) : list;
+    }
+
+    async function checkSession() {
+      state.checkingAuth = true;
+      render();
+      try {
+        const res = await fetch('/api/auth/me', { cache: 'no-store' });
+        const d = await res.json();
+        if (d.authenticated && d.user && d.user.role === 'SUPERADMIN') {
+          state.user = d.user;
+          await loadAdminData();
+        } else {
+          state.user = null;
+        }
+      } catch {
+        state.user = null;
+      }
+      state.checkingAuth = false;
+      render();
+    }
+
+    async function doLogin(e) {
+      e.preventDefault();
+      state.loginErr = '';
+      render();
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: state.loginUser.trim(), password: state.loginPass })
+        });
+        const d = await res.json();
+        if (!res.ok || !d.ok) {
+          state.loginErr = d.error || 'Usuario o contraseña incorrectos.';
+          render();
+          return;
+        }
+        if (d.user?.role !== 'SUPERADMIN') {
+          state.loginErr = 'Esta sección es exclusiva del Administrador (*siete).';
+          render();
+          return;
+        }
+        state.user = d.user;
+        state.loginPass = '';
+        await loadAdminData();
+        showToast('✓ Bienvenido al Panel Administrativo *siete');
+        render();
+      } catch {
+        state.loginErr = 'No se pudo conectar con el servidor.';
+        render();
+      }
+    }
+
+    async function doLogout() {
+      await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+      state.user = null;
+      render();
+    }
+
+    async function loadAdminData() {
+      try {
+        const res = await fetch('/api/v1/orders', { cache: 'no-store' });
+        if (res.ok) {
+          const d = await res.json();
+          state.orders = Array.isArray(d.orders) ? d.orders : [];
+          state.movements = Array.isArray(d.movements) ? d.movements : [];
+          state.clients = Array.isArray(d.clients) ? d.clients : [];
+          if (typeof d.bcvRate === 'number' && d.bcvRate > 0) state.bcvRate = d.bcvRate;
+          if (d.bankConfig) state.bankConfig = { ...state.bankConfig, ...d.bankConfig };
+        }
+      } catch {}
+      await SMap.syncStationsFromServer(STATIONS);
+    }
+
+    async function updateOrderStatus(id, status) {
+      try {
+        const res = await fetch(`/api/v1/orders/${encodeURIComponent(id)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status })
+        });
+        if (!res.ok) return showToast('Error actualizando ticket');
+        const d = await res.json();
+        const idx = state.orders.findIndex(o => o.id === id);
+        if (idx >= 0 && d.order) state.orders[idx] = d.order;
+        if (Array.isArray(d.movements)) state.movements = d.movements;
+        showToast(status === 'APROBADO' ? `✓ Ticket ${id} APROBADO y conciliado en Libro Bancario` : `Ticket ${id} marcado como ${status}`);
+        render();
+      } catch {
+        showToast('Sin conexión al servidor');
+      }
+    }
+
+    async function submitTreasuryMovement(e) {
+      e.preventDefault();
+      const f = state.treasuryForm;
+      if (Number(f.grossBs) <= 0) return showToast('Ingresa un monto mayor a 0');
+      try {
+        const res = await fetch('/api/v1/treasury', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            type: f.type,
+            procedure: f.procedure,
+            bank: f.bank,
+            channel: f.channel,
+            grossBs: Number(f.grossBs),
+            commPct: f.channel.includes('Transferencia') ? 0 : Number(f.commPct || 0),
+            ref: f.ref,
+            holder: f.holder || f.clientName || 'Operación interna',
+            ci: f.ci,
+            phone: f.phone,
+            concept: f.concept
+          })
+        });
+        const d = await res.json();
+        if (!res.ok || !d.ok) return showToast(d.error || 'Error registrando movimiento');
+        if (Array.isArray(d.movements)) state.movements = d.movements;
+        state.showTreasuryForm = false;
+        state.treasuryForm.ref = '';
+        state.treasuryForm.concept = '';
+        showToast('✓ Movimiento bancario registrado y conciliado');
+        render();
+      } catch {
+        showToast('Error de conexión');
+      }
+    }
+
+    async function saveBankAndRate(e) {
+      e.preventDefault();
+      state.savingBank = true;
+      render();
+      try {
+        const res = await fetch('/api/v1/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            bcvRate: Number(state.bcvRate) || 52.45,
+            bankConfig: state.bankConfig
+          })
+        });
+        if (res.ok) showToast('✓ Configuración de Tesorería y Bancos guardada en vivo');
+        else showToast('Error al guardar');
+      } catch {
+        showToast('Error de conexión');
+      }
+      state.savingBank = false;
+      render();
+    }
+
+    function quickSetStation(code, traffic) {
+      const st = STATIONS.find(s => s.code === code);
+      if (!st) return;
+      const meta = SMap.getTrafficMeta(traffic);
+      SMap.saveStationOverride(STATIONS, {
+        code: st.code, traffic, carsInQueue: meta.defaultCars, waitMin: meta.defaultWait,
+        g91: st.g91 !== false, super97: st.super97 === true, gasoil: st.gasoil !== false,
+        updatedBy: 'Admin *siete'
+      });
+      showToast(`🚦 ${st.name} -> ${meta.label}`);
+      render();
+    }
+
+    function toggleStationFuel(code, key) {
+      const st = STATIONS.find(s => s.code === code);
+      if (!st) return;
+      SMap.saveStationOverride(STATIONS, {
+        code: st.code, traffic: st.traffic || 'GREEN', carsInQueue: st.carsInQueue ?? 2, waitMin: st.waitMin ?? 4,
+        g91: key === 'g91' ? !st.g91 : st.g91 !== false,
+        super97: key === 'super97' ? !st.super97 : st.super97 === true,
+        gasoil: key === 'gasoil' ? !st.gasoil : st.gasoil !== false,
+        updatedBy: 'Admin *siete'
+      });
+      showToast(`⛽ Combustible actualizado en ${st.name}`);
+      render();
+    }
+
+    function toggleLoginEye(btn) {
+      state.showLoginPass = !state.showLoginPass;
+      const inp = document.getElementById('adm-pass');
+      if (inp) inp.type = state.showLoginPass ? 'text' : 'password';
+      if (btn) btn.innerHTML = eyeSvg(state.showLoginPass);
+    }
+
+    function clearFilters() {
+      state.dateFrom = isoToday(-6);
+      state.dateTo = isoToday(0);
+      state.productFilter = 'ALL';
+      state.searchQuery = '';
+      state.monitorTypeFilter = 'ALL';
+      state.monitorDrawFilter = 'ALL';
+      render();
+    }
+
+    function renderFilterBar() {
+      return `
+        <div class="no-print flex flex-wrap items-center gap-2 pb-1">
+          <div class="pill-input inline-flex items-center gap-1.5">
+            <input type="date" value="${state.dateFrom}" onchange="state.dateFrom=this.value; render();" class="bg-transparent outline-none text-xs font-semibold tabular-nums" />
+            <span class="text-slate-400">—</span>
+            <input type="date" value="${state.dateTo}" onchange="state.dateTo=this.value; render();" class="bg-transparent outline-none text-xs font-semibold tabular-nums" />
+          </div>
+
+          <select onchange="state.productFilter=this.value; render();" class="pill-input border-[#7C3AED] text-[#5B21B6]">
+            <option value="ALL" ${state.productFilter==='ALL'?'selected':''}>🟣 Todos los productos</option>
+            <option value="EL ARREJUNTAO" ${state.productFilter==='EL ARREJUNTAO'?'selected':''}>🟣 El Arrejuntao</option>
+            <option value="RECARGAS" ${state.productFilter==='RECARGAS'?'selected':''}>📱 Recargas / TV</option>
+          </select>
+
+          <select onchange="state.currency=this.value; render();" class="pill-input">
+            <option value="VES" ${state.currency==='VES'?'selected':''}>VEF · Bolívar (Bs)</option>
+            <option value="USD" ${state.currency==='USD'?'selected':''}>USD · Dólar ($)</option>
+          </select>
+
+          <input type="text" value="${state.searchQuery}" oninput="state.searchQuery=this.value; render();"
+            placeholder="🔍 Cliente, C.I. o ref..." class="pill-input min-w-[180px]" />
+
+          <button onclick="loadAdminData().then(()=>{showToast('✓ Filtros aplicados'); render();})"
+            class="btn-purple px-4 py-1.5 rounded-full text-xs font-bold cursor-pointer shadow-xs">Aplicar</button>
+          <button onclick="clearFilters()" class="text-xs font-bold text-[#6D28D9] hover:underline px-1 cursor-pointer">Limpiar filtros</button>
+        </div>
+      `;
+    }
+
+    function renderMonitorTab() {
+      const orders = getFilteredOrders().filter(o => o.status !== 'RECHAZADO');
+      const movs = getFilteredMovements();
+      const totalVenta = orders.reduce((a, o) => a + Number(o.amountBs || 0), 0);
+      const totalIngresos = movs.filter(m => m.type === 'INGRESO').reduce((a, m) => a + Number(m.grossBs || 0), 0);
+      const totalComm = movs.reduce((a, m) => a + Number(m.commBs || 0), 0);
+      const activeClients = new Set(orders.map(o => (o.customerName || '').toLowerCase())).size;
+
+      let groupHtml = '';
+      if (state.monitorGroupBy === 'MAPA') {
+        // Mapa de calor de números / animalitos (00..75 + triples jugados)
+        const salesByVal = new Map();
+        orders.forEach(o => {
+          const matches = String(o.detail || '').match(/\b\d{1,5}\b/g) || [];
+          matches.forEach(num => {
+            const k = num.length === 1 ? num.padStart(2, '0') : num;
+            salesByVal.set(k, (salesByVal.get(k) || 0) + Number(o.amountBs || 0));
+          });
+        });
+        const baseCells = [];
+        for (let i = 0; i <= 75; i++) {
+          const code = String(i).padStart(2, '0');
+          baseCells.push({ code, val: salesByVal.get(code) || 0 });
+        }
+        salesByVal.forEach((v, k) => {
+          if (!baseCells.some(c => c.code === k)) baseCells.push({ code: k, val: v });
+        });
+        const hq = state.heatSearch.trim();
+        let cells = hq ? baseCells.filter(c => c.code.includes(hq)) : baseCells;
+        if (state.heatSort === 'MOST_SOLD') cells = [...cells].sort((a, b) => b.val - a.val || a.code.localeCompare(b.code));
+        else cells = [...cells].sort((a, b) => a.code.localeCompare(b.code));
+        const maxVal = Math.max(1, ...cells.map(c => c.val));
+
+        groupHtml = `
+          <div class="panel-card p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <input type="text" value="${state.heatSearch}" oninput="state.heatSearch=this.value; render();"
+                placeholder="🔍 Buscar número (ej. 05, 742, 12)..." class="pill-input border-[#7C3AED] min-w-[210px]" />
+              <select onchange="state.heatSort=this.value; render();" class="pill-input">
+                <option value="MOST_SOLD" ${state.heatSort==='MOST_SOLD'?'selected':''}>Más vendido</option>
+                <option value="CODE" ${state.heatSort==='CODE'?'selected':''}>Orden numérico</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-5 sm:grid-cols-10 gap-1">
+              ${cells.map(c => {
+                const intensity = c.val > 0 ? Math.min(0.85, 0.16 + (c.val / maxVal) * 0.65) : 0;
+                const bg = c.val > 0 ? `rgba(124, 58, 237, ${intensity})` : '#FFFFFF';
+                const txt = intensity > 0.45 ? '#FFFFFF' : (c.val > 0 ? '#2A0845' : '#94A3B8');
+                return `
+                  <div class="rounded-lg border border-[#ECEAF2] py-2 px-1 text-center tabular-nums" style="background:${bg};color:${txt};">
+                    <div class="text-xs font-extrabold">${c.code}</div>
+                    <div class="text-[10px] font-semibold opacity-90">${c.val > 0 ? fmtNum(c.val) : '—'}</div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      } else {
+        const grouped = new Map();
+        orders.forEach(o => {
+          const key = state.monitorGroupBy === 'JUEGO'
+            ? (o.modeLabel || o.category)
+            : state.monitorGroupBy === 'BANCO'
+              ? (o.method || 'Pago Móvil')
+              : (o.customerName || 'Usuario *siete');
+          if (!grouped.has(key)) grouped.set(key, { key, tickets: 0, venta: 0, premios: 0 });
+          const g = grouped.get(key);
+          g.tickets += 1;
+          g.venta += Number(o.amountBs || 0);
+        });
+        if (state.monitorGroupBy === 'CLIENTE') {
+          state.clients.forEach(c => {
+            if (!grouped.has(c.name)) grouped.set(c.name, { key: c.name, tickets: 0, venta: 0, premios: 0 });
+          });
+        }
+        const rows = Array.from(grouped.values()).sort((a, b) => b.venta - a.venta);
+        const colName = state.monitorGroupBy === 'JUEGO' ? 'Juego / Modalidad' : state.monitorGroupBy === 'BANCO' ? 'Banco / Canal' : 'Cliente';
+
+        groupHtml = `
+          <div class="panel-card overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-[#ECEAF2] text-[#6E6A7C]">
+                  <th class="py-3 px-4 font-semibold">${colName}</th>
+                  <th class="py-3 px-4 font-semibold">Frecuencia</th>
+                  <th class="py-3 px-4 font-semibold text-right">Tickets</th>
+                  <th class="py-3 px-4 font-semibold text-right">Venta</th>
+                  <th class="py-3 px-4 font-semibold text-right">Premios</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[#F2F0F7]">
+                ${rows.length === 0 ? `
+                  <tr><td colspan="5" class="py-8 text-center text-[#6E6A7C]">Sin ventas registradas en el período seleccionado.</td></tr>
+                ` : rows.map(r => `
+                  <tr class="hover:bg-[#FAF9FD]">
+                    <td class="py-3 px-4 font-bold text-[#6D28D9]">${r.key}</td>
+                    <td class="py-3 px-4"><span class="px-2.5 py-1 rounded-full bg-[#F3F1F8] text-[#4C1D95] text-[11px] font-bold">${r.tickets > 0 ? `${r.tickets} jug. activas` : 'Sin jugadas'}</span></td>
+                    <td class="py-3 px-4 text-right font-bold tabular-nums">${r.tickets}</td>
+                    <td class="py-3 px-4 text-right font-extrabold tabular-nums">${fmtMoney(r.venta)}</td>
+                    <td class="py-3 px-4 text-right font-bold tabular-nums text-[#6E6A7C]">${fmtMoney(r.premios)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+              <tfoot>
+                <tr class="border-t-2 border-[#ECEAF2] bg-[#FAF9FD] font-extrabold">
+                  <td class="py-3 px-4">Total</td>
+                  <td class="py-3 px-4"></td>
+                  <td class="py-3 px-4 text-right tabular-nums">${orders.length}</td>
+                  <td class="py-3 px-4 text-right tabular-nums">${fmtMoney(totalVenta)}</td>
+                  <td class="py-3 px-4 text-right tabular-nums">${fmtMoney(0)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h1 class="text-2xl font-extrabold text-[#181326]">Monitor</h1>
+              <div class="text-xs text-[#6E6A7C]">Detalle de ventas y frecuencia · ${fmtPeriod()}</div>
+            </div>
+            <div class="no-print flex flex-wrap items-center gap-2">
+              <select onchange="state.monitorTypeFilter=this.value; render();" class="pill-input">
+                <option value="ALL" ${state.monitorTypeFilter==='ALL'?'selected':''}>Todos los tipos</option>
+                <option value="Animalito" ${state.monitorTypeFilter==='Animalito'?'selected':''}>Animalito</option>
+                <option value="Triple A" ${state.monitorTypeFilter==='Triple A'?'selected':''}>Triple A</option>
+                <option value="Triple B" ${state.monitorTypeFilter==='Triple B'?'selected':''}>Triple B</option>
+                <option value="Signo" ${state.monitorTypeFilter==='Signo'?'selected':''}>Triple + Signo</option>
+                <option value="Arrimao" ${state.monitorTypeFilter==='Arrimao'?'selected':''}>El Arrimao</option>
+                <option value="Pegadito" ${state.monitorTypeFilter==='Pegadito'?'selected':''}>El Pegadito</option>
+              </select>
+              <select onchange="state.monitorDrawFilter=this.value; render();" class="pill-input">
+                <option value="ALL">Todos los sorteos</option>
+                ${['10:00 AM','01:00 PM','04:00 PM','07:00 PM','11:00 PM'].map(h => `<option value="${h}" ${state.monitorDrawFilter===h?'selected':''}>${h}</option>`).join('')}
+              </select>
+              <button onclick="window.print()" class="pill-input hover:bg-[#F3F1F8] cursor-pointer">⬇ Descargar PDF</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="panel-card p-4">
+              <div class="text-xs font-semibold text-[#6E6A7C]">Venta</div>
+              <div class="text-2xl font-extrabold tabular-nums text-[#181326] mt-1">${fmtMoney(totalVenta)}</div>
+              <div class="text-[11px] text-[#6E6A7C] mt-1">Ingresos bancarios: ${fmtMoney(totalIngresos)}</div>
+            </div>
+            <div class="panel-card p-4">
+              <div class="text-xs font-semibold text-[#6E6A7C]">Premios</div>
+              <div class="text-2xl font-extrabold tabular-nums text-[#181326] mt-1">${fmtMoney(0)}</div>
+              <div class="text-[11px] text-[#6E6A7C] mt-1">Comisiones Pago Móvil: ${fmtMoney(totalComm)}</div>
+            </div>
+            <div class="panel-card p-4">
+              <div class="text-xs font-semibold text-[#6E6A7C]">Tickets</div>
+              <div class="text-2xl font-extrabold tabular-nums text-[#181326] mt-1">${orders.length}</div>
+              <div class="text-[11px] text-[#6E6A7C] mt-1">Clientes activos: ${activeClients}</div>
+            </div>
+            <div class="panel-card p-4">
+              <div class="text-xs font-semibold text-[#6E6A7C]">Apuestas / Operaciones</div>
+              <div class="text-2xl font-extrabold tabular-nums text-[#181326] mt-1">${orders.length}</div>
+              <div class="text-[11px] text-[#6E6A7C] mt-1">Tasa BCV: Bs ${fmtNum(state.bcvRate)}</div>
+            </div>
+          </div>
+
+          <div class="no-print flex flex-wrap items-center gap-2 text-xs">
+            <span class="text-[#6E6A7C] font-semibold">Agrupar por</span>
+            ${[['CLIENTE','Cliente'],['JUEGO','Juego / Modalidad'],['BANCO','Banco'],['MAPA','Mapa de Calor']].map(([k, l]) => `
+              <button onclick="state.monitorGroupBy='${k}'; render();"
+                class="px-3.5 py-1.5 rounded-full font-bold cursor-pointer ${state.monitorGroupBy===k ? 'bg-[#EFEAF8] text-[#5B21B6]' : 'text-[#6E6A7C] hover:bg-white'}">${l}</button>
+            `).join('')}
+          </div>
+
+          ${groupHtml}
+        </div>
+      `;
+    }
+
+    function renderTreasuryTab() {
+      const movs = getFilteredMovements();
+      const ing = movs.filter(m => m.type === 'INGRESO').reduce((a, m) => a + Number(m.grossBs || 0), 0);
+      const egr = movs.filter(m => m.type === 'EGRESO').reduce((a, m) => a + Number(m.grossBs || 0), 0);
+      const comm = movs.reduce((a, m) => a + Number(m.commBs || 0), 0);
+      const net = ing - egr - comm;
+      const tf = state.treasuryForm;
+      const grossPreview = Number(tf.grossBs || 0);
+      const commPctEff = tf.channel.includes('Transferencia') ? 0 : Number(tf.commPct || 0);
+      const commPreview = (grossPreview * commPctEff) / 100 + Number(state.bankConfig.fixedFeeBs || 0);
+      const netPreview = tf.type === 'EGRESO' ? grossPreview + commPreview : grossPreview - commPreview;
+
+      return `
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="text-[11px] font-bold uppercase tracking-wider text-[#6E6A7C]">TESORERÍA BANCARIA · BDV 0102 / BANCAMIGA 0172</div>
+              <h1 class="text-2xl font-extrabold text-[#181326]">Movimientos Bancarios y Comisiones Pago Móvil</h1>
+            </div>
+            <div class="no-print flex items-center gap-2">
+              <button onclick="state.showTreasuryForm=!state.showTreasuryForm; render();"
+                class="btn-purple px-4 py-2 rounded-full text-xs font-extrabold cursor-pointer shadow">
+                ${state.showTreasuryForm ? '✕ Cerrar Formulario' : '+ Nuevo Ingreso / Egreso'}
+              </button>
+              <button onclick="exportTreasuryCsv()" class="pill-input hover:bg-[#F3F1F8] cursor-pointer">⬇ Exportar CSV</button>
+            </div>
+          </div>
+
+          ${state.showTreasuryForm ? `
+            <form onsubmit="submitTreasuryMovement(event)" class="panel-card p-5 space-y-4">
+              <div>
+                <div class="text-[10px] font-bold uppercase tracking-wider text-[#6E6A7C]">PROCEDIMIENTOS BANCARIOS</div>
+                <h2 class="text-lg font-extrabold text-[#181326]">Registrar Ingreso / Egreso y Comisión Pago Móvil</h2>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                  <label class="text-xs font-bold text-[#181326]">Procedimiento Bancario *</label>
+                  <select onchange="state.treasuryForm.type=this.value; state.treasuryForm.procedure=this.value==='INGRESO'?'INGRESO · Acreditar Recarga / Jugada':'EGRESO · Pago de Premio / Retiro'; state.treasuryForm.commPct=this.value==='INGRESO'?state.bankConfig.bdvCommInPct:state.bankConfig.bdvCommOutPct; render();" class="field-box mt-1">
+                    <option value="INGRESO" ${tf.type==='INGRESO'?'selected':''}>🟢 INGRESO · Acreditar Recarga</option>
+                    <option value="EGRESO" ${tf.type==='EGRESO'?'selected':''}>🔴 EGRESO · Pago Premio / Retiro</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="text-xs font-bold text-[#181326]">Cliente Registrado</label>
+                  <select onchange="state.treasuryForm.clientName=this.value; if(this.value) state.treasuryForm.holder=this.value;" class="field-box mt-1">
+                    <option value="">— Operación interna / sin cliente —</option>
+                    ${state.clients.map(c => `<option value="${c.name}" ${tf.clientName===c.name?'selected':''}>${c.name}</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="text-xs font-bold text-[#181326]">Banco *</label>
+                  <select onchange="state.treasuryForm.bank=this.value;" class="field-box mt-1">
+                    <option value="Banco de Venezuela (0102)" ${tf.bank.includes('0102')?'selected':''}>Banco de Venezuela (0102)</option>
+                    <option value="Bancamiga (0172)" ${tf.bank.includes('0172')?'selected':''}>Bancamiga (0172)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="text-xs font-bold text-[#181326]">Canal Bancario *</label>
+                  <select onchange="state.treasuryForm.channel=this.value; render();" class="field-box mt-1">
+                    <option value="Pago Móvil (Con comisión)" ${tf.channel.includes('Pago Móvil')?'selected':''}>Pago Móvil (Con comisión)</option>
+                    <option value="Transferencia Bancaria" ${tf.channel.includes('Transferencia')?'selected':''}>Transferencia Bancaria (0%)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="text-xs font-bold text-[#181326]">Monto Bruto (Bs.) *</label>
+                  <input type="number" step="0.01" value="${tf.grossBs}" oninput="state.treasuryForm.grossBs=parseFloat(this.value)||0; render();" class="field-box mt-1 tabular-nums" required />
+                </div>
+                <div>
+                  <label class="text-xs font-bold text-[#181326]">Comisión Pago Móvil (%)</label>
+                  <input type="number" step="0.1" value="${commPctEff}" oninput="state.treasuryForm.commPct=parseFloat(this.value)||0; render();" class="field-box mt-1 tabular-nums" />
+                </div>
+                <div>
+                  <label class="text-xs font-bold text-[#181326]">Número de Referencia *</label>
+                  <input type="text" value="${tf.ref}" oninput="state.treasuryForm.ref=this.value;" placeholder="Ej. 004892104" class="field-box mt-1 tabular-nums" required />
+                </div>
+                <div>
+                  <label class="text-xs font-bold text-[#181326]">Titular / Beneficiario</label>
+                  <input type="text" value="${tf.holder}" oninput="state.treasuryForm.holder=this.value;" placeholder="Opcional si elige cliente" class="field-box mt-1" />
+                </div>
+                <div>
+                  <label class="text-xs font-bold text-[#181326]">C.I. / RIF</label>
+                  <input type="text" value="${tf.ci}" oninput="state.treasuryForm.ci=this.value;" placeholder="Ej. V-8098897" class="field-box mt-1" />
+                </div>
+                <div>
+                  <label class="text-xs font-bold text-[#181326]">Teléfono / Cuenta</label>
+                  <input type="text" value="${tf.phone}" oninput="state.treasuryForm.phone=this.value;" placeholder="Ej. 0414-4523610" class="field-box mt-1" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="text-xs font-bold text-[#181326]">Concepto / Observaciones</label>
+                  <input type="text" value="${tf.concept}" oninput="state.treasuryForm.concept=this.value;" placeholder="Ej. Pago Móvil BDV conciliado" class="field-box mt-1" />
+                </div>
+              </div>
+
+              <div class="rounded-2xl bg-[#FAF8FE] border border-dashed border-[#C4B5FD] p-4 flex flex-wrap items-center gap-6 tabular-nums">
+                <div>
+                  <div class="text-[10px] font-bold uppercase text-[#6E6A7C]">BRUTO</div>
+                  <div class="text-sm font-extrabold text-[#181326]">Bs ${fmtNum(grossPreview)} · $${fmtNum(grossPreview / state.bcvRate)}</div>
+                </div>
+                <div>
+                  <div class="text-[10px] font-bold uppercase text-[#6E6A7C]">COMISIÓN PAGO MÓVIL</div>
+                  <div class="text-sm font-extrabold text-amber-700">Bs ${fmtNum(commPreview)} (${commPctEff.toFixed(2)}%)</div>
+                </div>
+                <div>
+                  <div class="text-[10px] font-bold uppercase text-[#6E6A7C]">NETO REAL EN BANCO</div>
+                  <div class="text-sm font-extrabold text-emerald-700">Bs ${fmtNum(netPreview)} · $${fmtNum(netPreview / state.bcvRate)}</div>
+                </div>
+              </div>
+
+              <button type="submit" class="btn-purple px-5 py-2.5 rounded-full text-xs font-extrabold cursor-pointer shadow">
+                ✓ Registrar y Conciliar Movimiento
+              </button>
+            </form>
+          ` : ''}
+
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="panel-card p-4">
+              <div class="text-xs font-semibold text-[#6E6A7C]">🟢 Ingresos Bancarios</div>
+              <div class="text-2xl font-extrabold tabular-nums text-emerald-700 mt-1">${fmtMoney(ing)}</div>
+            </div>
+            <div class="panel-card p-4">
+              <div class="text-xs font-semibold text-[#6E6A7C]">🔴 Egresos Bancarios</div>
+              <div class="text-2xl font-extrabold tabular-nums text-red-700 mt-1">${fmtMoney(egr)}</div>
+            </div>
+            <div class="panel-card p-4">
+              <div class="text-xs font-semibold text-[#6E6A7C]">🧾 Comisiones Pago Móvil</div>
+              <div class="text-2xl font-extrabold tabular-nums text-amber-700 mt-1">${fmtMoney(comm)}</div>
+            </div>
+            <div class="panel-card p-4">
+              <div class="text-xs font-semibold text-[#6E6A7C]">💼 Flujo Neto Banco</div>
+              <div class="text-2xl font-extrabold tabular-nums text-[#5B21B6] mt-1">${fmtMoney(net)}</div>
+            </div>
+          </div>
+
+          <div class="panel-card overflow-x-auto">
+            <div class="px-4 py-3 border-b border-[#ECEAF2] font-extrabold text-sm text-[#181326]">
+              📒 Libro Bancario del Período (${fmtPeriod()})
+            </div>
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-[#ECEAF2] text-[#6E6A7C]">
+                  <th class="py-3 px-4">Fecha / ID</th>
+                  <th class="py-3 px-4">Procedimiento</th>
+                  <th class="py-3 px-4">Banco / Canal</th>
+                  <th class="py-3 px-4">Titular / Ref.</th>
+                  <th class="py-3 px-4 text-right">Bruto</th>
+                  <th class="py-3 px-4 text-right">Comisión Pago Móvil</th>
+                  <th class="py-3 px-4 text-right">Neto Banco</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[#F2F0F7]">
+                ${movs.length === 0 ? `
+                  <tr><td colspan="7" class="py-8 text-center text-[#6E6A7C]">No hay movimientos bancarios conciliados en este período.</td></tr>
+                ` : movs.map(m => `
+                  <tr class="hover:bg-[#FAF9FD]">
+                    <td class="py-3 px-4 tabular-nums"><div class="font-bold">${m.id}</div><div class="text-[11px] text-[#6E6A7C]">${new Date(m.date).toLocaleString('es-VE')}</div></td>
+                    <td class="py-3 px-4 font-bold ${m.type==='EGRESO'?'text-red-700':'text-emerald-700'}">${m.procedure}</td>
+                    <td class="py-3 px-4"><div>${m.bank}</div><div class="text-[11px] text-[#6E6A7C]">${m.channel}</div></td>
+                    <td class="py-3 px-4"><div class="font-bold">${m.holder}</div><div class="text-[11px] text-[#6E6A7C]">Ref: ${m.ref || '—'}</div></td>
+                    <td class="py-3 px-4 text-right font-bold tabular-nums">${fmtMoney(m.grossBs)}</td>
+                    <td class="py-3 px-4 text-right font-bold tabular-nums text-amber-700">${fmtMoney(m.commBs)}</td>
+                    <td class="py-3 px-4 text-right font-extrabold tabular-nums text-[#5B21B6]">${fmtMoney(m.netBs)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderClientsTab() {
+      const rows = buildClientStats();
+      const totIng = rows.reduce((a, r) => a + r.ingresosBs, 0);
+      const totVen = rows.reduce((a, r) => a + r.ventaBs, 0);
+      const totPre = rows.reduce((a, r) => a + r.premiosBs, 0);
+      const totCom = rows.reduce((a, r) => a + r.commBs, 0);
+      const totEgr = rows.reduce((a, r) => a + r.egresosBs, 0);
+      const totOpe = rows.reduce((a, r) => a + r.operadorBs, 0);
+
+      return `
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div class="text-[11px] font-bold uppercase tracking-wider text-[#6E6A7C]">ESTADO DE CUENTA · CLIENTES Y FRECUENCIA DE APUESTA</div>
+              <h1 class="text-2xl font-extrabold text-[#181326]">Todos los clientes</h1>
+              <div class="text-xs text-[#6E6A7C] mt-1">
+                PRODUCTO: <strong>${state.productFilter === 'ALL' ? 'El Arrejuntao + Recargas' : state.productFilter}</strong> ·
+                CLIENTES: <strong>${rows.length}</strong> ·
+                TASA BCV: <strong>Bs. ${fmtNum(state.bcvRate)} / USD</strong>
+              </div>
+            </div>
+            <div class="no-print flex items-center gap-2">
+              <button onclick="window.print()" class="pill-input hover:bg-[#F3F1F8] cursor-pointer">⬇ Descargar PDF</button>
+              <button onclick="exportClientsCsv()" class="pill-input hover:bg-[#F3F1F8] cursor-pointer">⬇ Exportar CSV</button>
+            </div>
+          </div>
+
+          <div class="panel-card overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-[#ECEAF2] text-[#6E6A7C]">
+                  <th class="py-3 px-4">Cliente</th>
+                  <th class="py-3 px-4">Frecuencia de Apuesta</th>
+                  <th class="py-3 px-4 text-right">Ingresos</th>
+                  <th class="py-3 px-4 text-right">Venta (Apostado)</th>
+                  <th class="py-3 px-4 text-right">Premios</th>
+                  <th class="py-3 px-4 text-right">Comisión Pago Móvil</th>
+                  <th class="py-3 px-4 text-right">Egresos</th>
+                  <th class="py-3 px-4 text-right">Saldo Operador</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[#F2F0F7]">
+                ${rows.map(r => `
+                  <tr class="hover:bg-[#FAF9FD]">
+                    <td class="py-3 px-4">
+                      <div class="font-extrabold text-[#5B21B6] uppercase">${r.name}</div>
+                      <div class="text-[11px] text-[#6E6A7C]">${r.ci} ${r.phone ? '· ' + r.phone : ''}</div>
+                    </td>
+                    <td class="py-3 px-4">
+                      <span class="px-2.5 py-1 rounded-full bg-[#F3F1F8] text-[#4C1D95] text-[11px] font-bold">${r.tickets > 0 ? `${r.tickets} jugadas` : 'Sin jugadas'}</span>
+                    </td>
+                    <td class="py-3 px-4 text-right tabular-nums">${fmtMoney(r.ingresosBs)}</td>
+                    <td class="py-3 px-4 text-right font-bold tabular-nums">${fmtMoney(r.ventaBs)}</td>
+                    <td class="py-3 px-4 text-right tabular-nums">${fmtMoney(r.premiosBs)}</td>
+                    <td class="py-3 px-4 text-right tabular-nums text-amber-700">${fmtMoney(r.commBs)}</td>
+                    <td class="py-3 px-4 text-right tabular-nums">${fmtMoney(r.egresosBs)}</td>
+                    <td class="py-3 px-4 text-right font-extrabold tabular-nums text-[#181326]">${fmtMoney(r.operadorBs)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+              <tfoot>
+                <tr class="border-t-2 border-[#ECEAF2] bg-[#FAF9FD] font-extrabold tabular-nums">
+                  <td class="py-3 px-4">Total (${rows.length} clientes)</td>
+                  <td></td>
+                  <td class="py-3 px-4 text-right">${fmtMoney(totIng)}</td>
+                  <td class="py-3 px-4 text-right">${fmtMoney(totVen)}</td>
+                  <td class="py-3 px-4 text-right">${fmtMoney(totPre)}</td>
+                  <td class="py-3 px-4 text-right">${fmtMoney(totCom)}</td>
+                  <td class="py-3 px-4 text-right">${fmtMoney(totEgr)}</td>
+                  <td class="py-3 px-4 text-right">${fmtMoney(totOpe)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderBankConfigTab() {
+      const b = state.bankConfig;
+      return `
+        <form onsubmit="saveBankAndRate(event)" class="space-y-4">
+          <div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-[#6E6A7C]">CONFIGURACIÓN DE TESORERÍA</div>
+            <h1 class="text-2xl font-extrabold text-[#181326]">Bancos Oficiales y Comisiones Pago Móvil</h1>
+          </div>
+
+          <div class="panel-card p-5 space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              <div class="sm:col-span-2">
+                <label class="text-xs font-bold text-[#181326]">Descripción BDV (0102)</label>
+                <input type="text" value="${b.bdvDesc || b.bank}" oninput="state.bankConfig.bdvDesc=this.value;" class="field-box mt-1" />
+              </div>
+              <div>
+                <label class="text-xs font-bold text-[#181326]">Tipo de Cuenta</label>
+                <input type="text" value="${b.accountType || 'VES'}" oninput="state.bankConfig.accountType=this.value;" class="field-box mt-1" />
+              </div>
+              <div>
+                <label class="text-xs font-bold text-[#181326]">Titular Oficial</label>
+                <input type="text" value="${b.holder}" oninput="state.bankConfig.holder=this.value;" class="field-box mt-1" />
+              </div>
+
+              <div class="sm:col-span-2">
+                <label class="text-xs font-bold text-[#181326]">Número de Cuenta Bancaria BDV (20 dígitos)</label>
+                <input type="text" value="${b.accountNumber}" oninput="state.bankConfig.accountNumber=this.value;" class="field-box mt-1 tabular-nums font-extrabold" />
+              </div>
+              <div>
+                <label class="text-xs font-bold text-[#181326]">Cédula / RIF Cuenta BDV</label>
+                <input type="text" value="${b.rif}" oninput="state.bankConfig.rif=this.value;" class="field-box mt-1 tabular-nums" />
+              </div>
+              <div>
+                <label class="text-xs font-bold text-[#181326]">Tasa BCV (Bs / USD)</label>
+                <input type="number" step="0.01" value="${state.bcvRate}" oninput="state.bcvRate=parseFloat(this.value)||52.45;" class="field-box mt-1 tabular-nums" />
+              </div>
+
+              <div>
+                <label class="text-xs font-bold text-[#181326]">Teléfono Pago Móvil BDV</label>
+                <input type="text" value="${b.phone}" oninput="state.bankConfig.phone=this.value;" class="field-box mt-1 tabular-nums" />
+              </div>
+              <div>
+                <label class="text-xs font-bold text-[#181326]">Cédula Pago Móvil BDV</label>
+                <input type="text" value="${b.pagoMovilCi}" oninput="state.bankConfig.pagoMovilCi=this.value;" class="field-box mt-1 tabular-nums" />
+              </div>
+              <div>
+                <label class="text-xs font-bold text-[#181326]">Comisión BDV Ingreso P2C (%)</label>
+                <input type="number" step="0.1" value="${b.bdvCommInPct}" oninput="state.bankConfig.bdvCommInPct=parseFloat(this.value)||0;" class="field-box mt-1 tabular-nums" />
+              </div>
+              <div>
+                <label class="text-xs font-bold text-[#181326]">Comisión BDV Egreso (%)</label>
+                <input type="number" step="0.1" value="${b.bdvCommOutPct}" oninput="state.bankConfig.bdvCommOutPct=parseFloat(this.value)||0;" class="field-box mt-1 tabular-nums" />
+              </div>
+
+              <div class="sm:col-span-2">
+                <label class="text-xs font-bold text-[#181326]">Descripción Bancamiga (0172)</label>
+                <input type="text" value="${b.bancamigaDesc || ''}" oninput="state.bankConfig.bancamigaDesc=this.value;" class="field-box mt-1" />
+              </div>
+              <div>
+                <label class="text-xs font-bold text-[#181326]">Teléfono Pago Móvil Bancamiga</label>
+                <input type="text" value="${b.bancamigaPhone || ''}" oninput="state.bankConfig.bancamigaPhone=this.value;" placeholder="Opcional" class="field-box mt-1 tabular-nums" />
+              </div>
+              <div>
+                <label class="text-xs font-bold text-[#181326]">RIF / Cédula Bancamiga</label>
+                <input type="text" value="${b.bancamigaRif || ''}" oninput="state.bankConfig.bancamigaRif=this.value;" class="field-box mt-1 tabular-nums" />
+              </div>
+
+              <div>
+                <label class="text-xs font-bold text-[#181326]">Comisión Bancamiga Ingreso (%)</label>
+                <input type="number" step="0.1" value="${b.bancamigaCommInPct}" oninput="state.bankConfig.bancamigaCommInPct=parseFloat(this.value)||0;" class="field-box mt-1 tabular-nums" />
+              </div>
+              <div>
+                <label class="text-xs font-bold text-[#181326]">Comisión Interbancario Ingreso (%)</label>
+                <input type="number" step="0.1" value="${b.interbankInPct}" oninput="state.bankConfig.interbankInPct=parseFloat(this.value)||0;" class="field-box mt-1 tabular-nums" />
+              </div>
+              <div>
+                <label class="text-xs font-bold text-[#181326]">Comisión Interbancario Egreso (%)</label>
+                <input type="number" step="0.1" value="${b.interbankOutPct}" oninput="state.bankConfig.interbankOutPct=parseFloat(this.value)||0;" class="field-box mt-1 tabular-nums" />
+              </div>
+              <div>
+                <label class="text-xs font-bold text-[#181326]">Comisión Fija por Operación (Bs.)</label>
+                <input type="number" step="0.01" value="${b.fixedFeeBs}" oninput="state.bankConfig.fixedFeeBs=parseFloat(this.value)||0;" class="field-box mt-1 tabular-nums" />
+              </div>
+            </div>
+
+            <button type="submit" ${state.savingBank ? 'disabled' : ''}
+              class="btn-purple px-6 py-3 rounded-full text-xs font-extrabold cursor-pointer shadow-lg">
+              ${state.savingBank ? 'Guardando...' : '💾 Guardar Configuración'}
+            </button>
+          </div>
+        </form>
+      `;
+    }
+
+    function renderOrdersTab() {
+      const pending = state.orders.filter(o => o.status === 'PENDIENTE').length;
+      const approved = state.orders.filter(o => o.status === 'APROBADO').length;
+      const list = getFilteredOrders().filter(o => state.orderFilter === 'ALL' || o.status === state.orderFilter);
+
+      return `
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="text-[11px] font-bold uppercase tracking-wider text-[#6E6A7C]">VALIDACIÓN DE COMPROBANTES · PAGO MÓVIL Y TRANSFERENCIA</div>
+              <h1 class="text-2xl font-extrabold text-[#181326]">Aprobar Pagos y Tickets</h1>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              ${[['ALL', `Todos (${state.orders.length})`], ['PENDIENTE', `⏳ Pendientes (${pending})`], ['APROBADO', `✓ Aprobados (${approved})`], ['RECHAZADO', '✕ Rechazados']].map(([k, l]) => `
+                <button onclick="state.orderFilter='${k}'; render();"
+                  class="px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer ${state.orderFilter===k ? 'btn-purple shadow' : 'bg-white border border-[#E5E2EE] text-[#6E6A7C]'}">${l}</button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="space-y-2.5">
+            ${list.length === 0 ? `
+              <div class="panel-card p-8 text-center text-xs text-[#6E6A7C]">
+                No hay pagos pendientes en este filtro. Cada pago enviado desde <strong>/primera-fase</strong> aparecerá aquí al instante.
+              </div>
+            ` : list.map(o => {
+              const badge = o.status === 'APROBADO' ? 'bg-emerald-100 text-emerald-800' : o.status === 'RECHAZADO' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800';
+              return `
+                <div class="panel-card p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div class="space-y-1 min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${badge}">${o.status}</span>
+                      <span class="px-2 py-0.5 rounded-full bg-[#EFEAF8] text-[#5B21B6] text-[10px] font-extrabold">${o.category}</span>
+                      <span class="text-xs font-extrabold tabular-nums">${o.id}</span>
+                      <span class="text-[11px] text-[#6E6A7C]">${new Date(o.createdAt).toLocaleString('es-VE')}</span>
+                    </div>
+                    <div class="text-sm font-extrabold text-[#181326]">${o.title} · <span class="text-[#6D28D9]">${o.detail}</span></div>
+                    <div class="text-xs text-[#6E6A7C]">
+                      Cliente: <strong class="text-[#181326]">${o.customerName}</strong> ${o.customerPhone ? '· ' + o.customerPhone : ''} · ${o.method} ${o.ref ? `· Ref <strong class="text-[#181326]">#${o.ref}</strong>` : ''}
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-3 shrink-0">
+                    ${o.screenshotDataUrl ? `
+                      <button onclick="state.previewImg='${o.screenshotDataUrl}'; render();" class="w-14 h-14 rounded-xl overflow-hidden border-2 border-[#7C3AED] cursor-pointer" title="Ver captura">
+                        <img src="${o.screenshotDataUrl}" alt="Captura" class="w-full h-full object-cover" />
+                      </button>
+                    ` : ''}
+                    <div class="text-right tabular-nums">
+                      <div class="text-base font-extrabold text-[#5B21B6]">Bs ${fmtNum(o.amountBs)}</div>
+                      ${o.prizeBs > 0 ? `<div class="text-[11px] text-[#6E6A7C]">Premio Bs ${fmtNum(o.prizeBs)}</div>` : ''}
+                    </div>
+                    <div class="flex gap-1.5">
+                      <button onclick="updateOrderStatus('${o.id}','APROBADO')" class="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-extrabold cursor-pointer">✓ Aprobar</button>
+                      <button onclick="updateOrderStatus('${o.id}','RECHAZADO')" class="px-3 py-2 rounded-xl bg-red-50 text-red-700 border border-red-200 text-xs font-extrabold cursor-pointer">✕</button>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderStationsTab() {
+      const allStates = Array.from(new Set(STATIONS.map(s => s.state))).sort((a, b) => a.localeCompare(b, 'es'));
+      const q = state.stationQuery.trim().toLowerCase();
+      const filtered = STATIONS.filter(s => {
+        if (state.stationStateFilter !== 'ALL' && s.state !== state.stationStateFilter) return false;
+        if (!q) return true;
+        return `${s.name} ${s.code} ${s.city} ${s.parish || ''} ${s.state}`.toLowerCase().includes(q);
+      }).slice(0, 60);
+
+      return `
+        <div class="space-y-4">
+          <div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-[#6E6A7C]">RED NACIONAL · 24 ESTADOS</div>
+            <h1 class="text-2xl font-extrabold text-[#181326]">Semáforo de Estaciones de Servicio</h1>
+          </div>
+          <div class="panel-card p-3.5 flex flex-wrap gap-2">
+            <select onchange="state.stationStateFilter=this.value; render();" class="pill-input">
+              <option value="ALL">Todos los 24 Estados (${STATIONS.length})</option>
+              ${allStates.map(s => `<option value="${s}" ${state.stationStateFilter===s?'selected':''}>${s}</option>`).join('')}
+            </select>
+            <input type="text" value="${state.stationQuery}" oninput="state.stationQuery=this.value; render();"
+              placeholder="🔍 Buscar estación, ciudad, pueblo o parroquia..." class="pill-input flex-1 min-w-[220px]" />
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            ${filtered.map(st => {
+              const tm = SMap.getTrafficMeta(st.traffic);
+              return `
+                <div class="panel-card p-4 space-y-2.5">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="px-2 py-0.5 rounded-full bg-[#D51C29] text-white text-[10px] font-bold">${st.code}</span>
+                        <span class="text-[11px] font-bold text-[#5B21B6]">${st.state} · ${st.city}</span>
+                      </div>
+                      <div class="text-sm font-extrabold text-[#181326] mt-1">${st.name}</div>
+                      <div class="text-[11px] text-[#6E6A7C]">Pqa. ${st.parish || st.city}</div>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold shrink-0" style="background:${tm.bg};color:${tm.text};border:1px solid ${tm.border};">${tm.shortLabel}</span>
+                  </div>
+                  <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#F2F0F7]">
+                    <div class="flex gap-1">
+                      <button onclick="quickSetStation('${st.code}','GREEN')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${st.traffic==='GREEN'?'bg-emerald-600 text-white':'bg-emerald-50 text-emerald-800'}">🟢 Sin cola</button>
+                      <button onclick="quickSetStation('${st.code}','YELLOW')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${st.traffic==='YELLOW'?'bg-amber-500 text-[#181326]':'bg-amber-50 text-amber-800'}">🟡 Moderada</button>
+                      <button onclick="quickSetStation('${st.code}','RED')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${st.traffic==='RED'?'bg-red-600 text-white':'bg-red-50 text-red-700'}">🔴 Larga</button>
+                    </div>
+                    <div class="flex gap-1">
+                      ${[['g91','91'],['super97','97'],['gasoil','Gasoil']].map(([k, lbl]) => `
+                        <button onclick="toggleStationFuel('${st.code}','${k}')" class="px-2 py-1 rounded text-[10px] font-bold cursor-pointer ${st[k]?'bg-[#2A0845] text-[#F8C54C]':'bg-slate-100 text-slate-400 line-through'}">${lbl}</button>
+                      `).join('')}
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderLogin() {
+      return `
+        <div class="min-h-screen hero-royal flex items-center justify-center p-4">
+          <form onsubmit="doLogin(event)" class="w-full max-w-md bg-white rounded-[26px] p-6 sm:p-7 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <div class="w-11 h-11 rounded-2xl hero-royal flex items-center justify-center shadow">${sieteIcon('w-7 h-7')}</div>
+                <div>
+                  <div class="text-xs font-extrabold uppercase tracking-wider text-[#7C3AED]">Administrativo &amp; Tesorería</div>
+                  <div class="font-editorial text-xl font-bold text-[#2A0845]">*siete v1.0</div>
+                </div>
+              </div>
+              <a href="/primera-fase" class="text-xs font-bold text-[#6D28D9] underline">Ver App ↗</a>
+            </div>
+            <p class="text-xs text-[#6E6A7C]">Inicia sesión para gestionar Monitor de Ventas, Tesorería Bancaria, Clientes, Comisiones Pago Móvil y Estaciones.</p>
+            ${state.loginErr ? `<div class="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs font-bold text-red-700">${state.loginErr}</div>` : ''}
+            <div class="space-y-3">
+              <div>
+                <label class="text-xs font-bold text-[#181326]">Usuario Administrador</label>
+                <input type="text" value="${state.loginUser}" oninput="state.loginUser=this.value;" required class="field-box mt-1" />
+              </div>
+              <div>
+                <label class="text-xs font-bold text-[#181326]">Contraseña</label>
+                <div class="relative mt-1 flex items-center">
+                  <input id="adm-pass" type="${state.showLoginPass ? 'text' : 'password'}" value="${state.loginPass}" oninput="state.loginPass=this.value;" required placeholder="Ingresa tu contraseña" class="field-box pr-12" />
+                  <button type="button" onclick="toggleLoginEye(this)" class="absolute right-2 p-2 rounded-lg text-[#5B21B6] hover:bg-[#F3F1F8] cursor-pointer" aria-label="Ver contraseña">
+                    ${eyeSvg(state.showLoginPass)}
+                  </button>
+                </div>
+              </div>
+            </div>
+            <button type="submit" class="btn-purple w-full py-3.5 rounded-xl font-extrabold text-sm shadow-lg cursor-pointer">
+              Entrar al Administrativo →
+            </button>
+          </form>
+        </div>
+      `;
+    }
+
+    function renderDashboard() {
+      const pendingCount = state.orders.filter(o => o.status === 'PENDIENTE').length;
+      const tabs = [
+        ['MONITOR', '📊 Monitor'],
+        ['ORDERS', `🎟️ Aprobar Pagos${pendingCount ? ` (${pendingCount})` : ''}`],
+        ['TREASURY', '📒 Tesorería Bancaria'],
+        ['CLIENTS', '👥 Clientes'],
+        ['BANK', '🏦 Bancos y Comisiones'],
+        ['STATIONS', '⛽ Estaciones']
+      ];
+
+      let content = '';
+      if (state.tab === 'MONITOR') content = renderMonitorTab();
+      else if (state.tab === 'ORDERS') content = renderOrdersTab();
+      else if (state.tab === 'TREASURY') content = renderTreasuryTab();
+      else if (state.tab === 'CLIENTS') content = renderClientsTab();
+      else if (state.tab === 'BANK') content = renderBankConfigTab();
+      else content = renderStationsTab();
+
+      return `
+        <header class="no-print hero-royal text-white px-4 sm:px-6 py-3.5 shadow-md">
+          <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+              ${sieteIcon('w-7 h-7')}
+              <span class="font-editorial font-bold text-xl text-[#F8C54C]">siete</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-white/15 text-[#F8C54C] text-[10px] font-extrabold">ADMINISTRATIVO v1.0</span>
+            </div>
+            <nav class="flex flex-wrap items-center gap-1">
+              ${tabs.map(([k, l]) => `
+                <button onclick="state.tab='${k}'; render();"
+                  class="px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer ${state.tab===k ? 'bg-[#F8C54C] text-[#2A0845]' : 'text-purple-100 hover:bg-white/10'}">${l}</button>
+              `).join('')}
+            </nav>
+            <div class="flex items-center gap-2">
+              <a href="/primera-fase" target="_blank" class="px-3 py-1.5 rounded-full bg-white/15 text-white text-xs font-bold no-underline">App v1.0 ↗</a>
+              <button onclick="doLogout()" class="px-3 py-1.5 rounded-full bg-red-500/25 text-red-100 text-xs font-bold cursor-pointer">Salir</button>
+            </div>
+          </div>
+        </header>
+
+        <main class="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-4">
+          ${['MONITOR','ORDERS','TREASURY','CLIENTS'].includes(state.tab) ? renderFilterBar() : ''}
+          ${content}
+        </main>
+
+        ${state.previewImg ? `
+          <div onclick="state.previewImg=null; render();" class="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 cursor-pointer">
+            <img src="${state.previewImg}" alt="Comprobante" class="max-w-full max-h-[85vh] rounded-2xl border-2 border-[#F8C54C] shadow-2xl" />
+          </div>
+        ` : ''}
+      `;
+    }
+
+    function render() {
+      const root = document.getElementById('root');
+      if (state.checkingAuth) {
+        root.innerHTML = `<div class="min-h-screen hero-royal flex items-center justify-center text-white text-sm font-bold">Cargando Administrativo *siete...</div>`;
+        return;
+      }
+      root.innerHTML = state.user ? renderDashboard() : renderLogin();
+    }
+
+    checkSession();
+    setInterval(() => {
+      if (state.user && (state.tab === 'ORDERS' || state.tab === 'MONITOR')) {
+        loadAdminData().then(() => render());
+      }
+    }, 12000);
+  </script>
+</body>
+</html>
