@@ -91,12 +91,14 @@
       currency: 'VES', // VES | USD
       searchQuery: '',
 
-      // Monitor
+      // Monitor & Drill-down + Detalle de Ticket
       monitorGroupBy: 'CLIENTE', // CLIENTE | JUEGO | BANCO | MAPA
       monitorTypeFilter: 'ALL',
       monitorDrawFilter: 'ALL',
       heatSearch: '',
       heatSort: 'MOST_SOLD',
+      drillFilter: null, // { type: 'CLIENTE'|'JUEGO'|'BANCO'|'NUMERO', value: string }
+      selectedTicketId: null,
 
       // Orders approval
       orderFilter: 'ALL',
@@ -535,23 +537,142 @@
       `;
     }
 
+    function getOrderPlays(o) {
+      if (Array.isArray(o.plays) && o.plays.length) return o.plays;
+      const nums = String(o.detail || '').match(/#?\d{1,5}/g) || [];
+      if (nums.length > 1) {
+        const each = Number((Number(o.amountBs || 0) / nums.length).toFixed(2));
+        return nums.map(n => ({ number: n.replace('#', ''), game: o.modeLabel || o.category, amountBs: each }));
+      }
+      return [{ number: nums[0]?.replace('#', '') || o.id, game: o.modeLabel || o.title || o.category, amountBs: Number(o.amountBs || 0) }];
+    }
+
+    function openDrillDown(type, value) {
+      state.tab = 'MONITOR';
+      state.drillFilter = { type, value };
+      render();
+    }
+
+    function openTicketDrawer(id) {
+      state.selectedTicketId = id;
+      render();
+    }
+
     function renderMonitorTab() {
       const orders = getFilteredOrders().filter(o => o.status !== 'RECHAZADO');
       const movs = getFilteredMovements();
       const totalVenta = orders.reduce((a, o) => a + Number(o.amountBs || 0), 0);
+      const totalApuestas = orders.reduce((a, o) => a + getOrderPlays(o).length, 0);
       const totalIngresos = movs.filter(m => m.type === 'INGRESO').reduce((a, m) => a + Number(m.grossBs || 0), 0);
       const totalComm = movs.reduce((a, m) => a + Number(m.commBs || 0), 0);
       const activeClients = new Set(orders.map(o => (o.customerName || '').toLowerCase())).size;
 
+      // NIVEL 2: VISTA DRILL-DOWN DE TICKETS (AL TOCAR CLIENTE, JUEGO, BANCO O NÚMERO)
+      if (state.drillFilter) {
+        const df = state.drillFilter;
+        const matchingOrders = orders.filter(o => {
+          if (df.type === 'CLIENTE') return (o.customerName || 'Usuario *siete').toLowerCase() === df.value.toLowerCase();
+          if (df.type === 'JUEGO') return (o.modeLabel || o.category) === df.value;
+          if (df.type === 'BANCO') return (o.method || 'Pago Móvil') === df.value;
+          if (df.type === 'NUMERO') {
+            return getOrderPlays(o).some(p => String(p.number).replace(/^#/, '').padStart(2, '0') === df.value || String(p.number).replace(/^#/, '') === df.value);
+          }
+          return true;
+        });
+        const drillVenta = matchingOrders.reduce((a, o) => {
+          if (df.type === 'NUMERO') {
+            return a + getOrderPlays(o).filter(p => String(p.number).replace(/^#/, '').padStart(2, '0') === df.value || String(p.number).replace(/^#/, '') === df.value).reduce((x, p) => x + Number(p.amountBs || 0), 0);
+          }
+          return a + Number(o.amountBs || 0);
+        }, 0);
+        const drillPlays = matchingOrders.reduce((a, o) => {
+          if (df.type === 'NUMERO') {
+            return a + getOrderPlays(o).filter(p => String(p.number).replace(/^#/, '').padStart(2, '0') === df.value || String(p.number).replace(/^#/, '') === df.value).length;
+          }
+          return a + getOrderPlays(o).length;
+        }, 0);
+        const labelPrefix = df.type === 'NUMERO' ? 'Número' : df.type === 'JUEGO' ? 'Juego' : df.type === 'BANCO' ? 'Banco' : 'Cliente';
+
+        return `
+          <div class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-3">
+                <button onclick="state.drillFilter=null; render();"
+                  class="pill-input hover:bg-[#F3F1F8] cursor-pointer font-bold text-[#181326]">‹ Volver</button>
+                <div class="text-sm text-[#6E6A7C]">
+                  ${labelPrefix} · <strong class="text-[#181326]">${df.value}</strong>
+                </div>
+              </div>
+              <button onclick="window.print()" class="no-print pill-input hover:bg-[#F3F1F8] cursor-pointer">⬇ Descargar PDF</button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="panel-card p-4">
+                <div class="text-xs font-semibold text-[#6E6A7C]">Venta</div>
+                <div class="text-2xl font-extrabold tabular-nums text-[#181326] mt-1">${fmtMoney(drillVenta)}</div>
+              </div>
+              <div class="panel-card p-4">
+                <div class="text-xs font-semibold text-[#6E6A7C]">Tickets</div>
+                <div class="text-2xl font-extrabold tabular-nums text-[#181326] mt-1">${matchingOrders.length}</div>
+              </div>
+              <div class="panel-card p-4">
+                <div class="text-xs font-semibold text-[#6E6A7C]">Apuestas / Jugadas</div>
+                <div class="text-2xl font-extrabold tabular-nums text-[#181326] mt-1">${drillPlays}</div>
+              </div>
+            </div>
+
+            <div class="panel-card overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="border-b border-[#ECEAF2] text-[#6E6A7C]">
+                    <th class="py-3 px-4 font-semibold">Ticket <span class="font-normal opacity-75">(toca para ver jugadas y recibo)</span></th>
+                    <th class="py-3 px-4 font-semibold">Estado</th>
+                    <th class="py-3 px-4 font-semibold">Fecha</th>
+                    <th class="py-3 px-4 font-semibold">Cliente</th>
+                    <th class="py-3 px-4 font-semibold">Canal / Ref</th>
+                    <th class="py-3 px-4 font-semibold text-right">Apuestas</th>
+                    <th class="py-3 px-4 font-semibold text-right">Monto</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[#F2F0F7]">
+                  ${matchingOrders.length === 0 ? `
+                    <tr><td colspan="7" class="py-8 text-center text-[#6E6A7C]">No hay tickets registrados para esta selección.</td></tr>
+                  ` : matchingOrders.map(o => {
+                    const plays = getOrderPlays(o);
+                    const stPill = o.status === 'APROBADO'
+                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                      : o.status === 'RECHAZADO'
+                        ? 'bg-red-50 text-red-700 border border-red-200'
+                        : 'bg-amber-50 text-amber-800 border border-amber-200';
+                    const stLabel = o.status === 'PENDIENTE' ? 'Registrado' : o.status;
+                    return `
+                      <tr onclick="openTicketDrawer('${o.id}')" class="hover:bg-[#FAF8FE] cursor-pointer transition">
+                        <td class="py-3.5 px-4 font-extrabold text-[#6D28D9] tabular-nums underline">${o.id}</td>
+                        <td class="py-3.5 px-4"><span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${stPill}">${stLabel}</span></td>
+                        <td class="py-3.5 px-4 text-[#181326] tabular-nums">${new Date(o.createdAt).toLocaleDateString('es-VE', { day:'2-digit', month:'short', year:'numeric' })}</td>
+                        <td class="py-3.5 px-4 font-bold text-[#181326]">${o.customerName}</td>
+                        <td class="py-3.5 px-4 text-[#6E6A7C]">${o.method}${o.ref ? ' · #' + o.ref : ''}</td>
+                        <td class="py-3.5 px-4 text-right font-bold tabular-nums">${plays.length}</td>
+                        <td class="py-3.5 px-4 text-right font-extrabold tabular-nums">${fmtMoney(o.amountBs)}</td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }
+
       let groupHtml = '';
       if (state.monitorGroupBy === 'MAPA') {
-        // Mapa de calor de números / animalitos (00..75 + triples jugados)
         const salesByVal = new Map();
         orders.forEach(o => {
-          const matches = String(o.detail || '').match(/\b\d{1,5}\b/g) || [];
-          matches.forEach(num => {
-            const k = num.length === 1 ? num.padStart(2, '0') : num;
-            salesByVal.set(k, (salesByVal.get(k) || 0) + Number(o.amountBs || 0));
+          getOrderPlays(o).forEach(p => {
+            const clean = String(p.number || '').replace(/^#/, '');
+            if (!clean) return;
+            const k = clean.length === 1 ? clean.padStart(2, '0') : clean;
+            salesByVal.set(k, (salesByVal.get(k) || 0) + Number(p.amountBs || 0));
           });
         });
         const baseCells = [];
@@ -567,12 +688,16 @@
         if (state.heatSort === 'MOST_SOLD') cells = [...cells].sort((a, b) => b.val - a.val || a.code.localeCompare(b.code));
         else cells = [...cells].sort((a, b) => a.code.localeCompare(b.code));
         const maxVal = Math.max(1, ...cells.map(c => c.val));
+        const valuesWithSales = Array.from(salesByVal.values()).filter(v => v > 0).length;
 
         groupHtml = `
           <div class="panel-card p-4 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <input type="text" value="${state.heatSearch}" oninput="state.heatSearch=this.value; render();"
-                placeholder="🔍 Buscar número (ej. 05, 742, 12)..." class="pill-input border-[#7C3AED] min-w-[210px]" />
+              <div class="flex items-center gap-2 flex-wrap">
+                <input type="text" value="${state.heatSearch}" oninput="state.heatSearch=this.value; render();"
+                  placeholder="🔍 Buscar número (ej. 05, 742, 936)..." class="pill-input border-[#7C3AED] min-w-[210px]" />
+                <span class="text-xs font-semibold text-[#6E6A7C]">Valores con venta: <strong class="text-[#181326]">${valuesWithSales}</strong> · Toca cualquier número para ver sus tickets</span>
+              </div>
               <select onchange="state.heatSort=this.value; render();" class="pill-input">
                 <option value="MOST_SOLD" ${state.heatSort==='MOST_SOLD'?'selected':''}>Más vendido</option>
                 <option value="CODE" ${state.heatSort==='CODE'?'selected':''}>Orden numérico</option>
@@ -580,14 +705,15 @@
             </div>
             <div class="grid grid-cols-5 sm:grid-cols-10 gap-1">
               ${cells.map(c => {
-                const intensity = c.val > 0 ? Math.min(0.85, 0.16 + (c.val / maxVal) * 0.65) : 0;
+                const intensity = c.val > 0 ? Math.min(0.85, 0.22 + (c.val / maxVal) * 0.60) : 0;
                 const bg = c.val > 0 ? `rgba(124, 58, 237, ${intensity})` : '#FFFFFF';
                 const txt = intensity > 0.45 ? '#FFFFFF' : (c.val > 0 ? '#2A0845' : '#94A3B8');
                 return `
-                  <div class="rounded-lg border border-[#ECEAF2] py-2 px-1 text-center tabular-nums" style="background:${bg};color:${txt};">
+                  <button type="button" onclick="openDrillDown('NUMERO', '${c.code}')"
+                    class="rounded-lg border border-[#ECEAF2] py-2 px-1 text-center tabular-nums cursor-pointer hover:ring-2 hover:ring-[#7C3AED] transition" style="background:${bg};color:${txt};">
                     <div class="text-xs font-extrabold">${c.code}</div>
                     <div class="text-[10px] font-semibold opacity-90">${c.val > 0 ? fmtNum(c.val) : '—'}</div>
-                  </div>
+                  </button>
                 `;
               }).join('')}
             </div>
@@ -601,14 +727,15 @@
             : state.monitorGroupBy === 'BANCO'
               ? (o.method || 'Pago Móvil')
               : (o.customerName || 'Usuario *siete');
-          if (!grouped.has(key)) grouped.set(key, { key, tickets: 0, venta: 0, premios: 0 });
+          if (!grouped.has(key)) grouped.set(key, { key, tickets: 0, apuestas: 0, venta: 0, premios: 0 });
           const g = grouped.get(key);
           g.tickets += 1;
+          g.apuestas += getOrderPlays(o).length;
           g.venta += Number(o.amountBs || 0);
         });
         if (state.monitorGroupBy === 'CLIENTE') {
           state.clients.forEach(c => {
-            if (!grouped.has(c.name)) grouped.set(c.name, { key: c.name, tickets: 0, venta: 0, premios: 0 });
+            if (!grouped.has(c.name)) grouped.set(c.name, { key: c.name, tickets: 0, apuestas: 0, venta: 0, premios: 0 });
           });
         }
         const rows = Array.from(grouped.values()).sort((a, b) => b.venta - a.venta);
@@ -619,21 +746,23 @@
             <table class="w-full text-left border-collapse text-xs">
               <thead>
                 <tr class="border-b border-[#ECEAF2] text-[#6E6A7C]">
-                  <th class="py-3 px-4 font-semibold">${colName}</th>
+                  <th class="py-3 px-4 font-semibold">${colName} <span class="font-normal opacity-75">(toca para ver tickets y recibos)</span></th>
                   <th class="py-3 px-4 font-semibold">Frecuencia</th>
                   <th class="py-3 px-4 font-semibold text-right">Tickets</th>
+                  <th class="py-3 px-4 font-semibold text-right">Apuestas</th>
                   <th class="py-3 px-4 font-semibold text-right">Venta</th>
                   <th class="py-3 px-4 font-semibold text-right">Premios</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-[#F2F0F7]">
                 ${rows.length === 0 ? `
-                  <tr><td colspan="5" class="py-8 text-center text-[#6E6A7C]">Sin ventas registradas en el período seleccionado.</td></tr>
+                  <tr><td colspan="6" class="py-8 text-center text-[#6E6A7C]">Sin ventas registradas en el período seleccionado.</td></tr>
                 ` : rows.map(r => `
-                  <tr class="hover:bg-[#FAF9FD]">
-                    <td class="py-3 px-4 font-bold text-[#6D28D9]">${r.key}</td>
+                  <tr onclick="openDrillDown('${state.monitorGroupBy}', '${r.key.replace(/'/g, "\\'")}')" class="hover:bg-[#FAF8FE] cursor-pointer transition">
+                    <td class="py-3 px-4 font-bold text-[#6D28D9] hover:underline">${r.key}</td>
                     <td class="py-3 px-4"><span class="px-2.5 py-1 rounded-full bg-[#F3F1F8] text-[#4C1D95] text-[11px] font-bold">${r.tickets > 0 ? `${r.tickets} jug. activas` : 'Sin jugadas'}</span></td>
                     <td class="py-3 px-4 text-right font-bold tabular-nums">${r.tickets}</td>
+                    <td class="py-3 px-4 text-right font-bold tabular-nums">${r.apuestas}</td>
                     <td class="py-3 px-4 text-right font-extrabold tabular-nums">${fmtMoney(r.venta)}</td>
                     <td class="py-3 px-4 text-right font-bold tabular-nums text-[#6E6A7C]">${fmtMoney(r.premios)}</td>
                   </tr>
@@ -644,6 +773,7 @@
                   <td class="py-3 px-4">Total</td>
                   <td class="py-3 px-4"></td>
                   <td class="py-3 px-4 text-right tabular-nums">${orders.length}</td>
+                  <td class="py-3 px-4 text-right tabular-nums">${totalApuestas}</td>
                   <td class="py-3 px-4 text-right tabular-nums">${fmtMoney(totalVenta)}</td>
                   <td class="py-3 px-4 text-right tabular-nums">${fmtMoney(0)}</td>
                 </tr>
@@ -696,8 +826,8 @@
               <div class="text-[11px] text-[#6E6A7C] mt-1">Clientes activos: ${activeClients}</div>
             </div>
             <div class="panel-card p-4">
-              <div class="text-xs font-semibold text-[#6E6A7C]">Apuestas / Operaciones</div>
-              <div class="text-2xl font-extrabold tabular-nums text-[#181326] mt-1">${orders.length}</div>
+              <div class="text-xs font-semibold text-[#6E6A7C]">Apuestas / Jugadas</div>
+              <div class="text-2xl font-extrabold tabular-nums text-[#181326] mt-1">${totalApuestas}</div>
               <div class="text-[11px] text-[#6E6A7C] mt-1">Tasa BCV: Bs ${fmtNum(state.bcvRate)}</div>
             </div>
           </div>
@@ -928,9 +1058,9 @@
               </thead>
               <tbody class="divide-y divide-[#F2F0F7]">
                 ${rows.map(r => `
-                  <tr class="hover:bg-[#FAF9FD]">
+                  <tr onclick="openDrillDown('CLIENTE', '${r.name.replace(/'/g, "\\'")}')" class="hover:bg-[#FAF8FE] cursor-pointer transition">
                     <td class="py-3 px-4">
-                      <div class="font-extrabold text-[#5B21B6] uppercase">${r.name}</div>
+                      <div class="font-extrabold text-[#5B21B6] uppercase hover:underline">${r.name}</div>
                       <div class="text-[11px] text-[#6E6A7C]">${r.ci} ${r.phone ? '· ' + r.phone : ''}</div>
                     </td>
                     <td class="py-3 px-4">
@@ -1137,6 +1267,7 @@
                         ${o.prizeBs > 0 ? `<div class="text-[11px] text-[#6E6A7C]">Premio Bs ${fmtNum(o.prizeBs)}</div>` : ''}
                       </div>
                       <div class="flex gap-1.5">
+                        <button onclick="openTicketDrawer('${o.id}')" class="px-3 py-2 rounded-xl bg-[#EFEAF8] hover:bg-[#E4DAF5] text-[#5B21B6] text-xs font-extrabold cursor-pointer">🧾 Ver Ticket</button>
                         <button onclick="updateOrderStatus('${o.id}','APROBADO')" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer">✓ Aprobar</button>
                         <button onclick="updateOrderStatus('${o.id}','RECHAZADO')" class="px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-extrabold cursor-pointer">✕</button>
                       </div>
@@ -1307,7 +1438,7 @@
             </div>
             <nav class="flex flex-wrap items-center gap-1">
               ${tabs.map(([k, l]) => `
-                <button onclick="state.tab='${k}'; render();"
+                <button onclick="state.tab='${k}'; state.drillFilter=null; render();"
                   class="px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer ${state.tab===k ? 'bg-[#F8C54C] text-[#2A0845]' : 'text-purple-100 hover:bg-white/10'}">${l}</button>
               `).join('')}
             </nav>
@@ -1323,11 +1454,130 @@
           ${content}
         </main>
 
+        ${renderTicketDrawer()}
+
         ${state.previewImg ? `
-          <div onclick="state.previewImg=null; render();" class="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 cursor-pointer">
+          <div onclick="state.previewImg=null; render();" class="fixed inset-0 z-[70] bg-black/80 flex items-center justify-center p-4 cursor-pointer">
             <img src="${state.previewImg}" alt="Comprobante" class="max-w-full max-h-[85vh] rounded-2xl border-2 border-[#F8C54C] shadow-2xl" />
           </div>
         ` : ''}
+      `;
+    }
+
+    function renderTicketDrawer() {
+      if (!state.selectedTicketId) return '';
+      const o = state.orders.find(x => x.id === state.selectedTicketId);
+      if (!o) return '';
+      const plays = getOrderPlays(o);
+      const stPill = o.status === 'APROBADO'
+        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+        : o.status === 'RECHAZADO'
+          ? 'bg-red-50 text-red-700 border border-red-200'
+          : 'bg-amber-50 text-amber-800 border border-amber-200';
+      const stLabel = o.status === 'PENDIENTE' ? 'Registrado' : o.status;
+      const fc = o.fraudCheck || { level: 'LOW', score: 0, flags: [] };
+
+      return `
+        <div class="fixed inset-0 z-50 bg-black/45 backdrop-blur-[1px] flex justify-end" onclick="if(event.target===this){state.selectedTicketId=null; render();}">
+          <aside class="w-full max-w-md bg-white h-full shadow-2xl flex flex-col overflow-y-auto">
+            <div class="px-6 py-4 border-b border-[#ECEAF2] flex items-center justify-between sticky top-0 bg-white z-10">
+              <h2 class="text-base font-extrabold text-[#181326]">Detalle del ticket</h2>
+              <button onclick="state.selectedTicketId=null; render();" class="w-8 h-8 rounded-full hover:bg-[#F3F1F8] text-[#6E6A7C] font-bold cursor-pointer">✕</button>
+            </div>
+
+            <div class="p-6 space-y-5 flex-1">
+              <div class="flex items-center justify-between text-xs">
+                <span class="px-3 py-1 rounded-full font-bold ${stPill}">${stLabel}</span>
+                <span class="text-[#6E6A7C] tabular-nums">${new Date(o.createdAt).toLocaleString('es-VE')}</span>
+              </div>
+
+              <div class="text-2xl font-extrabold text-[#181326] tabular-nums tracking-tight">${o.id}</div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div class="rounded-2xl bg-[#FAFAFC] border border-[#ECEAF2] p-3.5">
+                  <div class="text-[11px] font-semibold text-[#6E6A7C]">Monto total</div>
+                  <div class="text-lg font-extrabold text-[#181326] tabular-nums mt-0.5">${fmtMoney(o.amountBs)}</div>
+                </div>
+                <div class="rounded-2xl bg-[#FAFAFC] border border-[#ECEAF2] p-3.5">
+                  <div class="text-[11px] font-semibold text-[#6E6A7C]">Jugadas</div>
+                  <div class="text-lg font-extrabold text-[#181326] tabular-nums mt-0.5">${plays.length}</div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3 text-xs pt-1">
+                <div>
+                  <div class="text-[11px] text-[#6E6A7C]">Cliente</div>
+                  <div class="font-bold text-[#181326] mt-0.5">${o.customerName}</div>
+                </div>
+                <div>
+                  <div class="text-[11px] text-[#6E6A7C]">Producto / Sorteo</div>
+                  <div class="font-bold text-[#181326] mt-0.5">${o.category}${o.drawHour ? ' · ' + o.drawHour : ''}</div>
+                </div>
+                <div>
+                  <div class="text-[11px] text-[#6E6A7C]">Banco Emisor / Canal</div>
+                  <div class="font-bold text-[#181326] mt-0.5">${o.senderBank || o.method}</div>
+                </div>
+                <div>
+                  <div class="text-[11px] text-[#6E6A7C]">Referencia / Tel. Origen</div>
+                  <div class="font-bold text-[#6D28D9] tabular-nums mt-0.5">
+                    ${o.ref ? `<button onclick="copyAdminText('${o.ref}','Referencia')" class="underline cursor-pointer">#${o.ref} 📋</button>` : '—'}
+                    ${o.senderPhone ? `<div class="text-[11px] text-[#6E6A7C] font-semibold">${o.senderPhone}</div>` : ''}
+                  </div>
+                </div>
+              </div>
+
+              ${fc.flags && fc.flags.length ? `
+                <div class="rounded-xl p-3 text-xs font-bold ${fc.level==='HIGH' ? 'bg-red-50 text-red-800 border border-red-200' : 'bg-amber-50 text-amber-900 border border-amber-200'}">
+                  <div>🛡️ Revisión Antifraude (${fc.score} pts):</div>
+                  ${fc.flags.map(fl => `<div class="font-semibold mt-0.5">• ${fl}</div>`).join('')}
+                </div>
+              ` : `
+                <div class="rounded-xl px-3 py-2 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
+                  🛡️ Escudo Antifraude: Comprobante limpio (0 alertas)
+                </div>
+              `}
+
+              <div class="space-y-2">
+                <div class="text-sm font-extrabold text-[#181326]">Jugadas</div>
+                <div class="rounded-2xl border border-[#ECEAF2] overflow-hidden">
+                  <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr class="bg-[#FAFAFC] border-b border-[#ECEAF2] text-[#6E6A7C]">
+                        <th class="py-2.5 px-3 font-semibold">Número</th>
+                        <th class="py-2.5 px-3 font-semibold">Juego</th>
+                        <th class="py-2.5 px-3 font-semibold text-right">Monto</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-[#F2F0F7]">
+                      ${plays.map(p => `
+                        <tr>
+                          <td class="py-2.5 px-3 font-mono font-extrabold text-[#181326]">${p.number}</td>
+                          <td class="py-2.5 px-3 font-semibold text-[#181326]">${p.game}</td>
+                          <td class="py-2.5 px-3 text-right font-bold tabular-nums text-[#181326]">${fmtMoney(p.amountBs)}</td>
+                        </tr>
+                      `).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              ${o.screenshotDataUrl ? `
+                <div class="space-y-1.5">
+                  <div class="text-xs font-extrabold text-[#181326]">Recibo / Captura Bancaria (toca para ampliar)</div>
+                  <button onclick="state.previewImg='${o.screenshotDataUrl}'; render();" class="w-full rounded-2xl overflow-hidden border border-[#ECEAF2] cursor-pointer">
+                    <img src="${o.screenshotDataUrl}" alt="Recibo de pago" class="w-full max-h-56 object-contain bg-[#FAFAFC]" />
+                  </button>
+                </div>
+              ` : ''}
+            </div>
+
+            <div class="no-print px-6 py-4 border-t border-[#ECEAF2] bg-[#FAFAFC] flex flex-wrap gap-2">
+              <button onclick="updateOrderStatus('${o.id}','APROBADO')" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer">✓ Aprobar</button>
+              <button onclick="updateOrderStatus('${o.id}','RECHAZADO')" class="px-4 py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-extrabold cursor-pointer">✕ Rechazar</button>
+              <button onclick="window.print()" class="px-4 py-2.5 rounded-xl bg-white border border-[#E2DFEC] text-[#181326] text-xs font-bold cursor-pointer">🖨️ PDF</button>
+            </div>
+          </aside>
+        </div>
       `;
     }
 

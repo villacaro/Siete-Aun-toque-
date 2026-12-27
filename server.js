@@ -1071,6 +1071,15 @@ const server = http.createServer(async (req, res) => {
         title: String(payload.title || 'Operación *siete v1.0'),
         detail: String(payload.playSummary || payload.detail || ''),
         playValue: String(payload.playSummary || payload.detail || ''),
+        plays: Array.isArray(payload.plays)
+          ? payload.plays.slice(0, 120).map((p) => ({
+              number: String(p.number ?? ''),
+              game: String(p.game ?? ''),
+              amountBs: Number(p.amountBs || 0)
+            }))
+          : [],
+        totalPlays: Number(payload.totalPlays || (Array.isArray(payload.plays) ? payload.plays.length : 1)) || 1,
+        unitBs: Number(payload.unitBs || payload.amountBs || 0),
         amountBs: Number(payload.amountBs || 0),
         prizeBs: Number(payload.prizeBs || 0),
         method: String(payload.method || 'Pago Móvil'),

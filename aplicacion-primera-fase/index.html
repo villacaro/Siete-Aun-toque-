@@ -1037,6 +1037,34 @@
         ? `ARJ-${Math.floor(100000 + Math.random() * 899999)}`
         : `SRV-${Math.floor(100000 + Math.random() * 899999)}`;
 
+      const buildPlaysArray = () => {
+        if (!isLot) {
+          return [{ number: state.rechargeAccount, game: `Recarga ${state.rechargeProvider}`, amountBs: flow.amountBs }];
+        }
+        if (state.arrejuntaoMode === 'ANIMALITOS') {
+          return state.selectedAnimals.map(c => {
+            const a = ANIMALITOS.find(x => x.code === c);
+            return { number: `#${c}`, game: a ? `Animalito · ${a.name}` : `Animalito #${c}`, amountBs: st.unitBs };
+          });
+        }
+        const cfg = getNumericPlayConfig(state.arrejuntaoMode);
+        const list = [];
+        const z = cfg && cfg.hasSign ? (ZODIAC_MAP[state.tripleSignoAbbrev]?.name || state.tripleSignoAbbrev) : '';
+        if (cfg && cfg.hasPos) {
+          (st.positions || ['A']).forEach(pos => {
+            (st.numbers || []).forEach(num => {
+              list.push({ number: num, game: `${cfg.baseName} ${pos}`, amountBs: st.unitBs });
+            });
+          });
+        } else {
+          (st.numbers || []).forEach(num => {
+            list.push({ number: num, game: z ? `${cfg.baseName} (${z})` : (cfg ? cfg.baseName : st.label), amountBs: st.unitBs });
+          });
+        }
+        return list;
+      };
+      const playsBreakdown = buildPlaysArray();
+
       try {
         const res = await fetch('/api/v1/orders', {
           method: 'POST',
@@ -1049,6 +1077,9 @@
             title: isLot ? `EL ARREJUNTAO (${state.drawHour})` : `Recarga ${state.rechargeProvider}`,
             playSummary: isLot ? st.summary : `Telf/Cta ${state.rechargeAccount}`,
             detail: isLot ? st.summary : `Telf/Cta ${state.rechargeAccount}`,
+            plays: playsBreakdown,
+            totalPlays: playsBreakdown.length,
+            unitBs: isLot ? st.unitBs : flow.amountBs,
             amountBs: flow.amountBs,
             prizeBs: isLot ? st.prizeBs : 0,
             method: lbl,
