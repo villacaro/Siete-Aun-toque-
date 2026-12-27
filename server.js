@@ -17,6 +17,7 @@ const HOST = process.env.HOST || '0.0.0.0';
 const ROOT_DIR = __dirname;
 const KIOSK_FILE = path.join(ROOT_DIR, 'demo', 'kiosco-demo.html');
 const MOBILE_FILE = path.join(ROOT_DIR, 'demo', 'app-movil', 'index.html');
+const FASE1_FILE = path.join(ROOT_DIR, 'aplicacion-primera-fase', 'index.html');
 const ACCESS_FILE = path.join(ROOT_DIR, 'demo', 'acceso-presentacion.html');
 const ADMIN_USERS_FILE = path.join(ROOT_DIR, 'demo', 'admin-usuarios.html');
 const PDVSA_FILE = path.join(ROOT_DIR, 'demo', 'vista-pdvsa.html');
@@ -796,6 +797,16 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/movil' || pathname === '/movil/' || pathname === '/app-movil' || pathname === '/app-movil/') {
       return serveStaticFile(req, res, MOBILE_FILE);
     }
+    if (
+      pathname === '/primera-fase' ||
+      pathname === '/primera-fase/' ||
+      pathname === '/v1' ||
+      pathname === '/v1/' ||
+      pathname === '/aplicacion-primera-fase' ||
+      pathname === '/aplicacion-primera-fase/'
+    ) {
+      return serveStaticFile(req, res, FASE1_FILE);
+    }
     if (pathname === '/acceso' || pathname === '/login') {
       return serveStaticFile(req, res, ACCESS_FILE);
     }
@@ -836,12 +847,13 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
-    // Archivos estáticos seguros dentro de demo/ y docs/
+    // Archivos estáticos seguros dentro de demo/, docs/ y aplicacion-primera-fase/
     const rel = pathname.replace(/^\/+/, '');
     const safePath = path.resolve(ROOT_DIR, rel);
     const allowedDemo = path.resolve(ROOT_DIR, 'demo') + path.sep;
     const allowedDocs = path.resolve(ROOT_DIR, 'docs') + path.sep;
-    if (!safePath.startsWith(allowedDemo) && !safePath.startsWith(allowedDocs)) {
+    const allowedFase1 = path.resolve(ROOT_DIR, 'aplicacion-primera-fase') + path.sep;
+    if (!safePath.startsWith(allowedDemo) && !safePath.startsWith(allowedDocs) && !safePath.startsWith(allowedFase1)) {
       res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
       return res.end('403 Forbidden');
     }
@@ -858,6 +870,7 @@ server.listen(PORT, HOST, () => {
   console.log(`[*siete] Servidor activo en http://${HOST}:${PORT}`);
   console.log(`  Kiosco POS:        http://localhost:${PORT}/`);
   console.log(`  App Movil:         http://localhost:${PORT}/movil`);
+  console.log(`  Primera Fase v1.0: http://localhost:${PORT}/primera-fase`);
   console.log(`  Panel SuperAdmin:  http://localhost:${PORT}/admin-usuarios`);
   console.log(`  Acceso Privado:    http://localhost:${PORT}/acceso`);
 });

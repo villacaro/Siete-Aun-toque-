@@ -1,0 +1,19 @@
+{
+  "name": "*siete — Aplicación Primera Fase (v1.0)",
+  "short_name": "*siete v1.0",
+  "description": "Versión 1.0: Ubicación y Semáforo de Estaciones de Servicio (24 Estados), Entretenimiento EL ARREJUNTAO y Recargas / TV",
+  "start_url": "/primera-fase",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#2A0845",
+  "theme_color": "#2A0845",
+  "icons": [
+    {
+      "src": "/demo/app-movil/icon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
