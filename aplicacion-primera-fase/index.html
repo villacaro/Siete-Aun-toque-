@@ -8,7 +8,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="*siete v1.0" />
   <link rel="manifest" href="/aplicacion-primera-fase/manifest.json" />
-  <link rel="icon" href="/demo/app-movil/icon.svg" type="image/svg+xml" />
+  <link rel="icon" href="/aplicacion-primera-fase/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/aplicacion-primera-fase/icon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -86,24 +87,119 @@
       touch-action: manipulation;
     }
     .tap:active:not(:disabled) { transform: scale(0.97); }
+
+    /* =========================================================================
+       ANIMACIÓN OFICIAL DE INICIO — ÍCONO ASTERISCO SIETE
+       ========================================================================= */
+    @keyframes sieteFloat {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-7px) rotate(2deg); }
+    }
+    @keyframes sieteHaloPulse {
+      0%, 100% { transform: scale(0.94); opacity: 0.42; }
+      50% { transform: scale(1.14); opacity: 0.85; }
+    }
+    @keyframes sieteBlockPop {
+      0% { opacity: 0; transform: scale(0.2) rotate(-18deg); }
+      65% { opacity: 1; transform: scale(1.12) rotate(3deg); }
+      100% { opacity: 1; transform: scale(1) rotate(0deg); }
+    }
+    @keyframes sieteFadeUp {
+      0% { opacity: 0; transform: translateY(16px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes sieteSparkle {
+      0%, 100% { opacity: 0.15; transform: scale(0.6) translateY(0); }
+      50% { opacity: 0.95; transform: scale(1.25) translateY(-6px); }
+    }
+    @keyframes sieteSplashSpin {
+      0% { transform: scale(0.55) rotate(-25deg); opacity: 0; }
+      55% { transform: scale(1.08) rotate(5deg); opacity: 1; }
+      78% { transform: scale(0.97) rotate(-2deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+    .siete-float { animation: sieteFloat 3.4s ease-in-out infinite; }
+    .siete-halo { animation: sieteHaloPulse 2.8s ease-in-out infinite; }
+    .siete-sparkle { animation: sieteSparkle 2.4s ease-in-out infinite; }
+    .siete-splash-icon { animation: sieteSplashSpin 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .siete-pop-1 { transform-box: fill-box; transform-origin: center; animation: sieteBlockPop 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.05s both; }
+    .siete-pop-2 { transform-box: fill-box; transform-origin: center; animation: sieteBlockPop 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.16s both; }
+    .siete-pop-3 { transform-box: fill-box; transform-origin: center; animation: sieteBlockPop 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.27s both; }
+    .siete-pop-4 { transform-box: fill-box; transform-origin: center; animation: sieteBlockPop 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.36s both; }
+    .siete-enter-1 { animation: sieteFadeUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.05s both; }
+    .siete-enter-2 { animation: sieteFadeUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both; }
+    .siete-enter-3 { animation: sieteFadeUp 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.24s both; }
+    .siete-enter-4 { animation: sieteFadeUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.33s both; }
+    .siete-splash-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: radial-gradient(circle at 50% 42%, rgba(142, 36, 170, 0.52) 0%, #2A0845 50%, #140322 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .siete-splash-overlay.hide {
+      opacity: 0;
+      transform: scale(1.04);
+      pointer-events: none;
+    }
   </style>
 </head>
 <body>
+  <!-- Splash Screen Animado de Bienvenida (*siete Mascota 3D) -->
+  <div id="siete-splash" class="siete-splash-overlay" onclick="dismissSplash()">
+    <div class="relative flex items-center justify-center">
+      <div class="siete-halo absolute w-56 h-56 rounded-full" style="background: radial-gradient(circle, rgba(248,197,76,0.45) 0%, rgba(248,197,76,0) 70%);"></div>
+      <div class="siete-splash-icon relative z-10 w-44 h-44 rounded-full overflow-hidden border-2 border-[#F8C54C]/65 shadow-[0_14px_40px_rgba(248,197,76,0.45)] bg-[#1C0D33] flex items-center justify-center">
+        <video id="splash-mascot-vid" src="/aplicacion-primera-fase/mascota-siete.mp4?v=1" autoplay muted loop playsinline webkit-playsinline preload="auto"
+          onerror="this.style.display='none'; document.getElementById('splash-svg-fallback').style.display='block';"
+          class="w-full h-full object-cover scale-[1.22] pointer-events-none"></video>
+        <svg id="splash-svg-fallback" style="display:none" viewBox="0 0 5 5" class="w-24 h-24 drop-shadow-[0_10px_28px_rgba(248,197,76,0.55)]" fill="#F8C54C" aria-label="Asterisco Siete">
+          <rect class="siete-pop-1" x="2" y="0" width="1" height="5"/>
+          <rect class="siete-pop-2" x="1" y="2" width="3" height="1"/>
+          <rect class="siete-pop-3" x="0" y="1" width="1" height="1"/>
+          <rect class="siete-pop-3" x="4" y="1" width="1" height="1"/>
+          <rect class="siete-pop-4" x="0" y="3" width="1" height="1"/>
+          <rect class="siete-pop-4" x="4" y="3" width="1" height="1"/>
+        </svg>
+      </div>
+    </div>
+    <div class="mt-5 text-center siete-enter-2">
+      <div class="font-editorial text-4xl font-bold text-[#F8C54C] tracking-tight leading-none">siete</div>
+      <div class="text-xs font-semibold tracking-[0.22em] uppercase text-purple-200/90 mt-2">A un toque · v1.0</div>
+      <div class="text-[10px] text-purple-300/70 mt-3">Toca para entrar</div>
+    </div>
+  </div>
+
   <div id="app" class="app-shell"></div>
   <div id="mob-toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden w-[90%] max-w-[400px] rounded-full bg-[#2A0845] text-white px-5 py-3 text-xs font-semibold shadow-2xl border border-[#E6D35C]/40 text-center"></div>
 
   <script>
+    function dismissSplash() {
+      const sp = document.getElementById('siete-splash');
+      if (!sp || sp.classList.contains('hide')) return;
+      sp.classList.add('hide');
+      setTimeout(() => { try { sp.remove(); } catch {} }, 480);
+    }
+    setTimeout(dismissSplash, 2600);
+
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/aplicacion-primera-fase/sw.js').catch(() => {});
     }
 
-    function sieteLogo(color = '#E6D35C', textColor = '#E6D35C', size = 'text-xl') {
+    function sieteLogo(color = '#F8C54C', textColor = '#F8C54C', size = 'text-xl') {
       return `
-        <span class="inline-flex items-center gap-1.5 select-none">
-          <svg viewBox="0 0 24 24" class="w-5 h-5 shrink-0" fill="none" stroke="${color}" stroke-width="2.6" stroke-linecap="round">
-            <line x1="12" y1="3" x2="12" y2="21"/>
-            <line x1="4.2" y1="7.5" x2="19.8" y2="16.5"/>
-            <line x1="19.8" y1="7.5" x2="4.2" y2="16.5"/>
+        <span class="inline-flex items-center gap-2 select-none">
+          <svg viewBox="0 0 5 5" class="w-6 h-6 shrink-0" fill="${color}" aria-hidden="true">
+            <rect x="2" y="0" width="1" height="5"/>
+            <rect x="1" y="2" width="3" height="1"/>
+            <rect x="0" y="1" width="1" height="1"/>
+            <rect x="4" y="1" width="1" height="1"/>
+            <rect x="0" y="3" width="1" height="1"/>
+            <rect x="4" y="3" width="1" height="1"/>
           </svg>
           <span class="font-editorial font-bold ${size} tracking-tight leading-none" style="color:${textColor}">siete</span>
         </span>
@@ -1295,23 +1391,43 @@
             </div>
           </div>
 
-          <div class="my-5 text-center">
-            <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-medium text-purple-100">
-              <span class="w-1.5 h-1.5 rounded-full bg-[#E6D35C]"></span>
-              Primera Fase · Estaciones de Servicio VE
-            </span>
-            <h1 class="mt-3.5 font-editorial text-[42px] font-bold leading-[1.06] tracking-tight text-[#E6D35C]">
+          <div class="my-4 text-center relative">
+            <!-- Mascota Animada Oficial Asterisco Siete en el Inicio -->
+            <div class="relative inline-flex items-center justify-center mb-3 siete-enter-1">
+              <div class="siete-halo absolute w-32 h-32 rounded-full" style="background: radial-gradient(circle, rgba(248,197,76,0.44) 0%, rgba(248,197,76,0) 70%);"></div>
+              <div class="siete-float relative z-10 w-24 h-24 rounded-full overflow-hidden bg-[#1C0D33] border-2 border-[#F8C54C]/60 flex items-center justify-center shadow-[0_10px_28px_rgba(248,197,76,0.38)]">
+                <video src="/aplicacion-primera-fase/mascota-siete.mp4?v=1" autoplay muted loop playsinline webkit-playsinline preload="auto"
+                  onerror="this.style.display='none'; this.nextElementSibling.style.display='block';"
+                  class="w-full h-full object-cover scale-[1.22] pointer-events-none"></video>
+                <svg style="display:none" viewBox="0 0 5 5" class="w-12 h-12 drop-shadow-[0_4px_12px_rgba(248,197,76,0.65)]" fill="#F8C54C" aria-label="Asterisco Siete">
+                  <rect x="2" y="0" width="1" height="5"/>
+                  <rect x="1" y="2" width="3" height="1"/>
+                  <rect x="0" y="1" width="1" height="1"/>
+                  <rect x="4" y="1" width="1" height="1"/>
+                  <rect x="0" y="3" width="1" height="1"/>
+                  <rect x="4" y="3" width="1" height="1"/>
+                </svg>
+              </div>
+            </div>
+
+            <div class="siete-enter-1">
+              <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-medium text-purple-100">
+                <span class="w-1.5 h-1.5 rounded-full bg-[#F8C54C] animate-pulse"></span>
+                Primera Fase · Estaciones de Servicio VE
+              </span>
+            </div>
+            <h1 class="mt-3 font-editorial text-[40px] font-bold leading-[1.06] tracking-tight text-[#F8C54C] siete-enter-2">
               A un toque.
             </h1>
-            <p class="mt-2.5 text-xs text-purple-200/90 max-w-[320px] mx-auto leading-relaxed">
-              <strong class="text-[#E6D35C] font-extrabold">Mapa y Semáforo de Estaciones</strong> en los 24 estados, <strong class="text-white">Entretenimiento</strong> y <strong class="text-white">Recarga / TV</strong>.
+            <p class="mt-2 text-xs text-purple-200/90 max-w-[320px] mx-auto leading-relaxed siete-enter-2">
+              <strong class="text-[#F8C54C] font-extrabold">Mapa y Semáforo de Estaciones</strong> en los 24 estados, <strong class="text-white">Entretenimiento</strong> y <strong class="text-white">Recarga / TV</strong>.
             </p>
           </div>
 
           <div class="space-y-3">
             <!-- Tarjeta Principal 01: Estaciones de Servicio (Solo Información, Mapa y Semáforo) -->
             <button onclick="state.tab='STATIONS'; state.stationsView='MAP'; render();"
-              class="tap w-full rounded-[18px] bg-white/15 border-2 border-[#E6D35C]/85 p-4 text-left shadow-lg shadow-[#E6D35C]/10 cursor-pointer space-y-2.5">
+              class="tap siete-enter-3 w-full rounded-[18px] bg-white/15 border-2 border-[#E6D35C]/85 p-4 text-left shadow-lg shadow-[#E6D35C]/10 cursor-pointer space-y-2.5">
               <div class="flex items-start justify-between gap-2">
                 <div>
                   <div class="text-xs font-bold tabular-nums text-[#E6D35C]">01 · SOLO INFORMACIÓN EN VIVO</div>
@@ -1331,7 +1447,7 @@
             </button>
 
             <!-- Grilla 2 columnas: 02 Entretenimiento | 03 Recarga / TV -->
-            <div class="grid grid-cols-2 gap-2.5">
+            <div class="grid grid-cols-2 gap-2.5 siete-enter-4">
               <button onclick="state.tab='ARREJUNTAO'; state.arrejuntaoSubTab='PLAY'; render();"
                 class="tap rounded-[16px] bg-white/10 border border-white/15 p-3.5 text-left cursor-pointer">
                 <div class="text-xs font-bold tabular-nums text-[#E6D35C]">02</div>
@@ -1349,7 +1465,7 @@
 
             <!-- CTA Dorado Directo al Mapa y Semáforo de Estaciones -->
             <button onclick="state.tab='STATIONS'; state.stationsView='MAP'; render();"
-              class="tap w-full py-4 rounded-[14px] bg-[#E6D35C] text-[#2A0845] font-extrabold text-sm shadow-lg flex items-center justify-center gap-2 cursor-pointer">
+              class="tap siete-enter-4 w-full py-4 rounded-[14px] bg-[#F8C54C] text-[#2A0845] font-extrabold text-sm shadow-lg flex items-center justify-center gap-2 cursor-pointer">
               <span>🗺️ Consultar Estaciones y Semáforo</span>
               <span>→</span>
             </button>
