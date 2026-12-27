@@ -120,6 +120,7 @@
 
       // Live Data
       orders: [],
+      fraudLogs: [],
       movements: [],
       clients: [],
       bcvRate: 52.45,
@@ -374,6 +375,7 @@
         if (res.ok) {
           const d = await res.json();
           state.orders = Array.isArray(d.orders) ? d.orders : [];
+          state.fraudLogs = Array.isArray(d.fraudLogs) ? d.fraudLogs : [];
           state.movements = Array.isArray(d.movements) ? d.movements : [];
           state.clients = Array.isArray(d.clients) ? d.clients : [];
           if (typeof d.bcvRate === 'number' && d.bcvRate > 0) state.bcvRate = d.bcvRate;
@@ -1055,16 +1057,22 @@
       `;
     }
 
+    function copyAdminText(txt, lbl) {
+      navigator.clipboard?.writeText(String(txt)).catch(() => {});
+      showToast(`✓ ${lbl} copiado: ${txt}`);
+    }
+
     function renderOrdersTab() {
       const pending = state.orders.filter(o => o.status === 'PENDIENTE').length;
       const approved = state.orders.filter(o => o.status === 'APROBADO').length;
       const list = getFilteredOrders().filter(o => state.orderFilter === 'ALL' || o.status === state.orderFilter);
+      const blockedLogs = state.fraudLogs || [];
 
       return `
         <div class="space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div class="text-[11px] font-bold uppercase tracking-wider text-[#6E6A7C]">VALIDACIÓN DE COMPROBANTES · PAGO MÓVIL Y TRANSFERENCIA</div>
+              <div class="text-[11px] font-bold uppercase tracking-wider text-[#6E6A7C]">ESCUDO ANTIFRAUDE NIVEL 1 · VALIDACIÓN PAGO MÓVIL Y TRANSFERENCIA</div>
               <h1 class="text-2xl font-extrabold text-[#181326]">Aprobar Pagos y Tickets</h1>
             </div>
             <div class="flex flex-wrap gap-1.5">
@@ -1078,42 +1086,95 @@
           <div class="space-y-2.5">
             ${list.length === 0 ? `
               <div class="panel-card p-8 text-center text-xs text-[#6E6A7C]">
-                No hay pagos pendientes en este filtro. Cada pago enviado desde <strong>/primera-fase</strong> aparecerá aquí al instante.
+                No hay pagos pendientes en este filtro. Cada pago enviado desde <strong>/primera-fase</strong> pasa primero por el Escudo Antifraude y aparece aquí al instante.
               </div>
             ` : list.map(o => {
               const badge = o.status === 'APROBADO' ? 'bg-emerald-100 text-emerald-800' : o.status === 'RECHAZADO' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800';
+              const fc = o.fraudCheck || { level: 'LOW', score: 0, flags: [] };
+              const riskBadge = fc.level === 'HIGH'
+                ? 'bg-red-600 text-white'
+                : fc.level === 'MEDIUM'
+                  ? 'bg-amber-500 text-[#181326]'
+                  : 'bg-emerald-50 text-emerald-800 border border-emerald-200';
+              const riskLabel = fc.level === 'HIGH'
+                ? `🚨 SOSPECHA MONTAJE (${fc.score} pts)`
+                : fc.level === 'MEDIUM'
+                  ? `⚠️ REVISAR (${fc.score} pts)`
+                  : '🛡️ LIMPIO (0 alertas)';
+
               return `
-                <div class="panel-card p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                  <div class="space-y-1 min-w-0">
-                    <div class="flex flex-wrap items-center gap-2">
-                      <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${badge}">${o.status}</span>
-                      <span class="px-2 py-0.5 rounded-full bg-[#EFEAF8] text-[#5B21B6] text-[10px] font-extrabold">${o.category}</span>
-                      <span class="text-xs font-extrabold tabular-nums">${o.id}</span>
-                      <span class="text-[11px] text-[#6E6A7C]">${new Date(o.createdAt).toLocaleString('es-VE')}</span>
+                <div class="panel-card p-4 space-y-2.5 ${fc.level==='HIGH' ? 'border-2 border-red-400 bg-red-50/30' : ''}">
+                  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div class="space-y-1 min-w-0">
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${badge}">${o.status}</span>
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${riskBadge}">${riskLabel}</span>
+                        <span class="px-2 py-0.5 rounded-full bg-[#EFEAF8] text-[#5B21B6] text-[10px] font-extrabold">${o.category}</span>
+                        <span class="text-xs font-extrabold tabular-nums">${o.id}</span>
+                        <span class="text-[11px] text-[#6E6A7C]">${new Date(o.createdAt).toLocaleString('es-VE')}</span>
+                      </div>
+                      <div class="text-sm font-extrabold text-[#181326]">${o.title} · <span class="text-[#6D28D9]">${o.detail}</span></div>
+                      <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#6E6A7C]">
+                        <span>Cliente: <strong class="text-[#181326]">${o.customerName}</strong></span>
+                        ${o.senderBank ? `<span>Banco Emisor: <strong class="text-[#181326]">${o.senderBank}</strong></span>` : ''}
+                        ${o.senderPhone ? `<span>Tel. Origen: <strong class="text-[#181326] tabular-nums">${o.senderPhone}</strong></span>` : ''}
+                        <span>Canal: <strong>${o.method}</strong></span>
+                        ${o.ref ? `
+                          <button onclick="copyAdminText('${o.ref}', 'Referencia')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FAF6E6] border border-[#E6D35C] text-[#2A0845] font-extrabold tabular-nums cursor-pointer" title="Copiar referencia para buscar en BDV">
+                            Ref #${o.ref} 📋
+                          </button>
+                        ` : ''}
+                      </div>
                     </div>
-                    <div class="text-sm font-extrabold text-[#181326]">${o.title} · <span class="text-[#6D28D9]">${o.detail}</span></div>
-                    <div class="text-xs text-[#6E6A7C]">
-                      Cliente: <strong class="text-[#181326]">${o.customerName}</strong> ${o.customerPhone ? '· ' + o.customerPhone : ''} · ${o.method} ${o.ref ? `· Ref <strong class="text-[#181326]">#${o.ref}</strong>` : ''}
+                    <div class="flex items-center gap-3 shrink-0">
+                      ${o.screenshotDataUrl ? `
+                        <button onclick="state.previewImg='${o.screenshotDataUrl}'; render();" class="w-16 h-16 rounded-xl overflow-hidden border-2 border-[#7C3AED] cursor-pointer" title="Ampliar captura">
+                          <img src="${o.screenshotDataUrl}" alt="Captura" class="w-full h-full object-cover" />
+                        </button>
+                      ` : ''}
+                      <div class="text-right tabular-nums">
+                        <div class="text-base font-extrabold text-[#5B21B6]">Bs ${fmtNum(o.amountBs)}</div>
+                        ${o.prizeBs > 0 ? `<div class="text-[11px] text-[#6E6A7C]">Premio Bs ${fmtNum(o.prizeBs)}</div>` : ''}
+                      </div>
+                      <div class="flex gap-1.5">
+                        <button onclick="updateOrderStatus('${o.id}','APROBADO')" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer">✓ Aprobar</button>
+                        <button onclick="updateOrderStatus('${o.id}','RECHAZADO')" class="px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-extrabold cursor-pointer">✕</button>
+                      </div>
                     </div>
                   </div>
-                  <div class="flex items-center gap-3 shrink-0">
-                    ${o.screenshotDataUrl ? `
-                      <button onclick="state.previewImg='${o.screenshotDataUrl}'; render();" class="w-14 h-14 rounded-xl overflow-hidden border-2 border-[#7C3AED] cursor-pointer" title="Ver captura">
-                        <img src="${o.screenshotDataUrl}" alt="Captura" class="w-full h-full object-cover" />
-                      </button>
-                    ` : ''}
-                    <div class="text-right tabular-nums">
-                      <div class="text-base font-extrabold text-[#5B21B6]">Bs ${fmtNum(o.amountBs)}</div>
-                      ${o.prizeBs > 0 ? `<div class="text-[11px] text-[#6E6A7C]">Premio Bs ${fmtNum(o.prizeBs)}</div>` : ''}
+                  ${fc.flags && fc.flags.length ? `
+                    <div class="rounded-xl px-3 py-2 text-[11px] font-bold ${fc.level==='HIGH' ? 'bg-red-100 text-red-800 border border-red-300' : 'bg-amber-50 text-amber-900 border border-amber-200'}">
+                      ${fc.flags.map(fl => `<div>• ${fl}</div>`).join('')}
                     </div>
-                    <div class="flex gap-1.5">
-                      <button onclick="updateOrderStatus('${o.id}','APROBADO')" class="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-extrabold cursor-pointer">✓ Aprobar</button>
-                      <button onclick="updateOrderStatus('${o.id}','RECHAZADO')" class="px-3 py-2 rounded-xl bg-red-50 text-red-700 border border-red-200 text-xs font-extrabold cursor-pointer">✕</button>
-                    </div>
-                  </div>
+                  ` : ''}
                 </div>
               `;
             }).join('')}
+          </div>
+
+          <!-- Registro de Intentos Bloqueados Automáticamente por el Escudo Antifraude -->
+          <div class="panel-card overflow-hidden">
+            <div class="px-4 py-3 bg-red-50 border-b border-red-200 flex items-center justify-between">
+              <div class="text-xs font-extrabold text-red-800 uppercase tracking-wider">🚨 Intentos Bloqueados Automáticamente (${blockedLogs.length})</div>
+              <span class="text-[11px] text-red-700 font-semibold">Referencias repetidas · Capturas clonadas · Patrones falsos</span>
+            </div>
+            ${blockedLogs.length === 0 ? `
+              <div class="p-5 text-center text-xs text-[#6E6A7C]">Sin intentos sospechosos bloqueados hasta el momento.</div>
+            ` : `
+              <div class="divide-y divide-red-100 text-xs">
+                ${blockedLogs.slice(0, 20).map(b => `
+                  <div class="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="font-extrabold text-red-700">${b.reason}</div>
+                      <div class="text-[11px] text-[#6E6A7C]">
+                        ${new Date(b.createdAt).toLocaleString('es-VE')} · Cliente: <strong>${b.customerName}</strong> ${b.customerPhone ? '· ' + b.customerPhone : ''} ${b.senderBank ? '· ' + b.senderBank : ''} · Ref intentada: <strong>#${b.ref || '—'}</strong>
+                      </div>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-full bg-red-100 text-red-800 font-extrabold tabular-nums">Bs ${fmtNum(b.amountBs)}</span>
+                  </div>
+                `).join('')}
+              </div>
+            `}
           </div>
         </div>
       `;

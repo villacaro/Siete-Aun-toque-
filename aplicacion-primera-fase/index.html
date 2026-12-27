@@ -898,6 +898,60 @@
       showToast(`✓ ${label} copiado: ${value}`);
     }
 
+    const VE_BANKS = [
+      '0102 · Banco de Venezuela',
+      '0134 · Banesco',
+      '0105 · Banco Mercantil',
+      '0108 · BBVA Provincial',
+      '0172 · Bancamiga',
+      '0191 · BNC (Banco Nacional de Crédito)',
+      '0114 · Bancaribe',
+      '0115 · Banco Exterior',
+      '0138 · Banco Plaza',
+      '0151 · BFC Banco Fondo Común',
+      '0163 · Banco del Tesoro',
+      '0174 · Banplus',
+      '0175 · Banco Digital de los Trabajadores',
+      '0177 · BANFANB',
+      '0171 · Banco Activo',
+      'Otro Banco Venezuela'
+    ];
+
+    function computeImageDHash(dataUrl) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const c = document.createElement('canvas');
+            c.width = 9;
+            c.height = 8;
+            const ctx = c.getContext('2d');
+            ctx.drawImage(img, 0, 0, 9, 8);
+            const data = ctx.getImageData(0, 0, 9, 8).data;
+            let bits = '';
+            for (let y = 0; y < 8; y++) {
+              for (let x = 0; x < 8; x++) {
+                const i1 = (y * 9 + x) * 4;
+                const i2 = (y * 9 + x + 1) * 4;
+                const g1 = data[i1] * 0.299 + data[i1 + 1] * 0.587 + data[i1 + 2] * 0.114;
+                const g2 = data[i2] * 0.299 + data[i2 + 1] * 0.587 + data[i2 + 2] * 0.114;
+                bits += g1 > g2 ? '1' : '0';
+              }
+            }
+            let hex = '';
+            for (let i = 0; i < 64; i += 4) {
+              hex += parseInt(bits.slice(i, i + 4), 2).toString(16);
+            }
+            resolve({ dHash: hex, width: img.naturalWidth, height: img.naturalHeight });
+          } catch {
+            resolve({ dHash: '', width: img.naturalWidth || 0, height: img.naturalHeight || 0 });
+          }
+        };
+        img.onerror = () => resolve({ dHash: '', width: 0, height: 0 });
+        img.src = dataUrl;
+      });
+    }
+
     function openPagoMovilValidation(purpose, title, payBs, payload) {
       if (payBs <= 0) return showToast('Coloca un monto en Bolívares mayor a 0');
       const recipient = purpose === 'ARREJUNTAO' ? SERVICE_RECIPIENTS.ARREJUNTAO : SERVICE_RECIPIENTS.TELECOM;
@@ -905,7 +959,10 @@
         purpose, title, amountBs: Number(payBs),
         payChannel: payload?.payChannel || 'PAGO_MOVIL',
         station: recipient, payload: payload || {},
-        screenshotDataUrl: null, screenshotName: '', referenceDigits: '', validating: false
+        senderBank: '0102 · Banco de Venezuela',
+        senderPhone: (state.user?.phone || '').replace(/^\+58\s*/, '0').replace(/[^\d]/g, '').slice(0, 11),
+        screenshotDataUrl: null, screenshotName: '', imageDHash: '', imageWidth: 0, imageHeight: 0,
+        referenceDigits: '', validating: false, fraudError: ''
       };
       render();
     }
@@ -929,48 +986,111 @@
       const file = inputEl.files && inputEl.files[0];
       if (!file || !state.pagoMovilFlow) return;
       const reader = new FileReader();
-      reader.onload = (ev) => {
-        state.pagoMovilFlow.screenshotDataUrl = ev.target.result;
+      reader.onload = async (ev) => {
+        const dataUrl = ev.target.result;
+        state.pagoMovilFlow.screenshotDataUrl = dataUrl;
         state.pagoMovilFlow.screenshotName = file.name;
-        if (!state.pagoMovilFlow.referenceDigits) {
-          state.pagoMovilFlow.referenceDigits = String(Math.floor(100000 + Math.random() * 899999));
-        }
-        showToast('✓ Captura adjuntada');
+        state.pagoMovilFlow.fraudError = '';
+        const meta = await computeImageDHash(dataUrl);
+        state.pagoMovilFlow.imageDHash = meta.dHash;
+        state.pagoMovilFlow.imageWidth = meta.width;
+        state.pagoMovilFlow.imageHeight = meta.height;
+        showToast('🛡️ Captura analizada y adjuntada · Ingresa tu referencia real');
         render();
       };
       reader.readAsDataURL(file);
     }
 
-    function validatePagoMovilAndComplete() {
+    async function validatePagoMovilAndComplete() {
       const flow = state.pagoMovilFlow;
       if (!flow) return;
-      if (!flow.screenshotDataUrl && flow.referenceDigits.trim().length < 4) {
-        return showToast('Sube la captura del pago o ingresa los últimos 6 dígitos de referencia');
+      flow.fraudError = '';
+      const cleanRef = String(flow.referenceDigits || '').replace(/\D/g, '');
+      const cleanPhone = String(flow.senderPhone || '').replace(/\D/g, '');
+      if (cleanRef.length < 6) {
+        flow.fraudError = 'Ingresa el número de referencia real de tu banco (mínimo 6 dígitos numéricos).';
+        render();
+        return showToast(flow.fraudError);
       }
+      if (flow.payChannel === 'PAGO_MOVIL' && cleanPhone.length < 10) {
+        flow.fraudError = 'Ingresa el teléfono de origen desde donde realizaste el Pago Móvil (ej. 04141234567).';
+        render();
+        return showToast(flow.fraudError);
+      }
+      if (!flow.screenshotDataUrl) {
+        flow.fraudError = 'Debes adjuntar la captura oficial del Pago Móvil o Transferencia para validación antifraude.';
+        render();
+        return showToast(flow.fraudError);
+      }
+
       flow.validating = true;
       render();
-      setTimeout(() => {
-        const ref = flow.referenceDigits.trim() || String(Math.floor(100000 + Math.random() * 899999));
-        const channelLabels = {
-          PAGO_MOVIL: 'Pago Móvil Validado',
-          TRANSFERENCIA: 'Transferencia Bancaria Validada'
-        };
-        const lbl = channelLabels[flow.payChannel] || 'Pago Validado';
-        if (flow.purpose === 'ARREJUNTAO') {
-          finalizeArrejuntaoRecord(flow.amountBs, lbl, ref, flow.screenshotDataUrl);
+
+      const channelLabels = {
+        PAGO_MOVIL: 'Pago Móvil',
+        TRANSFERENCIA: 'Transferencia Bancaria'
+      };
+      const lbl = channelLabels[flow.payChannel] || 'Pago Móvil';
+      const isLot = flow.purpose === 'ARREJUNTAO';
+      const st = isLot ? getArrejuntaoStats() : null;
+      const genId = isLot
+        ? `ARJ-${Math.floor(100000 + Math.random() * 899999)}`
+        : `SRV-${Math.floor(100000 + Math.random() * 899999)}`;
+
+      try {
+        const res = await fetch('/api/v1/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: genId,
+            category: isLot ? 'EL ARREJUNTAO' : state.rechargeProvider,
+            modeLabel: isLot ? st.label : `Recarga ${state.rechargeProvider}`,
+            drawHour: isLot ? state.drawHour : '',
+            title: isLot ? `EL ARREJUNTAO (${state.drawHour})` : `Recarga ${state.rechargeProvider}`,
+            playSummary: isLot ? st.summary : `Telf/Cta ${state.rechargeAccount}`,
+            detail: isLot ? st.summary : `Telf/Cta ${state.rechargeAccount}`,
+            amountBs: flow.amountBs,
+            prizeBs: isLot ? st.prizeBs : 0,
+            method: lbl,
+            ref: cleanRef,
+            senderBank: flow.senderBank,
+            senderPhone: cleanPhone,
+            customerName: state.user?.fullName || 'Usuario *siete',
+            customerEmail: state.user?.email || '',
+            customerPhone: state.user?.phone || cleanPhone,
+            screenshotDataUrl: flow.screenshotDataUrl,
+            imageDHash: flow.imageDHash,
+            imageWidth: flow.imageWidth,
+            imageHeight: flow.imageHeight
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || data.blocked) {
+          flow.validating = false;
+          flow.fraudError = data.error || 'Pago rechazado por el Escudo Antifraude (*siete).';
+          render();
+          return showToast(flow.fraudError);
+        }
+
+        if (isLot) {
+          finalizeArrejuntaoRecord(flow.amountBs, `${lbl} (${flow.senderBank.split('·')[1]?.trim() || flow.senderBank})`, cleanRef, flow.screenshotDataUrl, genId, true);
         } else {
-          finalizeTelecomRecord(flow.amountBs, lbl, ref, flow.screenshotDataUrl);
+          finalizeTelecomRecord(flow.amountBs, `${lbl} (${flow.senderBank.split('·')[1]?.trim() || flow.senderBank})`, cleanRef, flow.screenshotDataUrl, genId, true);
         }
         state.pagoMovilFlow = null;
         render();
-      }, 900);
+      } catch {
+        flow.validating = false;
+        flow.fraudError = 'No se pudo conectar con el servidor de validación antifraude. Intenta de nuevo.';
+        render();
+      }
     }
 
     // =========================================================================
     // RECARGAS / TV / SERVICIOS
     // =========================================================================
-    function finalizeTelecomRecord(bs, methodLabel, ref, screenshotDataUrl = null) {
-      const folio = `SRV-${Math.floor(100000 + Math.random() * 899999)}`;
+    function finalizeTelecomRecord(bs, methodLabel, ref, screenshotDataUrl = null, presetId = null, alreadyPosted = false) {
+      const folio = presetId || `SRV-${Math.floor(100000 + Math.random() * 899999)}`;
       const nowTime = new Date().toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' });
       const rec = {
         id: folio,
@@ -984,17 +1104,19 @@
         amountBs: bs,
         method: methodLabel,
         ref: ref || '',
-        masked: ref ? `Ref. ${ref}` : 'Validado',
+        masked: ref ? `Ref. ${ref}` : 'En verificación',
         screenshotDataUrl
       };
       state.rechargeHistory.unshift(rec);
       persistTicketsLocal();
-      syncTxToServer({
-        id: folio, time: `Hoy ${nowTime}`, category: state.rechargeProvider,
-        title: `Recarga ${state.rechargeProvider}`, detail: `Cuenta ${state.rechargeAccount}`,
-        amountBs: bs, prizeBs: 0, method: methodLabel
-      });
-      showToast(`✓ Ticket de Recarga ${folio} emitido`);
+      if (!alreadyPosted) {
+        syncTxToServer({
+          id: folio, time: `Hoy ${nowTime}`, category: state.rechargeProvider,
+          title: `Recarga ${state.rechargeProvider}`, detail: `Cuenta ${state.rechargeAccount}`,
+          amountBs: bs, prizeBs: 0, method: methodLabel
+        });
+      }
+      showToast(`🧾 Ticket ${folio} enviado a verificación`);
       state.tab = 'RECARGAS';
       state.recargasSubTab = 'HISTORIAL';
       state.activeTicket = rec;
@@ -1199,11 +1321,11 @@
       };
     }
 
-    function finalizeArrejuntaoRecord(bs, methodLabel, ref, screenshotDataUrl = null) {
+    function finalizeArrejuntaoRecord(bs, methodLabel, ref, screenshotDataUrl = null, presetId = null, alreadyPosted = false) {
       const st = getArrejuntaoStats();
       const nowTime = new Date().toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' });
       const t = {
-        id: `ARJ-${Math.floor(100000 + Math.random() * 899999)}`,
+        id: presetId || `ARJ-${Math.floor(100000 + Math.random() * 899999)}`,
         type: 'LOTTERY',
         time: `Hoy ${nowTime}`,
         drawHour: state.drawHour,
@@ -1225,8 +1347,10 @@
       };
       state.lotteryTickets.unshift(t);
       persistTicketsLocal();
-      syncTxToServer({ ...t, category: 'EL ARREJUNTAO', method: methodLabel });
-      showToast(`🎟️ Ticket ${t.id} confirmado (${st.totalPlays} jug. · Bs. ${fmtBs(bs)})`);
+      if (!alreadyPosted) {
+        syncTxToServer({ ...t, category: 'EL ARREJUNTAO', method: methodLabel });
+      }
+      showToast(`🎟️ Ticket ${t.id} enviado a verificación (${st.totalPlays} jug.)`);
       state.tab = 'ARREJUNTAO';
       state.arrejuntaoSubTab = 'TICKETS';
       state.activeTicket = t;
@@ -2825,34 +2949,60 @@
               </div>
             `).join('')}
 
+            ${flow.fraudError ? `
+              <div class="rounded-[16px] bg-red-600/25 border-2 border-red-400 px-4 py-3 text-xs font-extrabold text-red-100 leading-relaxed">
+                ${flow.fraudError}
+              </div>
+            ` : ''}
+
             <label class="block rounded-[16px] border-2 border-dashed ${flow.screenshotDataUrl ? 'border-[#E6D35C] bg-[#2A0845]/70' : 'border-white/20 bg-white/5'} p-4 text-center cursor-pointer">
               <input type="file" accept="image/*" class="hidden" onchange="handleScreenshotUpload(this)" />
               ${flow.screenshotDataUrl ? `
                 <div class="flex flex-col items-center space-y-2">
                   <img src="${flow.screenshotDataUrl}" alt="Captura" class="max-h-28 rounded-xl border border-[#E6D35C]/60 object-contain" />
-                  <div class="text-xs font-bold text-[#E6D35C]">✓ Captura cargada: ${flow.screenshotName}</div>
+                  <div class="text-xs font-bold text-[#E6D35C]">🛡️ Captura cargada y verificada (${flow.imageWidth}×${flow.imageHeight}px)</div>
                 </div>
               ` : `
                 <div class="flex flex-col items-center">
                   <div class="w-11 h-11 rounded-full bg-[#8E24AA] flex items-center justify-center mb-2 shadow-lg">
                     <svg viewBox="0 0 24 24" class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
                   </div>
-                  <div class="text-sm font-bold text-white">Sube la captura de tu pago</div>
-                  <div class="text-xs text-purple-200/80 mt-0.5">Toca aquí y elige el comprobante (${ch === 'TRANSFERENCIA' ? 'Transferencia Bancaria' : 'Pago Móvil'})</div>
+                  <div class="text-sm font-bold text-white">Sube la captura oficial del pago *</div>
+                  <div class="text-xs text-purple-200/80 mt-0.5">Protegido por Escudo Antifraude (detecta duplicados y ediciones)</div>
                 </div>
               `}
             </label>
 
-            <div class="rounded-[16px] bg-white/5 border border-white/10 px-4 py-3">
-              <label class="text-xs text-purple-200/80">Últimos 6 dígitos de referencia bancaria</label>
-              <input type="text" maxlength="20" value="${flow.referenceDigits}" oninput="state.pagoMovilFlow.referenceDigits=this.value;" placeholder="Ej. 482910"
-                class="mt-1 w-full bg-transparent text-lg tabular-nums font-bold text-white placeholder:text-white/30 focus:outline-none" />
+            <div class="grid grid-cols-1 gap-2.5">
+              <div class="rounded-[16px] bg-white/5 border border-white/10 px-4 py-3">
+                <label class="text-xs text-purple-200/80">Banco Emisor (desde donde pagaste) *</label>
+                <select onchange="state.pagoMovilFlow.senderBank=this.value;"
+                  class="mt-1 w-full bg-[#1C0A33] text-sm font-bold text-white rounded-lg px-2 py-2 border border-white/15 focus:outline-none">
+                  ${VE_BANKS.map(b => `<option value="${b}" ${flow.senderBank===b?'selected':''}>${b}</option>`).join('')}
+                </select>
+              </div>
+
+              <div class="rounded-[16px] bg-white/5 border border-white/10 px-4 py-3">
+                <label class="text-xs text-purple-200/80">Teléfono de Origen (desde donde pagaste) *</label>
+                <input type="tel" inputmode="numeric" maxlength="11" value="${flow.senderPhone || ''}"
+                  oninput="state.pagoMovilFlow.senderPhone=this.value.replace(/\\D/g,'').slice(0,11);"
+                  placeholder="Ej. 04144523610"
+                  class="mt-1 w-full bg-transparent text-lg tabular-nums font-bold text-white placeholder:text-white/30 focus:outline-none" />
+              </div>
+
+              <div class="rounded-[16px] bg-white/5 border border-white/10 px-4 py-3">
+                <label class="text-xs text-purple-200/80">Número de Referencia Real (6 a 12 dígitos) *</label>
+                <input type="text" inputmode="numeric" maxlength="16" value="${flow.referenceDigits}"
+                  oninput="state.pagoMovilFlow.referenceDigits=this.value.replace(/\\D/g,'').slice(0,16);"
+                  placeholder="Ej. 063610970322"
+                  class="mt-1 w-full bg-transparent text-lg tabular-nums font-bold text-white placeholder:text-white/30 focus:outline-none" />
+              </div>
             </div>
           </div>
 
           <button onclick="validatePagoMovilAndComplete()" ${flow.validating ? 'disabled' : ''}
             class="tap mt-5 w-full py-4 rounded-[14px] bg-[#E6D35C] text-[#2A0845] font-extrabold text-sm shadow-lg cursor-pointer disabled:opacity-60">
-            ${flow.validating ? 'Validando pago...' : flow.purpose === 'ARREJUNTAO' ? 'Validar y Emitir Boleto EL ARREJUNTAO' : 'Validar y Ejecutar Recarga / Servicio'}
+            ${flow.validating ? '🛡️ Verificando antifraude...' : flow.purpose === 'ARREJUNTAO' ? 'Validar y Emitir Ticket EL ARREJUNTAO' : 'Validar y Emitir Ticket de Recarga'}
           </button>
         </div>
       `;
@@ -2883,8 +3033,8 @@
           <div class="space-y-4">
             <div class="flex items-center justify-between text-white">
               <button onclick="state.activeTicket=null; render();" class="tap px-3.5 py-1.5 rounded-full bg-white/10 text-xs font-bold cursor-pointer">← Volver</button>
-              <span class="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[11px] font-extrabold">
-                ✓ TICKET CONFIRMADO
+              <span class="px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/60 text-amber-200 text-[11px] font-extrabold">
+                ⏳ EN VERIFICACIÓN BDV
               </span>
             </div>
 

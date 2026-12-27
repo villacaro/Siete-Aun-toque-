@@ -298,6 +298,7 @@ const defaultState = {
   ],
   stationOverrides: {},
   v1Orders: [],
+  v1FraudLogs: [],
   v1TreasuryMovements: [],
   v1Clients: [
     {
@@ -340,6 +341,7 @@ function loadState() {
         ...parsed,
         stationOverrides: parsed.stationOverrides || {},
         v1Orders: Array.isArray(parsed.v1Orders) ? parsed.v1Orders : [],
+        v1FraudLogs: Array.isArray(parsed.v1FraudLogs) ? parsed.v1FraudLogs : [],
         v1TreasuryMovements: Array.isArray(parsed.v1TreasuryMovements) ? parsed.v1TreasuryMovements : [],
         v1Clients: Array.isArray(parsed.v1Clients) && parsed.v1Clients.length ? parsed.v1Clients : defaultState.v1Clients,
         v1BankConfig: { ...defaultState.v1BankConfig, ...(parsed.v1BankConfig || {}) }
@@ -371,6 +373,170 @@ function nowHHMM() {
 function todayISO() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// ============================================================================
+// ESCUDO ANTIFRAUDE PAGO MÓVIL / TRANSFERENCIA (NIVEL 1)
+// ============================================================================
+const FAKE_REF_PATTERNS = new Set([
+  '000000', '111111', '222222', '333333', '444444', '555555', '666666', '777777', '888888', '999999',
+  '123456', '654321', '012345', '543210', '987654', '1234567', '12345678', '123456789', '00000000'
+]);
+
+const EDITOR_SIGNATURES = [
+  { key: 'adobe photoshop', label: 'Adobe Photoshop' },
+  { key: 'photoshop', label: 'Photoshop' },
+  { key: 'picsart', label: 'PicsArt' },
+  { key: 'canva', label: 'Canva' },
+  { key: 'pixellab', label: 'PixelLab' },
+  { key: 'snapseed', label: 'Snapseed' },
+  { key: 'gimp', label: 'GIMP' },
+  { key: 'photopea', label: 'Photopea' },
+  { key: 'capcut', label: 'CapCut' },
+  { key: 'illustrator', label: 'Adobe Illustrator' },
+  { key: 'lightroom', label: 'Lightroom' },
+  { key: 'inshot', label: 'InShot' },
+  { key: 'remini', label: 'Remini' },
+  { key: 'paint.net', label: 'Paint.NET' },
+  { key: 'figma', label: 'Figma' },
+  { key: 'affinity', label: 'Affinity Photo' },
+  { key: 'coreldraw', label: 'CorelDRAW' }
+];
+
+function hammingDistanceHex(hexA, hexB) {
+  if (!hexA || !hexB || hexA.length !== hexB.length) return 999;
+  let dist = 0;
+  for (let i = 0; i < hexA.length; i++) {
+    let x = parseInt(hexA[i], 16) ^ parseInt(hexB[i], 16);
+    while (x) {
+      dist += x & 1;
+      x >>= 1;
+    }
+  }
+  return dist;
+}
+
+function inspectReceiptImage(dataUrl) {
+  if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.includes('base64,')) {
+    return { hasImage: false, sha256: null, byteLength: 0, editors: [] };
+  }
+  try {
+    const b64 = dataUrl.slice(dataUrl.indexOf('base64,') + 7);
+    const buf = Buffer.from(b64, 'base64');
+    const sha256 = crypto.createHash('sha256').update(buf).digest('hex');
+    const headLatin = buf.slice(0, Math.min(buf.length, 65536)).toString('latin1').toLowerCase();
+    const tailLatin = buf.length > 65536 ? buf.slice(-16384).toString('latin1').toLowerCase() : '';
+    const sample = headLatin + tailLatin;
+    const editors = [];
+    for (const sig of EDITOR_SIGNATURES) {
+      if (sample.includes(sig.key) && !editors.includes(sig.label)) {
+        editors.push(sig.label);
+      }
+    }
+    return { hasImage: true, sha256, byteLength: buf.length, editors };
+  } catch {
+    return { hasImage: false, sha256: null, byteLength: 0, editors: [] };
+  }
+}
+
+function analyzePaymentFraud(payload, existingOrders) {
+  const flags = [];
+  let score = 0;
+  let blocked = false;
+  let blockReason = '';
+
+  const rawRef = String(payload.ref || '').trim();
+  const cleanRef = rawRef.replace(/\D/g, '');
+  const refLast6 = cleanRef.slice(-6);
+  const dHash = String(payload.imageDHash || '').trim().toLowerCase();
+  const imgW = Number(payload.imageWidth || 0);
+  const imgH = Number(payload.imageHeight || 0);
+  const imgInfo = inspectReceiptImage(payload.screenshotDataUrl);
+
+  // 1. Validación estricta de formato de referencia
+  if (cleanRef.length < 6 || cleanRef.length > 16) {
+    blocked = true;
+    blockReason = 'Número de referencia inválido: debe tener entre 6 y 16 dígitos numéricos reales del banco.';
+  } else if (/^(\d)\1+$/.test(cleanRef) || FAKE_REF_PATTERNS.has(cleanRef) || FAKE_REF_PATTERNS.has(refLast6)) {
+    blocked = true;
+    blockReason = `Referencia rechazada por patrón falso o genérico (#${cleanRef}). Ingresa la referencia real de tu banco.`;
+  }
+
+  // 2. Bloqueo de Referencia Duplicada (exacta o últimos 6 dígitos)
+  if (!blocked) {
+    const dupRef = (existingOrders || []).find((o) => {
+      if (o.status === 'RECHAZADO') return false;
+      const oClean = String(o.ref || '').replace(/\D/g, '');
+      if (!oClean) return false;
+      return oClean === cleanRef || (oClean.length >= 6 && oClean.slice(-6) === refLast6);
+    });
+    if (dupRef) {
+      blocked = true;
+      blockReason = `🚨 REFERENCIA DUPLICADA: El número #${cleanRef} ya fue utilizado en el ticket ${dupRef.id} (${dupRef.customerName}).`;
+    }
+  }
+
+  // 3. Bloqueo de Comprobante Idéntico (SHA-256) o Clonado / Reenviado (dHash visual)
+  if (!blocked && imgInfo.hasImage) {
+    const dupExact = (existingOrders || []).find(
+      (o) => o.fraudCheck && o.fraudCheck.imageSha256 && o.fraudCheck.imageSha256 === imgInfo.sha256
+    );
+    if (dupExact) {
+      blocked = true;
+      blockReason = `🚨 COMPROBANTE REPETIDO: Esta misma captura ya fue enviada en el ticket ${dupExact.id}.`;
+    }
+  }
+  if (!blocked && dHash && dHash.length === 16) {
+    const dupVisual = (existingOrders || []).find((o) => {
+      const prevHash = o.fraudCheck && o.fraudCheck.imageDHash;
+      return prevHash && prevHash.length === 16 && hammingDistanceHex(prevHash, dHash) <= 6;
+    });
+    if (dupVisual) {
+      blocked = true;
+      blockReason = `🚨 SOSPECHA DE CLONACIÓN: La captura es visualmente igual (>90%) a la ya enviada en el ticket ${dupVisual.id}.`;
+    }
+  }
+
+  // 4. Análisis forense de posible montaje / edición
+  if (imgInfo.editors.length > 0) {
+    score += 65;
+    flags.push(`Posible montaje: metadatos de edición detectados (${imgInfo.editors.join(', ')})`);
+  }
+  if (!imgInfo.hasImage) {
+    score += 30;
+    flags.push('Enviado sin captura del comprobante (verificar referencia directo en BDV)');
+  } else {
+    if (imgInfo.byteLength < 12000) {
+      score += 25;
+      flags.push(`Archivo sospechosamente liviano (${Math.round(imgInfo.byteLength / 1024)} KB)`);
+    }
+    if ((imgW > 0 && imgW < 220) || (imgH > 0 && imgH < 220)) {
+      score += 25;
+      flags.push(`Captura recortada o muy pequeña (${imgW}×${imgH}px)`);
+    }
+  }
+  if (!String(payload.senderBank || '').trim()) {
+    score += 10;
+    flags.push('No especificó banco emisor');
+  }
+  if (!String(payload.senderPhone || '').replace(/\D/g, '')) {
+    score += 10;
+    flags.push('No especificó teléfono de origen');
+  }
+
+  const level = blocked || score >= 60 ? 'HIGH' : score >= 25 ? 'MEDIUM' : 'LOW';
+  return {
+    blocked,
+    blockReason,
+    level,
+    score: Math.min(100, score),
+    flags,
+    cleanRef,
+    imageSha256: imgInfo.sha256,
+    imageDHash: dHash || null,
+    editors: imgInfo.editors,
+    byteLength: imgInfo.byteLength
+  };
 }
 
 function sendJson(res, status, obj, extraHeaders = {}) {
@@ -877,6 +1043,25 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname === '/api/v1/orders' && req.method === 'POST') {
       const payload = await readJsonBody(req);
+      const fraud = analyzePaymentFraud(payload, syncState.v1Orders || []);
+      if (fraud.blocked) {
+        syncState.v1FraudLogs = [
+          {
+            id: `BLK-${Date.now().toString().slice(-6)}`,
+            createdAt: new Date().toISOString(),
+            customerName: String(payload.customerName || 'Usuario *siete'),
+            customerPhone: String(payload.senderPhone || payload.customerPhone || ''),
+            senderBank: String(payload.senderBank || ''),
+            ref: String(payload.ref || ''),
+            amountBs: Number(payload.amountBs || 0),
+            reason: fraud.blockReason
+          },
+          ...(syncState.v1FraudLogs || [])
+        ].slice(0, 100);
+        saveState(syncState);
+        return sendJson(res, 409, { ok: false, blocked: true, error: fraud.blockReason, fraudCheck: fraud });
+      }
+
       const id = String(payload.id || payload.folio || `ORD-${Date.now()}`);
       const order = {
         id,
@@ -889,11 +1074,21 @@ const server = http.createServer(async (req, res) => {
         amountBs: Number(payload.amountBs || 0),
         prizeBs: Number(payload.prizeBs || 0),
         method: String(payload.method || 'Pago Móvil'),
-        ref: String(payload.ref || ''),
+        ref: fraud.cleanRef || String(payload.ref || ''),
+        senderBank: String(payload.senderBank || ''),
+        senderPhone: String(payload.senderPhone || ''),
         customerName: String(payload.customerName || 'Usuario *siete'),
         customerEmail: String(payload.customerEmail || ''),
         customerPhone: String(payload.customerPhone || ''),
         screenshotDataUrl: typeof payload.screenshotDataUrl === 'string' && payload.screenshotDataUrl.length < 1_800_000 ? payload.screenshotDataUrl : null,
+        fraudCheck: {
+          level: fraud.level,
+          score: fraud.score,
+          flags: fraud.flags,
+          imageSha256: fraud.imageSha256,
+          imageDHash: fraud.imageDHash,
+          editors: fraud.editors
+        },
         status: 'PENDIENTE',
         createdAt: new Date().toISOString()
       };
@@ -904,13 +1099,13 @@ const server = http.createServer(async (req, res) => {
         syncState.v1Clients.unshift({
           name: order.customerName,
           ci: 'N/D',
-          phone: order.customerPhone,
+          phone: order.senderPhone || order.customerPhone,
           email: order.customerEmail,
           createdAt: order.createdAt
         });
       }
       saveState(syncState);
-      return sendJson(res, 201, { ok: true, order });
+      return sendJson(res, 201, { ok: true, order, fraudCheck: order.fraudCheck });
     }
 
     if (pathname === '/api/v1/orders' && req.method === 'GET') {
@@ -919,6 +1114,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, {
         ok: true,
         orders: syncState.v1Orders || [],
+        fraudLogs: syncState.v1FraudLogs || [],
         movements: syncState.v1TreasuryMovements || [],
         clients: syncState.v1Clients || [],
         bcvRate: syncState.bcvRate,
