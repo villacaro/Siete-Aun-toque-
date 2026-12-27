@@ -141,12 +141,9 @@
       justify-content: center;
       transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    .siete-mascot-free {
-      mix-blend-mode: lighten;
-      filter: contrast(1.1) saturate(1.08);
-      -webkit-mask-image: radial-gradient(ellipse 66% 74% at 50% 48%, #000 54%, transparent 92%);
-      mask-image: radial-gradient(ellipse 66% 74% at 50% 48%, #000 54%, transparent 92%);
+    .siete-mascot-canvas {
       pointer-events: none;
+      filter: drop-shadow(0 12px 22px rgba(20, 4, 40, 0.45));
     }
     .siete-splash-overlay.hide {
       opacity: 0;
@@ -156,14 +153,16 @@
   </style>
 </head>
 <body>
-  <!-- Splash Screen Animado de Bienvenida (*siete Mascota 3D Libre) -->
+  <!-- Video fuente oculto (se extrae SOLO el ícono 3D en tiempo real sobre fondo 100% transparente) -->
+  <video id="mascot-source-vid" src="/aplicacion-primera-fase/mascota-siete.mp4?v=3" autoplay muted loop playsinline webkit-playsinline preload="auto"
+    style="position:fixed;left:-9999px;top:0;width:2px;height:2px;opacity:0.001;pointer-events:none;"></video>
+
+  <!-- Splash Screen Animado de Bienvenida (SOLO el ícono 3D sin fondo en movimiento) -->
   <div id="siete-splash" class="siete-splash-overlay" onclick="dismissSplash()">
     <div class="relative flex items-center justify-center">
-      <div class="siete-splash-icon relative z-10 w-72 h-52 flex items-center justify-center">
-        <video id="splash-mascot-vid" src="/aplicacion-primera-fase/mascota-siete.mp4?v=2" autoplay muted loop playsinline webkit-playsinline preload="auto"
-          onerror="this.style.display='none'; document.getElementById('splash-svg-fallback').style.display='block';"
-          class="siete-mascot-free w-full h-full object-cover scale-[1.08]"></video>
-        <svg id="splash-svg-fallback" style="display:none" viewBox="0 0 5 5" class="w-24 h-24 drop-shadow-[0_10px_28px_rgba(248,197,76,0.55)]" fill="#F8C54C" aria-label="Asterisco Siete">
+      <div class="siete-splash-icon relative z-10 w-52 h-52 flex items-center justify-center">
+        <canvas id="splash-mascot-canvas" width="200" height="200" class="siete-mascot-canvas w-52 h-52"></canvas>
+        <svg id="splash-svg-fallback" viewBox="0 0 5 5" class="w-24 h-24 absolute drop-shadow-[0_10px_28px_rgba(248,197,76,0.55)]" fill="#F8C54C" aria-label="Asterisco Siete">
           <rect class="siete-pop-1" x="2" y="0" width="1" height="5"/>
           <rect class="siete-pop-2" x="1" y="2" width="3" height="1"/>
           <rect class="siete-pop-3" x="0" y="1" width="1" height="1"/>
@@ -176,7 +175,6 @@
     <div class="mt-2 text-center siete-enter-2">
       <div class="font-editorial text-4xl font-bold text-[#F8C54C] tracking-tight leading-none">siete</div>
       <div class="text-xs font-semibold tracking-[0.22em] uppercase text-purple-200/90 mt-2">A un toque · v1.0</div>
-      <div class="text-[10px] text-purple-300/70 mt-3">Toca para entrar</div>
     </div>
   </div>
 
@@ -191,6 +189,148 @@
       setTimeout(() => { try { sp.remove(); } catch {} }, 480);
     }
     setTimeout(dismissSplash, 2600);
+
+    // =========================================================================
+    // EXTRACTOR EN TIEMPO REAL: SOLO EL ÍCONO 3D EN MOVIMIENTO (FONDO 100% TRANSPARENTE)
+    // =========================================================================
+    (function initTransparentMascot() {
+      const SIZE = 200;
+      const N = SIZE * SIZE;
+      const off = document.createElement('canvas');
+      off.width = SIZE;
+      off.height = SIZE;
+      const octx = off.getContext('2d', { willReadFrequently: true });
+      const bgVisited = new Uint8Array(N);
+      const fgVisited = new Uint8Array(N);
+      const queue = new Int32Array(N);
+      let lastTick = 0;
+
+      function extractOnlyMascot(vid) {
+        const vw = vid.videoWidth;
+        const vh = vid.videoHeight;
+        if (!vw || !vh) return false;
+        const crop = Math.min(vw, vh);
+        const sx = Math.floor((vw - crop) / 2);
+        const sy = Math.floor((vh - crop) / 2);
+        octx.clearRect(0, 0, SIZE, SIZE);
+        octx.drawImage(vid, sx, sy, crop, crop, 0, 0, SIZE, SIZE);
+
+        const img = octx.getImageData(0, 0, SIZE, SIZE);
+        const d = img.data;
+        bgVisited.fill(0);
+        fgVisited.fill(0);
+
+        // Pass 1: Flood-fill desde los 4 bordes eliminando todo el fondo morado/oscuro
+        // (conserva los ojos negros y sonrisa porque están encerrados dentro del rostro dorado)
+        let qh = 0, qt = 0;
+        const pushBg = (idx) => {
+          if (bgVisited[idx]) return;
+          const p = idx << 2;
+          const r = d[p], g = d[p + 1], b = d[p + 2];
+          // Fondo = todo lo que NO es peluche dorado cálido
+          if (r < 62 || (r - b) <= 24 || (g - b) <= 4) {
+            bgVisited[idx] = 1;
+            queue[qt++] = idx;
+          }
+        };
+        for (let x = 0; x < SIZE; x++) {
+          pushBg(x);
+          pushBg((SIZE - 1) * SIZE + x);
+        }
+        for (let y = 1; y < SIZE - 1; y++) {
+          pushBg(y * SIZE);
+          pushBg(y * SIZE + SIZE - 1);
+        }
+        while (qh < qt) {
+          const cur = queue[qh++];
+          const cx = cur % SIZE;
+          const cy = (cur / SIZE) | 0;
+          if (cx > 0) pushBg(cur - 1);
+          if (cx < SIZE - 1) pushBg(cur + 1);
+          if (cy > 0) pushBg(cur - SIZE);
+          if (cy < SIZE - 1) pushBg(cur + SIZE);
+        }
+
+        // Pass 2: Extraer SOLO el cuerpo conectado del ícono central (borra TODAS las estrellas y destellos sueltos)
+        qh = 0; qt = 0;
+        const centerIdx = (SIZE >> 1) * SIZE + (SIZE >> 1);
+        if (!bgVisited[centerIdx]) {
+          fgVisited[centerIdx] = 1;
+          queue[qt++] = centerIdx;
+          while (qh < qt) {
+            const cur = queue[qh++];
+            const cx = cur % SIZE;
+            const cy = (cur / SIZE) | 0;
+            const tryFg = (ni) => {
+              if (!bgVisited[ni] && !fgVisited[ni]) {
+                fgVisited[ni] = 1;
+                queue[qt++] = ni;
+              }
+            };
+            if (cx > 0) tryFg(cur - 1);
+            if (cx < SIZE - 1) tryFg(cur + 1);
+            if (cy > 0) tryFg(cur - SIZE);
+            if (cy < SIZE - 1) tryFg(cur + SIZE);
+          }
+        }
+
+        // Pass 3: Transparencia total fuera del ícono + suavizado anti-alias de 1px en el contorno
+        for (let i = 0; i < N; i++) {
+          const p = i << 2;
+          if (!fgVisited[i]) {
+            d[p + 3] = 0;
+          } else {
+            const cx = i % SIZE;
+            const cy = (i / SIZE) | 0;
+            const onEdge =
+              (cx > 0 && !fgVisited[i - 1]) ||
+              (cx < SIZE - 1 && !fgVisited[i + 1]) ||
+              (cy > 0 && !fgVisited[i - SIZE]) ||
+              (cy < SIZE - 1 && !fgVisited[i + SIZE]);
+            if (onEdge) {
+              const diff = d[p] - d[p + 2];
+              d[p + 3] = Math.min(240, Math.max(55, (diff - 12) * 8));
+            }
+          }
+        }
+        octx.putImageData(img, 0, 0);
+        return true;
+      }
+
+      function step(ts) {
+        requestAnimationFrame(step);
+        if (ts - lastTick < 32) return; // ~30 FPS suaves y ligeros
+        const vid = document.getElementById('mascot-source-vid');
+        if (!vid || vid.readyState < 2) return;
+        const splashC = document.getElementById('splash-mascot-canvas');
+        const homeC = document.getElementById('home-mascot-canvas');
+        if (!splashC && !homeC) return;
+        if (vid.paused) vid.play().catch(() => {});
+        lastTick = ts;
+        if (!extractOnlyMascot(vid)) return;
+
+        if (splashC) {
+          const ctx = splashC.getContext('2d');
+          ctx.clearRect(0, 0, SIZE, SIZE);
+          ctx.drawImage(off, 0, 0);
+          const fb = document.getElementById('splash-svg-fallback');
+          if (fb) fb.style.display = 'none';
+        }
+        if (homeC) {
+          const ctx = homeC.getContext('2d');
+          ctx.clearRect(0, 0, SIZE, SIZE);
+          ctx.drawImage(off, 0, 0);
+          const fb = document.getElementById('home-svg-fallback');
+          if (fb) fb.style.display = 'none';
+        }
+      }
+
+      document.addEventListener('click', () => {
+        const vid = document.getElementById('mascot-source-vid');
+        if (vid && vid.paused) vid.play().catch(() => {});
+      }, { once: true });
+      requestAnimationFrame(step);
+    })();
 
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/aplicacion-primera-fase/sw.js').catch(() => {});
@@ -1398,13 +1538,11 @@
           </div>
 
           <div class="my-4 text-center relative">
-            <!-- Mascota Animada Oficial Asterisco Siete Libre (Sin Círculo, Fondo Transparente) -->
-            <div class="relative inline-flex items-center justify-center -mt-1 mb-1 siete-enter-1">
-              <div class="siete-float relative z-10 w-52 h-36 flex items-center justify-center">
-                <video src="/aplicacion-primera-fase/mascota-siete.mp4?v=2" autoplay muted loop playsinline webkit-playsinline preload="auto"
-                  onerror="this.style.display='none'; this.nextElementSibling.style.display='block';"
-                  class="siete-mascot-free w-full h-full object-cover scale-[1.08]"></video>
-                <svg style="display:none" viewBox="0 0 5 5" class="w-14 h-14 drop-shadow-[0_4px_14px_rgba(248,197,76,0.75)]" fill="#F8C54C" aria-label="Asterisco Siete">
+            <!-- SOLO el Ícono 3D Oficial Asterisco Siete en movimiento sobre fondo 100% transparente -->
+            <div class="relative inline-flex items-center justify-center -mt-2 mb-1 siete-enter-1">
+              <div class="relative z-10 w-36 h-36 flex items-center justify-center">
+                <canvas id="home-mascot-canvas" width="200" height="200" class="siete-mascot-canvas w-36 h-36"></canvas>
+                <svg id="home-svg-fallback" viewBox="0 0 5 5" class="w-16 h-16 absolute siete-float drop-shadow-[0_4px_14px_rgba(248,197,76,0.75)]" fill="#F8C54C" aria-label="Asterisco Siete">
                   <rect x="2" y="0" width="1" height="5"/>
                   <rect x="1" y="2" width="3" height="1"/>
                   <rect x="0" y="1" width="1" height="1"/>
