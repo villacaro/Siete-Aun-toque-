@@ -134,12 +134,19 @@
       position: fixed;
       inset: 0;
       z-index: 90;
-      background: radial-gradient(circle at 50% 42%, rgba(142, 36, 170, 0.52) 0%, #2A0845 50%, #140322 100%);
+      background: radial-gradient(circle at 50% 44%, #4A148C 0%, #310A5B 52%, #220640 100%);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .siete-mascot-free {
+      mix-blend-mode: lighten;
+      filter: contrast(1.1) saturate(1.08);
+      -webkit-mask-image: radial-gradient(ellipse 66% 74% at 50% 48%, #000 54%, transparent 92%);
+      mask-image: radial-gradient(ellipse 66% 74% at 50% 48%, #000 54%, transparent 92%);
+      pointer-events: none;
     }
     .siete-splash-overlay.hide {
       opacity: 0;
@@ -149,14 +156,13 @@
   </style>
 </head>
 <body>
-  <!-- Splash Screen Animado de Bienvenida (*siete Mascota 3D) -->
+  <!-- Splash Screen Animado de Bienvenida (*siete Mascota 3D Libre) -->
   <div id="siete-splash" class="siete-splash-overlay" onclick="dismissSplash()">
     <div class="relative flex items-center justify-center">
-      <div class="siete-halo absolute w-56 h-56 rounded-full" style="background: radial-gradient(circle, rgba(248,197,76,0.45) 0%, rgba(248,197,76,0) 70%);"></div>
-      <div class="siete-splash-icon relative z-10 w-44 h-44 rounded-full overflow-hidden border-2 border-[#F8C54C]/65 shadow-[0_14px_40px_rgba(248,197,76,0.45)] bg-[#1C0D33] flex items-center justify-center">
-        <video id="splash-mascot-vid" src="/aplicacion-primera-fase/mascota-siete.mp4?v=1" autoplay muted loop playsinline webkit-playsinline preload="auto"
+      <div class="siete-splash-icon relative z-10 w-72 h-52 flex items-center justify-center">
+        <video id="splash-mascot-vid" src="/aplicacion-primera-fase/mascota-siete.mp4?v=2" autoplay muted loop playsinline webkit-playsinline preload="auto"
           onerror="this.style.display='none'; document.getElementById('splash-svg-fallback').style.display='block';"
-          class="w-full h-full object-cover scale-[1.22] pointer-events-none"></video>
+          class="siete-mascot-free w-full h-full object-cover scale-[1.08]"></video>
         <svg id="splash-svg-fallback" style="display:none" viewBox="0 0 5 5" class="w-24 h-24 drop-shadow-[0_10px_28px_rgba(248,197,76,0.55)]" fill="#F8C54C" aria-label="Asterisco Siete">
           <rect class="siete-pop-1" x="2" y="0" width="1" height="5"/>
           <rect class="siete-pop-2" x="1" y="2" width="3" height="1"/>
@@ -167,7 +173,7 @@
         </svg>
       </div>
     </div>
-    <div class="mt-5 text-center siete-enter-2">
+    <div class="mt-2 text-center siete-enter-2">
       <div class="font-editorial text-4xl font-bold text-[#F8C54C] tracking-tight leading-none">siete</div>
       <div class="text-xs font-semibold tracking-[0.22em] uppercase text-purple-200/90 mt-2">A un toque · v1.0</div>
       <div class="text-[10px] text-purple-300/70 mt-3">Toca para entrar</div>
@@ -1392,14 +1398,13 @@
           </div>
 
           <div class="my-4 text-center relative">
-            <!-- Mascota Animada Oficial Asterisco Siete en el Inicio -->
-            <div class="relative inline-flex items-center justify-center mb-3 siete-enter-1">
-              <div class="siete-halo absolute w-32 h-32 rounded-full" style="background: radial-gradient(circle, rgba(248,197,76,0.44) 0%, rgba(248,197,76,0) 70%);"></div>
-              <div class="siete-float relative z-10 w-24 h-24 rounded-full overflow-hidden bg-[#1C0D33] border-2 border-[#F8C54C]/60 flex items-center justify-center shadow-[0_10px_28px_rgba(248,197,76,0.38)]">
-                <video src="/aplicacion-primera-fase/mascota-siete.mp4?v=1" autoplay muted loop playsinline webkit-playsinline preload="auto"
+            <!-- Mascota Animada Oficial Asterisco Siete Libre (Sin Círculo, Fondo Transparente) -->
+            <div class="relative inline-flex items-center justify-center -mt-1 mb-1 siete-enter-1">
+              <div class="siete-float relative z-10 w-52 h-36 flex items-center justify-center">
+                <video src="/aplicacion-primera-fase/mascota-siete.mp4?v=2" autoplay muted loop playsinline webkit-playsinline preload="auto"
                   onerror="this.style.display='none'; this.nextElementSibling.style.display='block';"
-                  class="w-full h-full object-cover scale-[1.22] pointer-events-none"></video>
-                <svg style="display:none" viewBox="0 0 5 5" class="w-12 h-12 drop-shadow-[0_4px_12px_rgba(248,197,76,0.65)]" fill="#F8C54C" aria-label="Asterisco Siete">
+                  class="siete-mascot-free w-full h-full object-cover scale-[1.08]"></video>
+                <svg style="display:none" viewBox="0 0 5 5" class="w-14 h-14 drop-shadow-[0_4px_14px_rgba(248,197,76,0.75)]" fill="#F8C54C" aria-label="Asterisco Siete">
                   <rect x="2" y="0" width="1" height="5"/>
                   <rect x="1" y="2" width="3" height="1"/>
                   <rect x="0" y="1" width="1" height="1"/>
