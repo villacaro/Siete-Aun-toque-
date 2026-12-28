@@ -364,6 +364,18 @@ function saveState(st) {
 
 const syncState = loadState();
 const resultsCache = new Map();
+const v1SseClients = new Set();
+
+function broadcastV1Event(eventName, data = {}) {
+  const frame = `event: ${eventName}\ndata: ${JSON.stringify({ ...data, ts: Date.now() })}\n\n`;
+  for (const clientRes of Array.from(v1SseClients)) {
+    try {
+      clientRes.write(frame);
+    } catch {
+      v1SseClients.delete(clientRes);
+    }
+  }
+}
 
 function nowHHMM() {
   const d = new Date();
@@ -1134,9 +1146,33 @@ const server = http.createServer(async (req, res) => {
             createdAt: new Date().toISOString()
           });
           saveState(syncState);
+          broadcastV1Event('client_registered', { name: name || email || phone });
         }
       }
       return sendJson(res, 200, { ok: true });
+    }
+
+    if (pathname === '/api/v1/stream' && req.method === 'GET') {
+      const user = getAuthenticatedUser(req);
+      if (!user || user.role !== 'SUPERADMIN') {
+        return sendJson(res, 403, { ok: false, error: 'Requiere sesión de Administrador.' });
+      }
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache, no-transform',
+        Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no'
+      });
+      res.write(`event: connected\ndata: ${JSON.stringify({ ok: true, ts: Date.now() })}\n\n`);
+      v1SseClients.add(res);
+      const hb = setInterval(() => {
+        try { res.write(': ping\n\n'); } catch { clearInterval(hb); v1SseClients.delete(res); }
+      }, 25000);
+      req.on('close', () => {
+        clearInterval(hb);
+        v1SseClients.delete(res);
+      });
+      return;
     }
 
     if (pathname === '/api/v1/orders' && req.method === 'POST') {
@@ -1242,6 +1278,13 @@ const server = http.createServer(async (req, res) => {
         });
       }
       saveState(syncState);
+      broadcastV1Event('order_created', {
+        id: order.id,
+        customerName: order.customerName,
+        amountBs: order.amountBs,
+        totalPlays: order.totalPlays,
+        category: order.category
+      });
       return sendJson(res, 201, { ok: true, order, fraudCheck: order.fraudCheck });
     }
 
@@ -1302,6 +1345,7 @@ const server = http.createServer(async (req, res) => {
         }
       }
       saveState(syncState);
+      broadcastV1Event('order_updated', { id: ord.id, status: ord.status });
       return sendJson(res, 200, { ok: true, order: ord, movements: syncState.v1TreasuryMovements || [] });
     }
 
@@ -1335,6 +1379,7 @@ const server = http.createServer(async (req, res) => {
       };
       syncState.v1TreasuryMovements = [mov, ...(syncState.v1TreasuryMovements || [])].slice(0, 500);
       saveState(syncState);
+      broadcastV1Event('treasury_updated', { id: mov.id });
       return sendJson(res, 201, { ok: true, movement: mov, movements: syncState.v1TreasuryMovements });
     }
 
