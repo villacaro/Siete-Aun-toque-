@@ -493,7 +493,8 @@ function analyzePaymentFraud(payload, existingOrders) {
     blockReason = `Referencia rechazada por patrón genérico (#${cleanRef}). Ingresa la referencia real de tu banco.`;
   }
 
-  // 2. Verificación precisa de DÍA, HORA y MINUTOS cercanos (~1 minuto) entre el pago y la apuesta (Hora VE UTC-4)
+  // 2. Regla estricta de 3 minutos (máximo 5 minutos) entre el pago y la apuesta (Hora VE UTC-4)
+  //    Si cumple <= 5 min y 0 alertas -> Aprobado automático; si excede 5 min u otra alerta -> En verificación (aprobación manual).
   const payDateRaw = String(payload.paymentDate || '').trim();
   const payTimeRaw = String(payload.paymentTime || '').trim();
   const fileLastMod = Number(payload.fileLastModified || 0);
@@ -501,8 +502,9 @@ function analyzePaymentFraud(payload, existingOrders) {
   let paymentTimeIso = '';
   let diffSeconds = null;
   let fileDiffSeconds = null;
-  let timeStatus = 'NEAR'; // EXACT (<=90s) | NEAR (<=5m) | DELAYED (<=15m) | FAR (>15m) | WRONG_DAY | FUTURE
-  let timeLabel = `⏱️ Hora VE registrada: ${betVe.display}`;
+  let timeStatus = 'OVER_5M'; // EXACT (<=3m) | NEAR (<=5m) | OVER_5M (>5m) | WRONG_DAY | FUTURE
+  let timeLabel = `⏳ Sin hora de pago verificada — Requiere aprobación manual`;
+  let requiresManual = false;
 
   if (/^\d{4}-\d{2}-\d{2}$/.test(payDateRaw) && /^\d{2}:\d{2}(:\d{2})?$/.test(payTimeRaw)) {
     const timeFull = payTimeRaw.length === 5 ? `${payTimeRaw}:00` : payTimeRaw;
@@ -511,47 +513,53 @@ function analyzePaymentFraud(payload, existingOrders) {
       paymentTimeIso = new Date(payMs).toISOString();
       diffSeconds = Math.round((nowMs - payMs) / 1000);
       const absSec = Math.abs(diffSeconds);
-      const absMin = absSec / 60;
+      const absMin = Math.floor(absSec / 60);
+      const remSec = absSec % 60;
+      const deltaTxt = absMin > 0 ? `${absMin}m ${remSec}s` : `${absSec}s`;
 
       if (payDateRaw !== betVe.isoDate) {
         timeStatus = 'WRONG_DAY';
-        timeLabel = `🚨 Día distinto: Pago ${payDateRaw} ${payTimeRaw} vs Apuesta ${betVe.isoDate} ${betVe.hhmm}`;
+        timeLabel = `🚨 Día distinto (${payDateRaw} vs ${betVe.isoDate}) — Aprobación manual`;
+        requiresManual = true;
         score += 60;
-        flags.push(`Fecha del pago (${payDateRaw}) no coincide con el día de la apuesta (${betVe.isoDate})`);
+        flags.push(`Fecha del pago (${payDateRaw}) no coincide con el día de la apuesta (${betVe.isoDate}) — Requiere aprobación manual`);
       } else if (diffSeconds < -120) {
         timeStatus = 'FUTURE';
-        timeLabel = `⚠️ Hora del pago adelantada (+${Math.round(absMin)} min respecto a la apuesta)`;
-        score += 25;
-        flags.push(`Hora del pago (${payTimeRaw}) está ${Math.round(absMin)} min por delante de la hora actual VE (${betVe.hhmm})`);
-      } else if (absSec <= 90) {
+        timeLabel = `⚠️ Hora del pago adelantada (+${deltaTxt}) — Aprobación manual`;
+        requiresManual = true;
+        score += 30;
+        flags.push(`Hora del pago (${payTimeRaw}) está adelantada respecto a la apuesta (${betVe.hhmm}) — Requiere aprobación manual`);
+      } else if (absSec <= 180) {
         timeStatus = 'EXACT';
-        timeLabel = `✅ En tiempo real (~1 min · Δ ${absSec} seg vs apuesta)`;
-      } else if (absMin <= 5) {
+        timeLabel = `✅ Dentro de 3 min (Δ ${deltaTxt} · mismo día VE)`;
+      } else if (absSec <= 300) {
         timeStatus = 'NEAR';
-        timeLabel = `🟢 Cercano a la apuesta (${Math.round(absMin)} min de diferencia · mismo día)`;
-      } else if (absMin <= 15) {
-        timeStatus = 'DELAYED';
-        timeLabel = `🟡 Pago realizado ${Math.round(absMin)} min antes de la apuesta (mismo día)`;
-        score += 15;
-        flags.push(`Pago con ${Math.round(absMin)} min de diferencia respecto a la apuesta (esperado ~1 min)`);
+        timeLabel = `🟢 Dentro del máximo 5 min (Δ ${deltaTxt} · mismo día VE)`;
       } else {
-        timeStatus = 'FAR';
-        timeLabel = `⚠️ Hora lejana: ${Math.round(absMin)} min de diferencia (${payTimeRaw} vs ${betVe.hhmm})`;
+        timeStatus = 'OVER_5M';
+        timeLabel = `⏳ Excede 5 min (Δ ${Math.round(absSec / 60)} min) — En verificación (aprobación manual)`;
+        requiresManual = true;
         score += 35;
-        flags.push(`Hora del pago (${payTimeRaw}) alejada ${Math.round(absMin)} min de la apuesta (${betVe.hhmm})`);
+        flags.push(`El pago excede el máximo de 5 minutos respecto a la apuesta (${payTimeRaw} vs ${betVe.hhmm}, Δ ${Math.round(absSec / 60)} min) — Aprobación manual`);
       }
+    } else {
+      requiresManual = true;
     }
+  } else {
+    requiresManual = true;
   }
 
   if (fileLastMod > 0) {
     fileDiffSeconds = Math.round((nowMs - fileLastMod) / 1000);
     const fileVe = formatVeDateParts(fileLastMod);
     if (fileVe.isoDate !== betVe.isoDate) {
-      score += 30;
-      flags.push(`La captura fue tomada otro día (${fileVe.display} VE)`);
-    } else if (fileDiffSeconds > 900) {
-      score += 20;
-      flags.push(`La captura tiene ${Math.round(fileDiffSeconds / 60)} min de antigüedad (${fileVe.hhmm} VE)`);
+      requiresManual = true;
+      score += 35;
+      flags.push(`La captura fue tomada otro día (${fileVe.display} VE) — Aprobación manual`);
+    } else if (fileDiffSeconds > 300) {
+      requiresManual = true;
+      score += 25;
+      flags.push(`La captura tiene ${Math.round(fileDiffSeconds / 60)} min de antigüedad (máx. 5 min · ${fileVe.hhmm} VE) — Aprobación manual`);
     }
   }
 
@@ -624,10 +632,12 @@ function analyzePaymentFraud(payload, existingOrders) {
   }
 
   const level = blocked || score >= 60 ? 'HIGH' : score >= 25 ? 'MEDIUM' : 'LOW';
+  const finalRequiresManual = Boolean(requiresManual || flags.length > 0 || score > 0);
   return {
     blocked,
     blockReason,
     alertReason,
+    requiresManual: finalRequiresManual,
     level,
     score: Math.min(100, score),
     flags,
@@ -1209,6 +1219,12 @@ const server = http.createServer(async (req, res) => {
         ? Number((playsSumCents / 100).toFixed(2))
         : round2(payload.amountBs);
 
+      const autoApprove = !fraud.requiresManual && fraud.level === 'LOW' && fraud.flags.length === 0;
+      const orderStatus = autoApprove ? 'APROBADO' : 'PENDIENTE';
+      const verificationMessage = autoApprove
+        ? `✅ Pago validado en tiempo real (dentro de 3 a 5 min de la apuesta). Ticket aprobado.`
+        : `⏳ En verificación: tu pago excede el rango de 3 minutos (máximo 5 min) respecto a la apuesta o requiere revisión. Quedó registrado para aprobación manual del administrador.`;
+
       const id = String(payload.id || payload.folio || `ORD-${Date.now()}`);
       const order = {
         id,
@@ -1235,6 +1251,7 @@ const server = http.createServer(async (req, res) => {
           level: fraud.level,
           score: fraud.score,
           flags: fraud.flags,
+          requiresManual: fraud.requiresManual,
           betTimeVe: fraud.betTimeVe,
           paymentDate: fraud.paymentDate,
           paymentTime: fraud.paymentTime,
@@ -1247,9 +1264,38 @@ const server = http.createServer(async (req, res) => {
           imageDHash: fraud.imageDHash,
           editors: fraud.editors
         },
-        status: 'PENDIENTE',
+        approvalMode: autoApprove ? 'AUTO_TIME_WINDOW' : 'MANUAL_REQUIRED',
+        verificationMessage,
+        status: orderStatus,
         createdAt: new Date().toISOString()
       };
+      // Si se aprobó automáticamente dentro de los 3–5 min, conciliar de una vez en el Libro Bancario
+      if (autoApprove) {
+        syncState.v1TreasuryMovements = syncState.v1TreasuryMovements || [];
+        const cfg = syncState.v1BankConfig || defaultState.v1BankConfig;
+        const isPm = String(order.method || '').toLowerCase().includes('móvil') || String(order.method || '').toLowerCase().includes('movil');
+        const commPct = isPm ? Number(cfg.bdvCommInPct ?? 1.5) : 0;
+        const grossBs = Number(order.amountBs || 0);
+        const commBs = Number(((grossBs * commPct) / 100 + Number(cfg.fixedFeeBs || 0)).toFixed(2));
+        const netBs = Number((grossBs - commBs).toFixed(2));
+        syncState.v1TreasuryMovements.unshift({
+          id: `MOV-${Date.now().toString().slice(-6)}`,
+          orderId: order.id,
+          date: order.createdAt,
+          type: 'INGRESO',
+          procedure: `INGRESO · ${order.category} (Auto ≤5m)`,
+          bank: cfg.bank || 'Banco de Venezuela (0102)',
+          channel: isPm ? 'Pago Móvil (Con comisión)' : 'Transferencia Bancaria',
+          holder: order.customerName,
+          ci: order.customerPhone || '',
+          ref: order.ref || order.id,
+          concept: `${order.title} · ${order.detail}`,
+          grossBs,
+          commPct,
+          commBs,
+          netBs
+        });
+      }
       if (fraud.level === 'HIGH' && fraud.alertReason) {
         syncState.v1FraudLogs = [
           {
@@ -1314,6 +1360,9 @@ const server = http.createServer(async (req, res) => {
         ord.status = body.status;
         ord.reviewedAt = new Date().toISOString();
         ord.reviewedBy = user.name || 'Administrador';
+        if (body.status === 'RECHAZADO') {
+          syncState.v1TreasuryMovements = (syncState.v1TreasuryMovements || []).filter((m) => m.orderId !== ord.id);
+        }
         // Al aprobar, conciliar automáticamente en el Libro Bancario si aún no existe
         if (body.status === 'APROBADO') {
           syncState.v1TreasuryMovements = syncState.v1TreasuryMovements || [];

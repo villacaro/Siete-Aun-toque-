@@ -1134,16 +1134,22 @@
           return showToast(flow.fraudError);
         }
 
+        const serverOrder = data.order || {};
         if (isLot) {
           finalizeArrejuntaoRecord(flow.amountBs, `${lbl} (${flow.senderBank.split('·')[1]?.trim() || flow.senderBank})`, cleanRef, flow.screenshotDataUrl, genId, true, {
             plays: playsBreakdown,
             modeLabel: customModeLabel,
             playSummary: customSummary,
             prizeBs: customPrizeBs,
-            unitBs: flow.payload?.unitBs || st.unitBs
+            unitBs: flow.payload?.unitBs || st.unitBs,
+            status: serverOrder.status || 'PENDIENTE',
+            verificationMessage: serverOrder.verificationMessage || ''
           });
         } else {
-          finalizeTelecomRecord(flow.amountBs, `${lbl} (${flow.senderBank.split('·')[1]?.trim() || flow.senderBank})`, cleanRef, flow.screenshotDataUrl, genId, true);
+          finalizeTelecomRecord(flow.amountBs, `${lbl} (${flow.senderBank.split('·')[1]?.trim() || flow.senderBank})`, cleanRef, flow.screenshotDataUrl, genId, true, {
+            status: serverOrder.status || 'PENDIENTE',
+            verificationMessage: serverOrder.verificationMessage || ''
+          });
         }
         state.pagoMovilFlow = null;
         render();
@@ -1157,13 +1163,16 @@
     // =========================================================================
     // RECARGAS / TV / SERVICIOS
     // =========================================================================
-    function finalizeTelecomRecord(bs, methodLabel, ref, screenshotDataUrl = null, presetId = null, alreadyPosted = false) {
+    function finalizeTelecomRecord(bs, methodLabel, ref, screenshotDataUrl = null, presetId = null, alreadyPosted = false, overrideMeta = null) {
       const folio = presetId || `SRV-${Math.floor(100000 + Math.random() * 899999)}`;
       const nowTime = new Date().toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' });
+      const stVal = overrideMeta?.status || 'PENDIENTE';
       const rec = {
         id: folio,
         folio,
         type: 'RECHARGE',
+        status: stVal,
+        verificationMessage: overrideMeta?.verificationMessage || '',
         provider: state.rechargeProvider,
         title: `Recarga ${state.rechargeProvider}`,
         detail: `Telf/Cta ${state.rechargeAccount}`,
@@ -1184,7 +1193,7 @@
           amountBs: bs, prizeBs: 0, method: methodLabel
         });
       }
-      showToast(`🧾 Ticket ${folio} enviado a verificación`);
+      showToast(stVal === 'APROBADO' ? `✅ Ticket ${folio} aprobado` : `⏳ Ticket ${folio} en verificación (aprobación manual)`);
       state.tab = 'RECARGAS';
       state.recargasSubTab = 'HISTORIAL';
       state.activeTicket = rec;
@@ -1423,9 +1432,12 @@
       const finalSummary = overrideMeta?.playSummary || st.summary;
       const finalModeLabel = overrideMeta?.modeLabel || st.label;
       const finalPrizeBs = typeof overrideMeta?.prizeBs === 'number' ? overrideMeta.prizeBs : st.prizeBs;
+      const stVal = overrideMeta?.status || 'PENDIENTE';
       const t = {
         id: presetId || `ARJ-${Math.floor(100000 + Math.random() * 899999)}`,
         type: 'LOTTERY',
+        status: stVal,
+        verificationMessage: overrideMeta?.verificationMessage || '',
         time: `Hoy ${nowTime}`,
         drawHour: state.drawHour,
         modeLabel: finalModeLabel,
@@ -1451,7 +1463,9 @@
       if (!alreadyPosted) {
         syncTxToServer({ ...t, category: 'EL ARREJUNTAO', method: methodLabel });
       }
-      showToast(`🎟️ Ticket ${t.id} enviado a verificación (${finalPlays.length} jug. · Bs ${fmtBs(exactTotalBs)})`);
+      showToast(stVal === 'APROBADO'
+        ? `✅ Ticket ${t.id} aprobado (${finalPlays.length} jug. · Bs ${fmtBs(exactTotalBs)})`
+        : `⏳ Ticket ${t.id} en verificación para aprobación manual`);
       state.tab = 'ARREJUNTAO';
       state.arrejuntaoSubTab = 'TICKETS';
       state.activeTicket = t;
@@ -3184,7 +3198,7 @@
                     onchange="state.pagoMovilFlow.paymentTime=this.value;"
                     class="w-full bg-[#1C0A33] text-sm font-bold tabular-nums text-white rounded-lg px-2.5 py-2 border border-white/15 focus:outline-none" />
                 </div>
-                <div class="text-[10px] text-purple-200/75">Validamos cercanía de ~1 minuto entre la hora del pago y tu apuesta para aprobar al instante.</div>
+                <div class="text-[10px] text-purple-200/80">Regla: el pago debe estar dentro de <strong>3 min (máx. 5 min)</strong> de la apuesta; si excede ese tiempo quedará en <strong>Verificación</strong> para aprobación manual.</div>
               </div>
 
               <div class="rounded-[16px] bg-white/5 border border-white/10 px-4 py-3">
@@ -3230,10 +3244,22 @@
           <div class="space-y-4">
             <div class="flex items-center justify-between text-white">
               <button onclick="state.activeTicket=null; render();" class="tap px-3.5 py-1.5 rounded-full bg-white/10 text-xs font-bold cursor-pointer">← Volver</button>
-              <span class="px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/60 text-amber-200 text-[11px] font-extrabold">
-                ⏳ EN VERIFICACIÓN BDV
-              </span>
+              ${tk.status === 'APROBADO' ? `
+                <span class="px-3 py-1 rounded-full bg-emerald-400/20 border border-emerald-300/60 text-emerald-200 text-[11px] font-extrabold">
+                  ✅ TICKET APROBADO
+                </span>
+              ` : `
+                <span class="px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/60 text-amber-200 text-[11px] font-extrabold">
+                  ⏳ EN VERIFICACIÓN · APROBACIÓN MANUAL
+                </span>
+              `}
             </div>
+
+            ${tk.status !== 'APROBADO' ? `
+              <div class="rounded-[18px] bg-amber-400/15 border border-amber-300/60 px-4 py-3 text-xs text-amber-100 leading-relaxed font-semibold">
+                ${tk.verificationMessage || '⏳ En verificación: tu pago excede el margen de 3 minutos (máximo 5 min) respecto a la apuesta o requiere revisión. Queda registrado para aprobación manual del administrador.'}
+              </div>
+            ` : ''}
 
             <!-- Tarjeta Ticket Digital Estilo Comprobante Oficial -->
             <div class="bg-white rounded-[24px] overflow-hidden shadow-2xl text-[#1A1625]">
