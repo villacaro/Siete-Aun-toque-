@@ -533,6 +533,17 @@
       if (raw) savedAuthUser = JSON.parse(raw);
     } catch {}
 
+    function getNextDrawHourVe() {
+      const ve = new Date(Date.now() - 4 * 3600 * 1000);
+      const mins = ve.getUTCHours() * 60 + ve.getUTCMinutes();
+      if (mins < 10 * 60) return '10:00 AM';
+      if (mins < 13 * 60) return '01:00 PM';
+      if (mins < 16 * 60) return '04:00 PM';
+      if (mins < 19 * 60) return '07:00 PM';
+      if (mins < 23 * 60) return '11:00 PM';
+      return '10:00 AM';
+    }
+
     const state = {
       showAuthFlow: false,
       isRegistered: Boolean(savedAuthUser),
@@ -593,7 +604,7 @@
       arrimaoNumber: '0441',
       pegaditoNumber: '11021',
       betCart: [],
-      drawHour: '01:00 PM',
+      drawHour: getNextDrawHourVe(),
       betAmountBs: 100,
       officialResultsDate: localIsoDate(0),
       officialResults: [],
@@ -1101,8 +1112,8 @@
             id: genId,
             category: isLot ? 'EL ARREJUNTAO' : state.rechargeProvider,
             modeLabel: customModeLabel,
-            drawHour: isLot ? state.drawHour : '',
-            title: isLot ? `EL ARREJUNTAO (${state.drawHour})` : `Recarga ${state.rechargeProvider}`,
+            drawHour: isLot ? (flow.payload?.drawHour || state.drawHour) : '',
+            title: isLot ? `EL ARREJUNTAO (${flow.payload?.drawHour || state.drawHour})` : `Recarga ${state.rechargeProvider}`,
             playSummary: customSummary,
             detail: customSummary,
             plays: playsBreakdown,
@@ -1378,7 +1389,7 @@
         const z = cfg.hasSign ? (ZODIAC_MAP[state.tripleSignoAbbrev] || { name: state.tripleSignoAbbrev }) : null;
         const ptTxt = pt !== 'DIRECTA' ? ` (${ptLabels[pt]})` : '';
         const gameTitle = z ? `${cfg.baseName} (${z.name})${ptTxt}` : `${cfg.baseName}${ptTxt}`;
-        const plays = nums.map(num => ({ number: num, game: gameTitle, amountBs: unitBs }));
+        const plays = nums.map(num => ({ number: num, game: gameTitle, drawHour: state.drawHour, amountBs: unitBs }));
         const totalPlays = plays.length;
         const totalBs = Number(((unitCents * totalPlays) / 100).toFixed(2));
         const numsPreview = nums.length <= 6
@@ -1401,7 +1412,7 @@
       }
       const plays = state.selectedAnimals.map(c => {
         const a = ANIMALITOS.find(x => x.code === c);
-        return { number: `#${c}`, game: a ? `Animalito · ${a.name}` : `Animalito #${c}`, amountBs: unitBs };
+        return { number: `#${c}`, game: a ? `Animalito · ${a.name}` : `Animalito #${c}`, drawHour: state.drawHour, amountBs: unitBs };
       });
       const count = plays.length;
       const totalBs = Number(((unitCents * count) / 100).toFixed(2));
@@ -1433,13 +1444,16 @@
       const finalModeLabel = overrideMeta?.modeLabel || st.label;
       const finalPrizeBs = typeof overrideMeta?.prizeBs === 'number' ? overrideMeta.prizeBs : st.prizeBs;
       const stVal = overrideMeta?.status || 'PENDIENTE';
+      const uniqueDraws = Array.from(new Set(finalPlays.map(p => p.drawHour).filter(Boolean)));
+      const drawLabel = uniqueDraws.length ? uniqueDraws.join(', ') : (overrideMeta?.drawHour || state.drawHour);
       const t = {
         id: presetId || `ARJ-${Math.floor(100000 + Math.random() * 899999)}`,
         type: 'LOTTERY',
         status: stVal,
         verificationMessage: overrideMeta?.verificationMessage || '',
         time: `Hoy ${nowTime}`,
-        drawHour: state.drawHour,
+        drawHour: drawLabel,
+        drawHours: uniqueDraws.length ? uniqueDraws : [state.drawHour],
         modeLabel: finalModeLabel,
         playType: st.playType,
         totalPlays: finalPlays.length,
@@ -1449,8 +1463,8 @@
         plays: finalPlays,
         numbersList: finalPlays.map(p => p.number),
         animals: state.arrejuntaoMode === 'ANIMALITOS' && !state.betCart.length ? [...state.selectedAnimals] : [],
-        title: `EL ARREJUNTAO (${state.drawHour})`,
-        detail: `${finalSummary} · ${finalPlays.length} jug. · ${methodLabel}${ref ? ' #' + ref : ''}`,
+        title: `EL ARREJUNTAO (${drawLabel})`,
+        detail: `${finalSummary} · Sorteo ${drawLabel} · ${finalPlays.length} jug. · ${methodLabel}${ref ? ' #' + ref : ''}`,
         method: methodLabel,
         ref: ref || '',
         amountBs: exactTotalBs,
@@ -1474,15 +1488,17 @@
     function buyArrejuntao() {
       const m = state.arrejuntaoPayMethod === 'TRANSFERENCIA' ? 'TRANSFERENCIA' : 'PAGO_MOVIL';
       if (state.betCart.length > 0) {
-        const cartPlays = state.betCart.map(p => ({ number: p.number, game: p.game, amountBs: p.amountBs }));
+        const cartPlays = state.betCart.map(p => ({ number: p.number, game: p.game, drawHour: p.drawHour || state.drawHour, amountBs: p.amountBs }));
         const totalBs = getCartTotalBs();
         const maxPrize = Math.max(...state.betCart.map(p => Number(p.prizeBs || 0)), 0);
         const gamesUniq = Array.from(new Set(cartPlays.map(p => p.game)));
+        const cartDraw = cartPlays[0]?.drawHour || state.drawHour;
         const modeLabel = gamesUniq.length === 1 ? gamesUniq[0] : `Combinado (${gamesUniq.slice(0, 2).join(' + ')}${gamesUniq.length > 2 ? '…' : ''})`;
         const summary = cartPlays.slice(0, 4).map(p => `${p.game}: ${p.number}`).join(' · ') + (cartPlays.length > 4 ? ` (+${cartPlays.length - 4})` : '');
-        return openPagoMovilValidation('ARREJUNTAO', `Boleto EL ARREJUNTAO (${state.drawHour}) · ${cartPlays.length} jugadas`, totalBs, {
+        return openPagoMovilValidation('ARREJUNTAO', `Boleto EL ARREJUNTAO (${cartDraw}) · ${cartPlays.length} jugadas`, totalBs, {
           payChannel: m,
           plays: cartPlays,
+          drawHour: cartDraw,
           unitBs: cartPlays[0]?.amountBs || totalBs,
           totalPlays: cartPlays.length,
           modeLabel,
@@ -2865,10 +2881,16 @@
             `;
           })()}
 
-          <div class="grid grid-cols-5 gap-1">
-            ${DRAW_HOURS.map(h => `
-              <button onclick="state.drawHour='${h}'; render();" class="tap py-1.5 rounded-[10px] text-[10px] font-bold tabular-nums cursor-pointer ${state.drawHour===h ? 'bg-[#4A148C] text-white' : 'bg-white text-[#6E6A7C]'}">${h}</button>
-            `).join('')}
+          <div class="siete-card p-3 space-y-2">
+            <div class="flex items-center justify-between text-xs font-bold text-[#4A148C]">
+              <span>🕒 Selecciona el Horario del Sorteo</span>
+              <span class="px-2 py-0.5 rounded-full bg-[#EFEBF5] text-[#4A148C] text-[10px] font-extrabold tabular-nums">Sorteo ${state.drawHour}</span>
+            </div>
+            <div class="grid grid-cols-5 gap-1">
+              ${DRAW_HOURS.map(h => `
+                <button onclick="state.drawHour='${h}'; render();" class="tap py-2 rounded-[10px] text-[10px] font-extrabold tabular-nums cursor-pointer border ${state.drawHour===h ? 'bg-[#4A148C] text-[#E6D35C] border-[#4A148C] shadow' : 'bg-[#F7F6F9] text-[#6E6A7C] border-[#EFEBF5]'}">${h}</button>
+              `).join('')}
+            </div>
           </div>
 
           <div class="siete-card p-3.5 space-y-2">
@@ -3299,14 +3321,17 @@
                 ${isLot && Array.isArray(tk.plays) && tk.plays.length > 0 ? `
                   <div class="rounded-[14px] border border-[#EFEBF5] overflow-hidden text-xs">
                     <div class="bg-[#FAF8FE] px-3 py-1.5 font-extrabold text-[#4A148C] flex justify-between">
-                      <span>Jugadas (${tk.plays.length})</span>
+                      <span>Jugadas (${tk.plays.length}) · Horario</span>
                       <span class="tabular-nums">Total: Bs ${fmtBs(tk.amountBs)}</span>
                     </div>
-                    <div class="divide-y divide-[#EFEBF5] max-h-36 overflow-y-auto">
+                    <div class="divide-y divide-[#EFEBF5] max-h-40 overflow-y-auto">
                       ${tk.plays.map(p => `
                         <div class="px-3 py-1.5 flex items-center justify-between gap-2 tabular-nums">
-                          <span><strong class="font-mono text-[#2A0845]">${p.number}</strong> · ${p.game}</span>
-                          <span class="font-bold text-[#4A148C]">Bs ${fmtBs(p.amountBs)}</span>
+                          <span class="min-w-0">
+                            <strong class="font-mono text-[#2A0845]">${p.number}</strong> · ${p.game}
+                            <span class="ml-1 px-1.5 py-0.5 rounded bg-[#EFEBF5] text-[#4A148C] text-[10px] font-extrabold">${p.drawHour || tk.drawHour || ''}</span>
+                          </span>
+                          <span class="font-bold text-[#4A148C] shrink-0">Bs ${fmtBs(p.amountBs)}</span>
                         </div>
                       `).join('')}
                     </div>
@@ -3315,7 +3340,8 @@
 
                 <div class="space-y-2 text-xs">
                   <div class="flex justify-between gap-2"><span class="text-[#6E6A7C]">Serial del Ticket</span><span class="font-extrabold tabular-nums text-[#2A0845]">${tk.id}</span></div>
-                  <div class="flex justify-between gap-2"><span class="text-[#6E6A7C]">Fecha / Hora</span><span class="font-bold">${tk.time || tk.date || 'Hoy'}</span></div>
+                  ${isLot ? `<div class="flex justify-between gap-2"><span class="text-[#6E6A7C]">Horario(s) de Sorteo</span><span class="font-extrabold text-[#4A148C] tabular-nums">🕒 Sorteo ${tk.drawHour || '11:00 PM'}</span></div>` : ''}
+                  <div class="flex justify-between gap-2"><span class="text-[#6E6A7C]">Fecha / Hora Compra</span><span class="font-bold">${tk.time || tk.date || 'Hoy'}</span></div>
                   ${isLot ? `<div class="flex justify-between gap-2"><span class="text-[#6E6A7C]">Modalidad</span><span class="font-bold">${tk.modeLabel || 'EL ARREJUNTAO'}</span></div>` : ''}
                   <div class="flex justify-between gap-2"><span class="text-[#6E6A7C]">${isLot ? 'Jugada' : 'Detalle'}</span><span class="font-extrabold text-[#4A148C] text-right">${tk.playSummary || tk.detail}</span></div>
                   <div class="flex justify-between gap-2"><span class="text-[#6E6A7C]">Método de Pago</span><span class="font-bold">${tk.method || 'Validado'}</span></div>

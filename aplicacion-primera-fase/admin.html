@@ -101,7 +101,7 @@
       searchQuery: '',
 
       // Monitor & Drill-down + Detalle de Ticket
-      monitorGroupBy: 'CLIENTE', // CLIENTE | JUEGO | BANCO | MAPA
+      monitorGroupBy: 'TICKETS', // TICKETS | CLIENTE | JUEGO | BANCO | MAPA
       monitorTypeFilter: 'ALL',
       monitorDrawFilter: 'ALL',
       heatSearch: '',
@@ -249,10 +249,15 @@
         if (state.monitorTypeFilter !== 'ALL') {
           const tf = state.monitorTypeFilter.toLowerCase();
           const inMode = (o.modeLabel || '').toLowerCase().includes(tf);
-          const inPlays = Array.isArray(o.plays) && o.plays.some(p => (p.game || '').toLowerCase().includes(tf));
+          const inPlays = getOrderPlays(o).some(p => (p.game || '').toLowerCase().includes(tf));
           if (!inMode && !inPlays) return false;
         }
-        if (state.monitorDrawFilter !== 'ALL' && o.drawHour !== state.monitorDrawFilter) return false;
+        if (state.monitorDrawFilter !== 'ALL') {
+          const df = state.monitorDrawFilter;
+          const matchOrderDraw = o.drawHour === df || (o.title || '').includes(df);
+          const matchPlayDraw = Array.isArray(o.plays) && o.plays.some(p => p.drawHour === df);
+          if (!matchOrderDraw && !matchPlayDraw) return false;
+        }
         if (q) {
           const hay = `${o.id} ${o.customerName} ${o.customerPhone} ${o.ref} ${o.detail} ${o.title}`.toLowerCase();
           if (!hay.includes(q)) return false;
@@ -671,6 +676,7 @@
         return o.plays.map(p => ({
           number: String(p.number ?? '').trim() || '—',
           game: String(p.game || o.modeLabel || o.category),
+          drawHour: String(p.drawHour || o.drawHour || '').trim(),
           amountBs: round2(p.amountBs)
         }));
       }
@@ -876,7 +882,51 @@
       }
 
       let groupHtml = '';
-      if (state.monitorGroupBy === 'MAPA') {
+      if (state.monitorGroupBy === 'TICKETS') {
+        groupHtml = `
+          <div class="panel-card overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-[#ECEAF2] text-[#6E6A7C]">
+                  <th class="py-3 px-4 font-semibold">Ticket <span class="font-normal opacity-75">(toca para ver jugadas y recibo)</span></th>
+                  <th class="py-3 px-4 font-semibold">Estado</th>
+                  <th class="py-3 px-4 font-semibold">Sorteo / Modalidad</th>
+                  <th class="py-3 px-4 font-semibold">Cliente</th>
+                  <th class="py-3 px-4 font-semibold text-right">Apuestas</th>
+                  <th class="py-3 px-4 font-semibold text-right">Monto</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[#F2F0F7]">
+                ${orders.length === 0 ? `
+                  <tr><td colspan="6" class="py-8 text-center text-[#6E6A7C]">Sin tickets en este filtro.</td></tr>
+                ` : orders.map(o => {
+                  const plays = getOrderPlays(o);
+                  const stPill = o.status === 'APROBADO'
+                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                    : 'bg-amber-50 text-amber-800 border border-amber-200';
+                  return `
+                    <tr onclick="openTicketDrawer('${o.id}')" class="hover:bg-[#FAF8FE] cursor-pointer transition">
+                      <td class="py-3 px-4 font-extrabold text-[#6D28D9] tabular-nums underline">${o.id}<div class="text-[10px] font-normal text-[#6E6A7C] no-underline">${new Date(o.createdAt).toLocaleString('es-VE')}</div></td>
+                      <td class="py-3 px-4"><span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${stPill}">${o.status === 'PENDIENTE' ? 'En verificación' : o.status}</span></td>
+                      <td class="py-3 px-4"><div class="font-bold text-[#181326]">${o.modeLabel || o.category}</div><div class="text-[11px] text-[#6E6A7C]">${o.drawHour || '—'} · ${o.detail}</div></td>
+                      <td class="py-3 px-4 font-bold text-[#181326]">${o.customerName}</td>
+                      <td class="py-3 px-4 text-right font-bold tabular-nums">${plays.length}</td>
+                      <td class="py-3 px-4 text-right font-extrabold tabular-nums">${fmtMoney(getOrderTotalBs(o))}</td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+              <tfoot>
+                <tr class="border-t-2 border-[#ECEAF2] bg-[#FAF9FD] font-extrabold tabular-nums">
+                  <td class="py-3 px-4" colspan="4">Total (${orders.length} tickets)</td>
+                  <td class="py-3 px-4 text-right">${totalApuestas}</td>
+                  <td class="py-3 px-4 text-right text-[#5B21B6]">${fmtMoney(totalVenta)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        `;
+      } else if (state.monitorGroupBy === 'MAPA') {
         const salesByValCents = new Map();
         orders.forEach(o => {
           getOrderPlays(o).forEach(p => {
@@ -1023,12 +1073,37 @@
                 <option value="Pegadito" ${state.monitorTypeFilter==='Pegadito'?'selected':''}>El Pegadito</option>
               </select>
               <select onchange="state.monitorDrawFilter=this.value; render();" class="pill-input">
-                <option value="ALL">Todos los sorteos</option>
-                ${['10:00 AM','01:00 PM','04:00 PM','07:00 PM','11:00 PM'].map(h => `<option value="${h}" ${state.monitorDrawFilter===h?'selected':''}>${h}</option>`).join('')}
+                <option value="ALL" ${state.monitorDrawFilter==='ALL'?'selected':''}>🕒 Todos los sorteos</option>
+                ${[
+                  ['10:00 AM', 'Sorteo 10:00 A.M'],
+                  ['01:00 PM', 'Sorteo 1:00 P.M'],
+                  ['04:00 PM', 'Sorteo 4:00 P.M'],
+                  ['07:00 PM', 'Sorteo 7:00 P.M'],
+                  ['11:00 PM', 'Sorteo 11:00 P.M']
+                ].map(([val, lbl]) => `<option value="${val}" ${state.monitorDrawFilter===val?'selected':''}>${lbl}</option>`).join('')}
               </select>
               <button onclick="window.print()" class="pill-input hover:bg-[#F3F1F8] cursor-pointer">⬇ Descargar PDF</button>
             </div>
           </div>
+
+          ${orders.length === 0 && state.orders.filter(o => o.status !== 'RECHAZADO' && inDateRange(o.createdAt)).length > 0 ? (() => {
+            const allInDate = state.orders.filter(o => o.status !== 'RECHAZADO' && inDateRange(o.createdAt));
+            const draws = Array.from(new Set(allInDate.map(o => o.drawHour).filter(Boolean))).join(', ');
+            const modes = Array.from(new Set(allInDate.map(o => o.modeLabel).filter(Boolean))).slice(0, 4).join(', ');
+            return `
+              <div class="rounded-2xl bg-[#FAF6E6] border-2 border-[#E6D35C] px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div class="text-[#2A0845]">
+                  <strong>Hay ${allInDate.length} ${allInDate.length === 1 ? 'apuesta registrada' : 'apuestas registradas'} en este período</strong> ocultas por el filtro actual
+                  (${state.monitorTypeFilter !== 'ALL' ? state.monitorTypeFilter : 'Todos los tipos'} · ${state.monitorDrawFilter !== 'ALL' ? state.monitorDrawFilter : 'Todos los sorteos'}).
+                  <div class="text-[11px] text-[#6E6A7C] mt-0.5">Sorteos con ventas: <strong>${draws || 'Varios'}</strong> · Modalidades: <strong>${modes || 'Varias'}</strong></div>
+                </div>
+                <button onclick="state.monitorTypeFilter='ALL'; state.monitorDrawFilter='ALL'; state.productFilter='ALL'; state.searchQuery=''; render();"
+                  class="btn-purple px-4 py-2 rounded-full text-xs font-extrabold cursor-pointer shadow">
+                  Ver todas las apuestas (${allInDate.length})
+                </button>
+              </div>
+            `;
+          })() : ''}
 
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <div class="panel-card p-4">
@@ -1055,7 +1130,7 @@
 
           <div class="no-print flex flex-wrap items-center gap-2 text-xs">
             <span class="text-[#6E6A7C] font-semibold">Agrupar por</span>
-            ${[['CLIENTE','Cliente'],['JUEGO','Juego / Modalidad'],['BANCO','Banco'],['MAPA','Mapa de Calor']].map(([k, l]) => `
+            ${[['TICKETS','🎟️ Tickets en Vivo'],['CLIENTE','Cliente'],['JUEGO','Juego / Modalidad'],['BANCO','Banco'],['MAPA','Mapa de Calor']].map(([k, l]) => `
               <button onclick="state.monitorGroupBy='${k}'; render();"
                 class="px-3.5 py-1.5 rounded-full font-bold cursor-pointer ${state.monitorGroupBy===k ? 'bg-[#EFEAF8] text-[#5B21B6]' : 'text-[#6E6A7C] hover:bg-white'}">${l}</button>
             `).join('')}
@@ -1767,8 +1842,8 @@
                   <div class="font-bold text-[#181326] mt-0.5">${o.customerName}</div>
                 </div>
                 <div>
-                  <div class="text-[11px] text-[#6E6A7C]">Producto / Sorteo</div>
-                  <div class="font-bold text-[#181326] mt-0.5">${o.category}${o.drawHour ? ' · ' + o.drawHour : ''}</div>
+                  <div class="text-[11px] text-[#6E6A7C]">Producto / Horario(s)</div>
+                  <div class="font-bold text-[#181326] mt-0.5">${o.category}${o.drawHour ? ' · 🕒 Sorteo ' + o.drawHour : ''}</div>
                 </div>
                 <div>
                   <div class="text-[11px] text-[#6E6A7C]">Banco Emisor / Canal</div>
@@ -1815,6 +1890,7 @@
                       <tr class="bg-[#FAFAFC] border-b border-[#ECEAF2] text-[#6E6A7C]">
                         <th class="py-2.5 px-3 font-semibold">Número</th>
                         <th class="py-2.5 px-3 font-semibold">Juego</th>
+                        <th class="py-2.5 px-3 font-semibold">Horario</th>
                         <th class="py-2.5 px-3 font-semibold text-right">Monto</th>
                       </tr>
                     </thead>
@@ -1823,13 +1899,14 @@
                         <tr>
                           <td class="py-2.5 px-3 font-mono font-extrabold text-[#181326]">${p.number}</td>
                           <td class="py-2.5 px-3 font-semibold text-[#181326]">${p.game}</td>
+                          <td class="py-2.5 px-3 text-[11px] font-bold text-[#6D28D9] tabular-nums">${p.drawHour || o.drawHour || '—'}</td>
                           <td class="py-2.5 px-3 text-right font-bold tabular-nums text-[#181326]">${fmtMoney(p.amountBs)}</td>
                         </tr>
                       `).join('')}
                     </tbody>
                     <tfoot>
                       <tr class="bg-[#FAF8FE] border-t-2 border-[#ECEAF2] font-extrabold text-[#181326]">
-                        <td class="py-2.5 px-3" colspan="2">Total exacto (${plays.length} ${plays.length === 1 ? 'jugada' : 'jugadas'})</td>
+                        <td class="py-2.5 px-3" colspan="3">Total exacto (${plays.length} ${plays.length === 1 ? 'jugada' : 'jugadas'})</td>
                         <td class="py-2.5 px-3 text-right tabular-nums text-[#5B21B6]">${fmtMoney(playsSumBs)}</td>
                       </tr>
                     </tfoot>

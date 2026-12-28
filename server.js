@@ -1211,6 +1211,7 @@ const server = http.createServer(async (req, res) => {
         ? payload.plays.slice(0, 120).map((p) => ({
             number: String(p.number ?? '').trim(),
             game: String(p.game ?? '').trim(),
+            drawHour: String(p.drawHour || payload.drawHour || '').trim(),
             amountBs: round2(p.amountBs)
           }))
         : [];
