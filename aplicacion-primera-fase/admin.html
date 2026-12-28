@@ -85,6 +85,11 @@
       return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
     }
 
+    function fmtDrawDate(iso) {
+      if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || '28/12/2026';
+      return `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+    }
+
     const state = {
       checkingAuth: true,
       user: null,
@@ -95,7 +100,7 @@
 
       tab: 'MONITOR', // MONITOR | ORDERS | TREASURY | CLIENTS | BANK | STATIONS
       dateFrom: isoToday(-6),
-      dateTo: isoToday(0),
+      dateTo: isoToday(0) < '2026-12-28' ? '2026-12-28' : isoToday(0),
       productFilter: 'ALL', // ALL | EL ARREJUNTAO | RECARGAS
       currency: 'VES', // VES | USD
       searchQuery: '',
@@ -232,18 +237,23 @@
       toastT = setTimeout(() => el.classList.add('hidden'), 3200);
     }
 
-    function inDateRange(isoStr) {
-      if (!isoStr) return true;
-      const d = isoToVeDate(isoStr);
-      if (state.dateFrom && d < state.dateFrom) return false;
-      if (state.dateTo && d > state.dateTo) return false;
-      return true;
+    function inDateRange(isoStr, altIsoDate = '') {
+      if (!isoStr && !altIsoDate) return true;
+      const checkOne = (d) => {
+        if (!d) return false;
+        if (state.dateFrom && d < state.dateFrom) return false;
+        if (state.dateTo && d > state.dateTo) return false;
+        return true;
+      };
+      const d1 = isoStr ? isoToVeDate(isoStr) : '';
+      const d2 = altIsoDate ? String(altIsoDate).slice(0, 10) : '';
+      return checkOne(d1) || checkOne(d2);
     }
 
     function getFilteredOrders() {
       const q = state.searchQuery.trim().toLowerCase();
       return state.orders.filter(o => {
-        if (!inDateRange(o.createdAt)) return false;
+        if (!inDateRange(o.createdAt, o.drawDate)) return false;
         if (state.productFilter === 'EL ARREJUNTAO' && o.category !== 'EL ARREJUNTAO') return false;
         if (state.productFilter === 'RECARGAS' && o.category === 'EL ARREJUNTAO') return false;
         if (state.monitorTypeFilter !== 'ALL') {
@@ -676,7 +686,8 @@
         return o.plays.map(p => ({
           number: String(p.number ?? '').trim() || '—',
           game: String(p.game || o.modeLabel || o.category),
-          drawHour: String(p.drawHour || o.drawHour || '').trim(),
+          drawHour: String(p.drawHour || o.drawHour || '11:00 PM').trim(),
+          drawDate: String(p.drawDate || o.drawDate || '2026-12-28').trim(),
           amountBs: round2(p.amountBs)
         }));
       }
@@ -908,7 +919,7 @@
                     <tr onclick="openTicketDrawer('${o.id}')" class="hover:bg-[#FAF8FE] cursor-pointer transition">
                       <td class="py-3 px-4 font-extrabold text-[#6D28D9] tabular-nums underline">${o.id}<div class="text-[10px] font-normal text-[#6E6A7C] no-underline">${new Date(o.createdAt).toLocaleString('es-VE')}</div></td>
                       <td class="py-3 px-4"><span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${stPill}">${o.status === 'PENDIENTE' ? 'En verificación' : o.status}</span></td>
-                      <td class="py-3 px-4"><div class="font-bold text-[#181326]">${o.modeLabel || o.category}</div><div class="text-[11px] text-[#6E6A7C]">${o.drawHour || '—'} · ${o.detail}</div></td>
+                      <td class="py-3 px-4"><div class="font-bold text-[#181326]">${o.modeLabel || o.category}</div><div class="text-[11px] font-bold text-[#6D28D9]">🕒 Sorteo ${o.drawHour || '11:00 PM'} · ${fmtDrawDate(o.drawDate || '2026-12-28')}</div><div class="text-[11px] text-[#6E6A7C]">${o.detail}</div></td>
                       <td class="py-3 px-4 font-bold text-[#181326]">${o.customerName}</td>
                       <td class="py-3 px-4 text-right font-bold tabular-nums">${plays.length}</td>
                       <td class="py-3 px-4 text-right font-extrabold tabular-nums">${fmtMoney(getOrderTotalBs(o))}</td>
@@ -1842,8 +1853,8 @@
                   <div class="font-bold text-[#181326] mt-0.5">${o.customerName}</div>
                 </div>
                 <div>
-                  <div class="text-[11px] text-[#6E6A7C]">Producto / Horario(s)</div>
-                  <div class="font-bold text-[#181326] mt-0.5">${o.category}${o.drawHour ? ' · 🕒 Sorteo ' + o.drawHour : ''}</div>
+                  <div class="text-[11px] text-[#6E6A7C]">Producto / Sorteo</div>
+                  <div class="font-bold text-[#181326] mt-0.5">${o.category}${o.category === 'EL ARREJUNTAO' ? ` · 🕒 Sorteo ${o.drawHour || '11:00 PM'} (${fmtDrawDate(o.drawDate || '2026-12-28')})` : ''}</div>
                 </div>
                 <div>
                   <div class="text-[11px] text-[#6E6A7C]">Banco Emisor / Canal</div>
@@ -1899,7 +1910,7 @@
                         <tr>
                           <td class="py-2.5 px-3 font-mono font-extrabold text-[#181326]">${p.number}</td>
                           <td class="py-2.5 px-3 font-semibold text-[#181326]">${p.game}</td>
-                          <td class="py-2.5 px-3 text-[11px] font-bold text-[#6D28D9] tabular-nums">${p.drawHour || o.drawHour || '—'}</td>
+                          <td class="py-2.5 px-3 text-[11px] font-bold text-[#6D28D9] tabular-nums">${p.drawHour || o.drawHour || '11:00 PM'}<div class="text-[10px] font-normal text-[#6E6A7C]">${fmtDrawDate(p.drawDate || o.drawDate || '2026-12-28')}</div></td>
                           <td class="py-2.5 px-3 text-right font-bold tabular-nums text-[#181326]">${fmtMoney(p.amountBs)}</td>
                         </tr>
                       `).join('')}

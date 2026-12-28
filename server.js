@@ -363,6 +363,22 @@ function saveState(st) {
 }
 
 const syncState = loadState();
+// Normalizar tickets existentes de EL ARREJUNTAO al Sorteo 11:00 PM del 28/12/2026
+(function migrateTicketsToTargetDraw() {
+  let touched = false;
+  (syncState.v1Orders || []).forEach((o) => {
+    if (o.category === 'EL ARREJUNTAO' && (o.drawDate !== '2026-12-28' || o.drawHour !== '11:00 PM')) {
+      o.drawDate = '2026-12-28';
+      o.drawHour = '11:00 PM';
+      o.title = 'EL ARREJUNTAO (11:00 PM · 28/12/2026)';
+      if (Array.isArray(o.plays)) {
+        o.plays = o.plays.map((p) => ({ ...p, drawHour: '11:00 PM', drawDate: '2026-12-28' }));
+      }
+      touched = true;
+    }
+  });
+  if (touched) saveState(syncState);
+})();
 const resultsCache = new Map();
 const v1SseClients = new Set();
 
@@ -1207,11 +1223,16 @@ const server = http.createServer(async (req, res) => {
       }
 
       const round2 = (n) => Number((Math.round((Number(n) || 0) * 100) / 100).toFixed(2));
+      const isArj = String(payload.category || 'EL ARREJUNTAO') === 'EL ARREJUNTAO';
+      const orderDrawHour = isArj ? String(payload.drawHour || '11:00 PM').trim() : '';
+      const orderDrawDate = isArj ? String(payload.drawDate || '2026-12-28').trim() : '';
+      const fmtIsoVeDate = (iso) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : iso);
       const cleanPlays = Array.isArray(payload.plays)
         ? payload.plays.slice(0, 120).map((p) => ({
             number: String(p.number ?? '').trim(),
             game: String(p.game ?? '').trim(),
-            drawHour: String(p.drawHour || payload.drawHour || '').trim(),
+            drawHour: String(p.drawHour || orderDrawHour || '').trim(),
+            drawDate: String(p.drawDate || orderDrawDate || '').trim(),
             amountBs: round2(p.amountBs)
           }))
         : [];
@@ -1231,8 +1252,11 @@ const server = http.createServer(async (req, res) => {
         id,
         category: String(payload.category || 'EL ARREJUNTAO'),
         modeLabel: String(payload.modeLabel || payload.category || 'Animalito'),
-        drawHour: String(payload.drawHour || ''),
-        title: String(payload.title || 'Operación *siete v1.0'),
+        drawHour: orderDrawHour,
+        drawDate: orderDrawDate,
+        title: isArj
+          ? `EL ARREJUNTAO (${orderDrawHour} · ${fmtIsoVeDate(orderDrawDate)})`
+          : String(payload.title || 'Operación *siete v1.0'),
         detail: String(payload.playSummary || payload.detail || ''),
         playValue: String(payload.playSummary || payload.detail || ''),
         plays: cleanPlays,
