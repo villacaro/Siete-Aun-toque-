@@ -1242,16 +1242,22 @@
     function addCurrentPlayToCart() {
       const st = getArrejuntaoStats();
       if (st.unitBs <= 0 || !st.plays.length) return showToast('Coloca un número válido y un monto en Bs.');
+      if (state.arrejuntaoMode === 'ANIMALITOS' && state.selectedAnimals.length === 0) {
+        return showToast('Selecciona al menos un animalito.');
+      }
       st.plays.forEach(p => {
         state.betCart.push({
           number: p.number,
           game: p.game,
+          drawHour: state.drawHour,
           amountBs: p.amountBs,
           prizeBs: st.prizeBs
         });
       });
-      showToast(`✓ Agregado al Ticket: ${st.label} (${st.plays.length} jug. · Bs ${fmtBs(st.totalBs)})`);
+      showToast(`✓ Agregado: ${st.label} · Bs ${fmtBs(st.totalBs)} (Boleto: ${state.betCart.length} apuestas · Bs ${fmtBs(getCartTotalBs())})`);
       render();
+      const box = document.getElementById('bet-cart-box');
+      if (box) box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
     function removeCartPlay(idx) {
@@ -2865,33 +2871,59 @@
           </div>
 
           <button type="button" onclick="addCurrentPlayToCart()"
-            class="tap w-full py-3 rounded-[14px] bg-[#FAF6E6] border-2 border-[#E6D35C] text-[#2A0845] font-extrabold text-xs cursor-pointer tabular-nums">
-            ➕ Agregar ${st.label} al Ticket (${st.totalPlays} jug. · Bs ${fmtBs(st.totalBs)}) — para combinar A, B, C
+            class="tap w-full py-3.5 rounded-[14px] bg-[#E6D35C] text-[#2A0845] font-extrabold text-sm shadow-md border-2 border-[#D4B82A] cursor-pointer tabular-nums flex items-center justify-center gap-2">
+            <span>🎯 APOSTAR</span>
+            <span class="px-2 py-0.5 rounded-full bg-[#2A0845] text-[#E6D35C] text-[11px]">+ ${st.label} · Bs ${fmtBs(st.totalBs)}</span>
           </button>
 
-          ${state.betCart.length > 0 ? `
-            <div class="siete-card p-3.5 space-y-2 border-2 border-[#8E24AA]/40">
-              <div class="flex items-center justify-between">
-                <div class="text-xs font-extrabold text-[#4A148C]">🎟️ Jugadas en este Ticket (${state.betCart.length})</div>
-                <button type="button" onclick="clearBetCart()" class="text-[11px] font-bold text-red-600 underline cursor-pointer">Vaciar</button>
+          <!-- Lista en vivo siempre visible de apuestas agregadas una a una -->
+          <div id="bet-cart-box" class="siete-card p-3.5 space-y-2.5 border-2 ${state.betCart.length > 0 ? 'border-[#8E24AA]' : 'border-[#EFEBF5]'}">
+            <div class="flex items-center justify-between gap-2">
+              <div class="text-xs font-extrabold text-[#2A0845] flex items-center gap-1.5">
+                <span>📋 Apuestas Agregadas</span>
+                <span class="px-2 py-0.5 rounded-full bg-[#4A148C] text-[#E6D35C] text-[10px] tabular-nums">${state.betCart.length}</span>
               </div>
-              <div class="divide-y divide-[#EFEBF5] max-h-40 overflow-y-auto text-xs">
-                ${state.betCart.map((p, idx) => `
-                  <div class="py-1.5 flex items-center justify-between gap-2 tabular-nums">
-                    <span class="min-w-0 truncate"><strong class="font-mono text-[#2A0845]">${p.number}</strong> · <span class="text-[#6E6A7C]">${p.game}</span></span>
-                    <div class="flex items-center gap-2 shrink-0">
-                      <span class="font-extrabold text-[#4A148C]">Bs ${fmtBs(p.amountBs)}</span>
-                      <button type="button" onclick="removeCartPlay(${idx})" class="w-5 h-5 rounded-full bg-red-50 text-red-600 font-bold text-[10px] cursor-pointer">✕</button>
-                    </div>
-                  </div>
-                `).join('')}
-              </div>
-              <div class="pt-2 border-t border-[#EFEBF5] flex justify-between text-xs font-extrabold text-[#2A0845] tabular-nums">
-                <span>Total exacto del Ticket (${state.betCart.length} jugadas)</span>
-                <span class="text-[#8E24AA]">Bs ${fmtBs(getCartTotalBs())}</span>
-              </div>
+              ${state.betCart.length > 0 ? `
+                <button type="button" onclick="clearBetCart()" class="text-[11px] font-bold text-red-600 underline cursor-pointer">Limpiar todo</button>
+              ` : ''}
             </div>
-          ` : ''}
+
+            ${state.betCart.length === 0 ? `
+              <div class="rounded-[12px] border border-dashed border-[#D8CFE8] bg-[#FAF8FE] px-3 py-3 text-center text-[11px] text-[#6E6A7C]">
+                Escoge tu juego (<strong>Triple A/B/C</strong>, <strong>Terminal A/B/C</strong>, etc.), coloca el número y toca <strong class="text-[#4A148C]">🎯 APOSTAR</strong> para ver cada jugada aquí una a una.
+              </div>
+            ` : `
+              <div class="rounded-[12px] border border-[#EFEBF5] overflow-hidden">
+                <div class="grid grid-cols-12 bg-[#FAF8FE] px-2.5 py-1.5 text-[10px] font-extrabold text-[#6E6A7C] uppercase border-b border-[#EFEBF5]">
+                  <span class="col-span-1">#</span>
+                  <span class="col-span-3">Número</span>
+                  <span class="col-span-4">Juego / Hora</span>
+                  <span class="col-span-3 text-right">Monto</span>
+                  <span class="col-span-1"></span>
+                </div>
+                <div class="divide-y divide-[#EFEBF5] max-h-52 overflow-y-auto text-xs">
+                  ${state.betCart.map((p, idx) => `
+                    <div class="grid grid-cols-12 items-center px-2.5 py-2 tabular-nums ${idx === state.betCart.length - 1 ? 'bg-[#FAF6E6]/60' : 'bg-white'}">
+                      <span class="col-span-1 text-[10px] font-bold text-[#6E6A7C]">${idx + 1}</span>
+                      <span class="col-span-3 font-mono font-extrabold text-[#2A0845] text-sm">${p.number}</span>
+                      <div class="col-span-4 min-w-0 leading-tight pr-1">
+                        <div class="text-[11px] font-bold text-[#4A148C] truncate">${p.game}</div>
+                        ${p.drawHour ? `<div class="text-[9px] text-[#6E6A7C]">${p.drawHour}</div>` : ''}
+                      </div>
+                      <span class="col-span-3 text-right font-extrabold text-[#1A1625]">Bs ${fmtBs(p.amountBs)}</span>
+                      <div class="col-span-1 text-right">
+                        <button type="button" onclick="removeCartPlay(${idx})" class="w-5 h-5 rounded-full bg-red-50 text-red-600 font-bold text-[10px] cursor-pointer" title="Quitar">✕</button>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+                <div class="px-3 py-2.5 bg-[#2A0845] text-white flex items-center justify-between text-xs font-extrabold tabular-nums">
+                  <span>TOTAL EXACTO (${state.betCart.length} ${state.betCart.length === 1 ? 'apuesta' : 'apuestas'})</span>
+                  <span class="text-[#E6D35C] text-sm">Bs ${fmtBs(getCartTotalBs())} · $${bsToUsd(getCartTotalBs()).toFixed(2)}</span>
+                </div>
+              </div>
+            `}
+          </div>
 
           <div class="siete-card p-3.5 space-y-2">
             <div class="text-xs font-bold text-[#6E6A7C] uppercase">Método de Pago (Lotería)</div>
@@ -2906,10 +2938,11 @@
           <button onclick="buyArrejuntao()" class="tap w-full py-4 rounded-[14px] bg-[#8E24AA] text-white font-bold text-sm shadow-lg cursor-pointer tabular-nums">
             ${(() => {
               const payBs = state.betCart.length > 0 ? getCartTotalBs() : st.totalBs;
-              const qtyLabel = state.betCart.length > 0 ? ` (${state.betCart.length} jug.)` : '';
+              const qty = state.betCart.length > 0 ? state.betCart.length : st.totalPlays;
+              const qtyLabel = ` (${qty} ${qty === 1 ? 'apuesta' : 'apuestas'})`;
               return state.arrejuntaoPayMethod === 'TRANSFERENCIA'
-                ? `Ver Cuenta y Subir Transferencia${qtyLabel} · Bs ${fmtBs(payBs)}`
-                : `Ver Datos y Subir Pago Móvil${qtyLabel} · Bs ${fmtBs(payBs)}`;
+                ? `Pagar por Transferencia${qtyLabel} · Bs ${fmtBs(payBs)}`
+                : `Pagar por Pago Móvil${qtyLabel} · Bs ${fmtBs(payBs)}`;
             })()}
           </button>
         `;
