@@ -235,7 +235,12 @@
         if (!inDateRange(o.createdAt)) return false;
         if (state.productFilter === 'EL ARREJUNTAO' && o.category !== 'EL ARREJUNTAO') return false;
         if (state.productFilter === 'RECARGAS' && o.category === 'EL ARREJUNTAO') return false;
-        if (state.monitorTypeFilter !== 'ALL' && !(o.modeLabel || '').toLowerCase().includes(state.monitorTypeFilter.toLowerCase())) return false;
+        if (state.monitorTypeFilter !== 'ALL') {
+          const tf = state.monitorTypeFilter.toLowerCase();
+          const inMode = (o.modeLabel || '').toLowerCase().includes(tf);
+          const inPlays = Array.isArray(o.plays) && o.plays.some(p => (p.game || '').toLowerCase().includes(tf));
+          if (!inMode && !inPlays) return false;
+        }
         if (state.monitorDrawFilter !== 'ALL' && o.drawHour !== state.monitorDrawFilter) return false;
         if (q) {
           const hay = `${o.id} ${o.customerName} ${o.customerPhone} ${o.ref} ${o.detail} ${o.title}`.toLowerCase();
@@ -918,11 +923,15 @@
             <div class="no-print flex flex-wrap items-center gap-2">
               <select onchange="state.monitorTypeFilter=this.value; render();" class="pill-input">
                 <option value="ALL" ${state.monitorTypeFilter==='ALL'?'selected':''}>Todos los tipos</option>
-                <option value="Animalito" ${state.monitorTypeFilter==='Animalito'?'selected':''}>Animalito</option>
-                <option value="Triple" ${state.monitorTypeFilter==='Triple'?'selected':''}>Triple (A / B / C)</option>
-                <option value="Terminal" ${state.monitorTypeFilter==='Terminal'?'selected':''}>Terminal (A / B / C)</option>
+                <option value="Triple A" ${state.monitorTypeFilter==='Triple A'?'selected':''}>Triple A</option>
+                <option value="Triple B" ${state.monitorTypeFilter==='Triple B'?'selected':''}>Triple B</option>
+                <option value="Triple C" ${state.monitorTypeFilter==='Triple C'?'selected':''}>Triple C</option>
+                <option value="Terminal A" ${state.monitorTypeFilter==='Terminal A'?'selected':''}>Terminal A</option>
+                <option value="Terminal B" ${state.monitorTypeFilter==='Terminal B'?'selected':''}>Terminal B</option>
+                <option value="Terminal C" ${state.monitorTypeFilter==='Terminal C'?'selected':''}>Terminal C</option>
                 <option value="Triple + Signo" ${state.monitorTypeFilter==='Triple + Signo'?'selected':''}>Triple + Signo</option>
                 <option value="Terminal + Signo" ${state.monitorTypeFilter==='Terminal + Signo'?'selected':''}>Terminal + Signo</option>
+                <option value="Animalito" ${state.monitorTypeFilter==='Animalito'?'selected':''}>Animalito</option>
                 <option value="Arrimao" ${state.monitorTypeFilter==='Arrimao'?'selected':''}>El Arrimao</option>
                 <option value="Pegadito" ${state.monitorTypeFilter==='Pegadito'?'selected':''}>El Pegadito</option>
               </select>

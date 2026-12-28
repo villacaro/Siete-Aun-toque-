@@ -498,8 +498,12 @@
     ];
 
     const ARREJUNTAO_PRIZES = [
-      { mode: 'TRIPLE',         title: 'Triple A · B · C',       rate: '600 x 1',    mult: 600,   digits: '3 cifras · A/B/C',     featured: false },
-      { mode: 'TERMINAL',       title: 'Terminal A · B · C',     rate: '60 x 1',     mult: 60,    digits: '2 cifras · A/B/C',     featured: false },
+      { mode: 'TRIPLE_A',       title: 'Triple A',               rate: '600 x 1',    mult: 600,   digits: '3 cifras · A',         featured: false },
+      { mode: 'TRIPLE_B',       title: 'Triple B',               rate: '600 x 1',    mult: 600,   digits: '3 cifras · B',         featured: false },
+      { mode: 'TRIPLE_C',       title: 'Triple C',               rate: '600 x 1',    mult: 600,   digits: '3 cifras · C',         featured: false },
+      { mode: 'TERMINAL_A',     title: 'Terminal A',             rate: '60 x 1',     mult: 60,    digits: '2 cifras · A',         featured: false },
+      { mode: 'TERMINAL_B',     title: 'Terminal B',             rate: '60 x 1',     mult: 60,    digits: '2 cifras · B',         featured: false },
+      { mode: 'TERMINAL_C',     title: 'Terminal C',             rate: '60 x 1',     mult: 60,    digits: '2 cifras · C',         featured: false },
       { mode: 'TRIPLE_SIGNO',   title: 'Triple + Signo',         rate: '6.000 x 1',  mult: 6000,  digits: '3 cifras + signo',     featured: true },
       { mode: 'TERMINAL_SIGNO', title: 'Terminal + Signo',       rate: '600 x 1',    mult: 600,   digits: '2 cifras + signo',     featured: false },
       { mode: 'ANIMALITOS',     title: 'Animalito',              rate: '40 x 1',     mult: 40,    digits: '77 animalitos',        featured: true },
@@ -569,20 +573,26 @@
         balanceBs: 14025.40
       },
 
-      // Entretenimiento EL ARREJUNTAO
+      // Entretenimiento EL ARREJUNTAO (modalidades separadas A, B, C + carrito de jugadas)
       arrejuntaoSubTab: 'PLAY',
-      arrejuntaoMode: 'TRIPLE', // TRIPLE | TERMINAL | TRIPLE_SIGNO | TERMINAL_SIGNO | ANIMALITOS | ARRIMAO | PEGADITO
-      arrejuntaoPositions: ['A'], // Combinaciones libres de A, B, C (para Triple y Terminal)
+      arrejuntaoMode: 'TRIPLE_A', // TRIPLE_A | TRIPLE_B | TRIPLE_C | TERMINAL_A | TERMINAL_B | TERMINAL_C | TRIPLE_SIGNO | TERMINAL_SIGNO | ANIMALITOS | ARRIMAO | PEGADITO
       arrejuntaoPlayType: 'DIRECTA', // DIRECTA | PERMUTA | SERIE | CORRIDA
       corridaEnd: '749',
       arrejuntaoQuery: '',
       arrejuntaoPayMethod: 'PAGO_MOVIL',
       selectedAnimals: ['05'],
-      tripleNumber: '742',
-      terminalNumber: '42',
+      tripleANumber: '742',
+      tripleBNumber: '318',
+      tripleCNumber: '905',
+      terminalANumber: '42',
+      terminalBNumber: '18',
+      terminalCNumber: '05',
+      tripleSignoNumber: '742',
+      terminalSignoNumber: '42',
       tripleSignoAbbrev: 'LIB',
       arrimaoNumber: '0441',
       pegaditoNumber: '11021',
+      betCart: [],
       drawHour: '01:00 PM',
       betAmountBs: 100,
       officialResultsDate: localIsoDate(0),
@@ -1079,6 +1089,9 @@
       const playsBreakdown = buildPlaysArray();
       const exactTotalBs = Number((playsBreakdown.reduce((acc, p) => acc + Math.round((Number(p.amountBs) || 0) * 100), 0) / 100).toFixed(2));
       flow.amountBs = exactTotalBs;
+      const customModeLabel = flow.payload?.modeLabel || (isLot ? st.label : `Recarga ${state.rechargeProvider}`);
+      const customSummary = flow.payload?.playSummary || (isLot ? st.summary : `Telf/Cta ${state.rechargeAccount}`);
+      const customPrizeBs = typeof flow.payload?.prizeBs === 'number' ? flow.payload.prizeBs : (isLot ? st.prizeBs : 0);
 
       try {
         const res = await fetch('/api/v1/orders', {
@@ -1087,16 +1100,16 @@
           body: JSON.stringify({
             id: genId,
             category: isLot ? 'EL ARREJUNTAO' : state.rechargeProvider,
-            modeLabel: isLot ? st.label : `Recarga ${state.rechargeProvider}`,
+            modeLabel: customModeLabel,
             drawHour: isLot ? state.drawHour : '',
             title: isLot ? `EL ARREJUNTAO (${state.drawHour})` : `Recarga ${state.rechargeProvider}`,
-            playSummary: isLot ? st.summary : `Telf/Cta ${state.rechargeAccount}`,
-            detail: isLot ? st.summary : `Telf/Cta ${state.rechargeAccount}`,
+            playSummary: customSummary,
+            detail: customSummary,
             plays: playsBreakdown,
             totalPlays: playsBreakdown.length,
-            unitBs: isLot ? st.unitBs : flow.amountBs,
+            unitBs: isLot ? (flow.payload?.unitBs || st.unitBs) : flow.amountBs,
             amountBs: flow.amountBs,
-            prizeBs: isLot ? st.prizeBs : 0,
+            prizeBs: customPrizeBs,
             method: lbl,
             ref: cleanRef,
             senderBank: flow.senderBank,
@@ -1122,7 +1135,13 @@
         }
 
         if (isLot) {
-          finalizeArrejuntaoRecord(flow.amountBs, `${lbl} (${flow.senderBank.split('·')[1]?.trim() || flow.senderBank})`, cleanRef, flow.screenshotDataUrl, genId, true);
+          finalizeArrejuntaoRecord(flow.amountBs, `${lbl} (${flow.senderBank.split('·')[1]?.trim() || flow.senderBank})`, cleanRef, flow.screenshotDataUrl, genId, true, {
+            plays: playsBreakdown,
+            modeLabel: customModeLabel,
+            playSummary: customSummary,
+            prizeBs: customPrizeBs,
+            unitBs: flow.payload?.unitBs || st.unitBs
+          });
         } else {
           finalizeTelecomRecord(flow.amountBs, `${lbl} (${flow.senderBank.split('·')[1]?.trim() || flow.senderBank})`, cleanRef, flow.screenshotDataUrl, genId, true);
         }
@@ -1206,46 +1225,48 @@
       }
     }
 
-    function toggleArrejuntaoPos(pos) {
-      const idx = state.arrejuntaoPositions.indexOf(pos);
-      if (idx >= 0) {
-        if (state.arrejuntaoPositions.length === 1) return showToast('Debes dejar al menos una posición (A, B o C)');
-        state.arrejuntaoPositions.splice(idx, 1);
-      } else {
-        state.arrejuntaoPositions.push(pos);
-        const order = { A: 0, B: 1, C: 2 };
-        state.arrejuntaoPositions.sort((a, b) => order[a] - order[b]);
-      }
-      render();
-    }
-
-    function setAllPositionsABC() {
-      state.arrejuntaoPositions = ['A', 'B', 'C'];
-      render();
-    }
-
-    function getUniquePermutations(str, maxCount = 30) {
-      const chars = str.split('');
-      const res = new Set();
-      function perm(arr, prefix) {
-        if (res.size >= maxCount) return;
-        if (arr.length === 0) { res.add(prefix); return; }
-        for (let i = 0; i < arr.length; i++) {
-          perm(arr.slice(0, i).concat(arr.slice(i + 1)), prefix + arr[i]);
-        }
-      }
-      perm(chars, '');
-      return Array.from(res);
-    }
-
     function getNumericPlayConfig(mode) {
-      if (mode === 'TRIPLE')         return { field: 'tripleNumber',   len: 3, mult: 600,   rateText: '600 x 1',    baseName: 'Triple',          hasPos: true,  hasSign: false };
-      if (mode === 'TERMINAL')       return { field: 'terminalNumber', len: 2, mult: 60,    rateText: '60 x 1',     baseName: 'Terminal',        hasPos: true,  hasSign: false };
-      if (mode === 'TRIPLE_SIGNO')   return { field: 'tripleNumber',   len: 3, mult: 6000,  rateText: '6.000 x 1',  baseName: 'Triple + Signo',  hasPos: false, hasSign: true };
-      if (mode === 'TERMINAL_SIGNO') return { field: 'terminalNumber', len: 2, mult: 600,   rateText: '600 x 1',    baseName: 'Terminal + Signo',hasPos: false, hasSign: true };
-      if (mode === 'ARRIMAO')        return { field: 'arrimaoNumber',  len: 4, mult: 6000,  rateText: '6.000 x 1',  baseName: 'El Arrimao',      hasPos: false, hasSign: false };
-      if (mode === 'PEGADITO')       return { field: 'pegaditoNumber', len: 5, mult: 60000, rateText: '60.000 x 1', baseName: 'El Pegadito',     hasPos: false, hasSign: false };
+      if (mode === 'TRIPLE_A')       return { field: 'tripleANumber',       len: 3, mult: 600,   rateText: '600 x 1',    baseName: 'Triple A',        hasSign: false };
+      if (mode === 'TRIPLE_B')       return { field: 'tripleBNumber',       len: 3, mult: 600,   rateText: '600 x 1',    baseName: 'Triple B',        hasSign: false };
+      if (mode === 'TRIPLE_C')       return { field: 'tripleCNumber',       len: 3, mult: 600,   rateText: '600 x 1',    baseName: 'Triple C',        hasSign: false };
+      if (mode === 'TERMINAL_A')     return { field: 'terminalANumber',     len: 2, mult: 60,    rateText: '60 x 1',     baseName: 'Terminal A',      hasSign: false };
+      if (mode === 'TERMINAL_B')     return { field: 'terminalBNumber',     len: 2, mult: 60,    rateText: '60 x 1',     baseName: 'Terminal B',      hasSign: false };
+      if (mode === 'TERMINAL_C')     return { field: 'terminalCNumber',     len: 2, mult: 60,    rateText: '60 x 1',     baseName: 'Terminal C',      hasSign: false };
+      if (mode === 'TRIPLE_SIGNO')   return { field: 'tripleSignoNumber',   len: 3, mult: 6000,  rateText: '6.000 x 1',  baseName: 'Triple + Signo',  hasSign: true };
+      if (mode === 'TERMINAL_SIGNO') return { field: 'terminalSignoNumber', len: 2, mult: 600,   rateText: '600 x 1',    baseName: 'Terminal + Signo',hasSign: true };
+      if (mode === 'ARRIMAO')        return { field: 'arrimaoNumber',       len: 4, mult: 6000,  rateText: '6.000 x 1',  baseName: 'El Arrimao',      hasSign: false };
+      if (mode === 'PEGADITO')       return { field: 'pegaditoNumber',      len: 5, mult: 60000, rateText: '60.000 x 1', baseName: 'El Pegadito',     hasSign: false };
       return null;
+    }
+
+    function addCurrentPlayToCart() {
+      const st = getArrejuntaoStats();
+      if (st.unitBs <= 0 || !st.plays.length) return showToast('Coloca un número válido y un monto en Bs.');
+      st.plays.forEach(p => {
+        state.betCart.push({
+          number: p.number,
+          game: p.game,
+          amountBs: p.amountBs,
+          prizeBs: st.prizeBs
+        });
+      });
+      showToast(`✓ Agregado al Ticket: ${st.label} (${st.plays.length} jug. · Bs ${fmtBs(st.totalBs)})`);
+      render();
+    }
+
+    function removeCartPlay(idx) {
+      state.betCart.splice(idx, 1);
+      render();
+    }
+
+    function clearBetCart() {
+      state.betCart = [];
+      render();
+    }
+
+    function getCartTotalBs() {
+      const cents = state.betCart.reduce((acc, p) => acc + Math.round((Number(p.amountBs) || 0) * 100), 0);
+      return Number((cents / 100).toFixed(2));
     }
 
     function setPlayType(pt) {
@@ -1316,6 +1337,20 @@
       render();
     }
 
+    function getUniquePermutations(str, maxCount = 30) {
+      const chars = str.split('');
+      const res = new Set();
+      function perm(arr, prefix) {
+        if (res.size >= maxCount) return;
+        if (arr.length === 0) { res.add(prefix); return; }
+        for (let i = 0; i < arr.length; i++) {
+          perm(arr.slice(0, i).concat(arr.slice(i + 1)), prefix + arr[i]);
+        }
+      }
+      perm(chars, '');
+      return Array.from(res);
+    }
+
     function getArrejuntaoStats() {
       const unitCents = Math.round((Number(state.betAmountBs) || 0) * 100);
       const unitBs = Number((unitCents / 100).toFixed(2));
@@ -1325,34 +1360,21 @@
         const pt = state.arrejuntaoPlayType || 'DIRECTA';
         const ptLabels = { DIRECTA: 'Directa', PERMUTA: 'Permuta', SERIE: 'Serie', CORRIDA: 'Corrida' };
         const nums = expandNumbersForPlay(state[cfg.field], cfg.len, pt, state.corridaEnd);
-        const positions = cfg.hasPos ? (state.arrejuntaoPositions.length ? state.arrejuntaoPositions : ['A']) : [];
         const z = cfg.hasSign ? (ZODIAC_MAP[state.tripleSignoAbbrev] || { name: state.tripleSignoAbbrev }) : null;
-        const plays = [];
-        if (cfg.hasPos) {
-          positions.forEach(pos => {
-            nums.forEach(num => {
-              plays.push({ number: num, game: `${cfg.baseName} ${pos}`, amountBs: unitBs });
-            });
-          });
-        } else {
-          nums.forEach(num => {
-            plays.push({ number: num, game: z ? `${cfg.baseName} (${z.name})` : cfg.baseName, amountBs: unitBs });
-          });
-        }
+        const ptTxt = pt !== 'DIRECTA' ? ` (${ptLabels[pt]})` : '';
+        const gameTitle = z ? `${cfg.baseName} (${z.name})${ptTxt}` : `${cfg.baseName}${ptTxt}`;
+        const plays = nums.map(num => ({ number: num, game: gameTitle, amountBs: unitBs }));
         const totalPlays = plays.length;
         const totalBs = Number(((unitCents * totalPlays) / 100).toFixed(2));
-        const posTxt = cfg.hasPos ? ` ${positions.join('·')}` : '';
-        const ptTxt = pt !== 'DIRECTA' ? ` (${ptLabels[pt]})` : '';
         const numsPreview = nums.length <= 6
           ? nums.join(', ')
           : `${nums[0]}..${nums[nums.length - 1]} (${nums.length} núm.)`;
-        const summary = `${cfg.baseName}${posTxt}${ptTxt}: ${numsPreview}${z ? ' · ' + z.name : ''}`;
+        const summary = `${cfg.baseName}${ptTxt}: ${numsPreview}${z ? ' · ' + z.name : ''}`;
         return {
           mult: cfg.mult,
           rateText: cfg.rateText,
-          label: `${cfg.baseName}${posTxt}${ptTxt}`,
+          label: `${cfg.baseName}${ptTxt}`,
           playType: ptLabels[pt],
-          positions,
           numbers: nums,
           plays,
           totalPlays,
@@ -1377,7 +1399,6 @@
         rateText: '40 x 1',
         label: `Animalito (${count})`,
         playType: 'Directa',
-        positions: [],
         numbers: [...state.selectedAnimals],
         plays,
         totalPlays: count,
@@ -1388,55 +1409,80 @@
       };
     }
 
-    function finalizeArrejuntaoRecord(bs, methodLabel, ref, screenshotDataUrl = null, presetId = null, alreadyPosted = false) {
+    function finalizeArrejuntaoRecord(bs, methodLabel, ref, screenshotDataUrl = null, presetId = null, alreadyPosted = false, overrideMeta = null) {
       const st = getArrejuntaoStats();
       const nowTime = new Date().toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' });
-      const exactTotalBs = Number((st.plays.reduce((acc, p) => acc + Math.round((Number(p.amountBs) || 0) * 100), 0) / 100).toFixed(2)) || bs;
+      const finalPlays = Array.isArray(overrideMeta?.plays) && overrideMeta.plays.length ? overrideMeta.plays : st.plays;
+      const exactTotalBs = Number((finalPlays.reduce((acc, p) => acc + Math.round((Number(p.amountBs) || 0) * 100), 0) / 100).toFixed(2)) || bs;
+      const finalSummary = overrideMeta?.playSummary || st.summary;
+      const finalModeLabel = overrideMeta?.modeLabel || st.label;
+      const finalPrizeBs = typeof overrideMeta?.prizeBs === 'number' ? overrideMeta.prizeBs : st.prizeBs;
       const t = {
         id: presetId || `ARJ-${Math.floor(100000 + Math.random() * 899999)}`,
         type: 'LOTTERY',
         time: `Hoy ${nowTime}`,
         drawHour: state.drawHour,
-        modeLabel: st.label,
+        modeLabel: finalModeLabel,
         playType: st.playType,
-        totalPlays: st.totalPlays,
-        unitBs: st.unitBs,
+        totalPlays: finalPlays.length,
+        unitBs: overrideMeta?.unitBs || st.unitBs,
         rateText: st.rateText,
-        playSummary: st.summary,
-        plays: st.plays,
-        numbersList: st.numbers || [],
-        animals: state.arrejuntaoMode === 'ANIMALITOS' ? [...state.selectedAnimals] : [],
+        playSummary: finalSummary,
+        plays: finalPlays,
+        numbersList: finalPlays.map(p => p.number),
+        animals: state.arrejuntaoMode === 'ANIMALITOS' && !state.betCart.length ? [...state.selectedAnimals] : [],
         title: `EL ARREJUNTAO (${state.drawHour})`,
-        detail: `${st.summary} · ${st.totalPlays} jug. · ${methodLabel}${ref ? ' #' + ref : ''}`,
+        detail: `${finalSummary} · ${finalPlays.length} jug. · ${methodLabel}${ref ? ' #' + ref : ''}`,
         method: methodLabel,
         ref: ref || '',
         amountBs: exactTotalBs,
-        prizeBs: st.prizeBs,
+        prizeBs: finalPrizeBs,
         screenshotDataUrl
       };
       state.lotteryTickets.unshift(t);
+      state.betCart = [];
       persistTicketsLocal();
       if (!alreadyPosted) {
         syncTxToServer({ ...t, category: 'EL ARREJUNTAO', method: methodLabel });
       }
-      showToast(`🎟️ Ticket ${t.id} enviado a verificación (${st.totalPlays} jug. · Bs ${fmtBs(exactTotalBs)})`);
+      showToast(`🎟️ Ticket ${t.id} enviado a verificación (${finalPlays.length} jug. · Bs ${fmtBs(exactTotalBs)})`);
       state.tab = 'ARREJUNTAO';
       state.arrejuntaoSubTab = 'TICKETS';
       state.activeTicket = t;
     }
 
     function buyArrejuntao() {
+      const m = state.arrejuntaoPayMethod === 'TRANSFERENCIA' ? 'TRANSFERENCIA' : 'PAGO_MOVIL';
+      if (state.betCart.length > 0) {
+        const cartPlays = state.betCart.map(p => ({ number: p.number, game: p.game, amountBs: p.amountBs }));
+        const totalBs = getCartTotalBs();
+        const maxPrize = Math.max(...state.betCart.map(p => Number(p.prizeBs || 0)), 0);
+        const gamesUniq = Array.from(new Set(cartPlays.map(p => p.game)));
+        const modeLabel = gamesUniq.length === 1 ? gamesUniq[0] : `Combinado (${gamesUniq.slice(0, 2).join(' + ')}${gamesUniq.length > 2 ? '…' : ''})`;
+        const summary = cartPlays.slice(0, 4).map(p => `${p.game}: ${p.number}`).join(' · ') + (cartPlays.length > 4 ? ` (+${cartPlays.length - 4})` : '');
+        return openPagoMovilValidation('ARREJUNTAO', `Boleto EL ARREJUNTAO (${state.drawHour}) · ${cartPlays.length} jugadas`, totalBs, {
+          payChannel: m,
+          plays: cartPlays,
+          unitBs: cartPlays[0]?.amountBs || totalBs,
+          totalPlays: cartPlays.length,
+          modeLabel,
+          playSummary: summary,
+          prizeBs: maxPrize
+        });
+      }
       const st = getArrejuntaoStats();
       if (st.unitBs <= 0 || st.totalBs <= 0) return showToast('Coloca un monto por jugada en Bs.');
       if (state.arrejuntaoMode === 'ANIMALITOS' && state.selectedAnimals.length === 0) {
         return showToast('Selecciona al menos un animalito.');
       }
-      const m = state.arrejuntaoPayMethod === 'TRANSFERENCIA' ? 'TRANSFERENCIA' : 'PAGO_MOVIL';
       return openPagoMovilValidation('ARREJUNTAO', `Boleto EL ARREJUNTAO (${state.drawHour}) · ${st.label} (${st.totalPlays} jug. × Bs ${fmtBs(st.unitBs)})`, st.totalBs, {
         payChannel: m,
         plays: st.plays,
         unitBs: st.unitBs,
-        totalPlays: st.totalPlays
+        totalPlays: st.totalPlays,
+        modeLabel: st.label,
+        playSummary: st.summary,
+        prizeBs: st.prizeBs
       });
     }
 
@@ -2679,12 +2725,12 @@
             </button>
           ` : ''}
 
-          <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+          <div class="grid grid-cols-3 gap-1.5">
             ${ARREJUNTAO_PRIZES.map(p => {
               const act = state.arrejuntaoMode === p.mode;
               return `
                 <button onclick="state.arrejuntaoMode='${p.mode}'; if(state.arrejuntaoPlayType==='CORRIDA'){setPlayType('CORRIDA');}else{render();}"
-                  class="tap rounded-[12px] px-2.5 py-2 text-left cursor-pointer border transition-all ${act ? 'bg-[#4A148C] text-white border-[#4A148C] shadow' : 'bg-white text-[#1A1625] border-[#EFEBF5]'}">
+                  class="tap rounded-[12px] px-2 py-2 text-left cursor-pointer border transition-all ${act ? 'bg-[#4A148C] text-white border-[#4A148C] shadow' : 'bg-white text-[#1A1625] border-[#EFEBF5]'}">
                   <div class="text-[11px] font-bold truncate">${p.title.replace(' (4 cifras)','').replace(' (5 cifras)','')}</div>
                   <div class="text-[11px] font-extrabold tabular-nums mt-0.5 ${act ? 'text-[#E6D35C]' : 'text-[#8E24AA]'}">${p.rate}</div>
                 </button>
@@ -2724,27 +2770,6 @@
                     ${isPeg ? '🏆 Premio Mayor · ' : ''}${cfg.baseName} (${cfg.len} cifras) · Paga ${cfg.rateText}
                   </div>
                 </div>
-
-                ${cfg.hasPos ? `
-                  <!-- Selector de Posiciones A, B, C (puedes elegir una o combinarlas) -->
-                  <div class="space-y-1.5">
-                    <div class="flex items-center justify-between text-[10px] font-bold uppercase text-[#6E6A7C]">
-                      <span>Elige Posición (A, B o C)</span>
-                      <button type="button" onclick="setAllPositionsABC()" class="text-[#8E24AA] underline cursor-pointer">Marcar A+B+C</button>
-                    </div>
-                    <div class="grid grid-cols-3 gap-2">
-                      ${['A','B','C'].map(pos => {
-                        const on = state.arrejuntaoPositions.includes(pos);
-                        return `
-                          <button type="button" onclick="toggleArrejuntaoPos('${pos}')"
-                            class="tap py-2.5 rounded-[12px] text-xs font-extrabold border-2 cursor-pointer transition-all ${on ? 'bg-[#4A148C] text-[#E6D35C] border-[#4A148C] shadow' : 'bg-[#F7F6F9] text-[#6E6A7C] border-[#EFEBF5]'}">
-                            ${on ? '✓ ' : ''}${cfg.baseName} ${pos}
-                          </button>
-                        `;
-                      }).join('')}
-                    </div>
-                  </div>
-                ` : ''}
 
                 <!-- Selector Directa / Permuta / Serie / Corrida -->
                 <div class="space-y-1.5">
@@ -2791,10 +2816,10 @@
                 ` : ''}
 
                 <!-- Vista previa de combinaciones generadas (Permuta / Serie / Corrida) -->
-                ${(nums.length > 1 || st.totalPlays > 1) ? `
+                ${nums.length > 1 ? `
                   <div class="rounded-[14px] p-2.5 space-y-1.5 ${isPeg ? 'bg-white/10 border border-white/15' : 'bg-[#F7F6F9] border border-[#EFEBF5]'}">
                     <div class="flex items-center justify-between text-[10px] font-extrabold ${isPeg ? 'text-[#E6D35C]' : 'text-[#4A148C]'}">
-                      <span>Combinaciones (${nums.length} núm.${cfg.hasPos ? ' × ' + st.positions.length + ' pos.' : ''} = ${st.totalPlays} jugadas)</span>
+                      <span>Combinaciones (${nums.length} jugadas en ${cfg.baseName})</span>
                     </div>
                     <div class="flex flex-wrap gap-1 max-h-24 overflow-y-auto">
                       ${nums.slice(0, 30).map(n => `
@@ -2839,6 +2864,35 @@
             </div>
           </div>
 
+          <button type="button" onclick="addCurrentPlayToCart()"
+            class="tap w-full py-3 rounded-[14px] bg-[#FAF6E6] border-2 border-[#E6D35C] text-[#2A0845] font-extrabold text-xs cursor-pointer tabular-nums">
+            ➕ Agregar ${st.label} al Ticket (${st.totalPlays} jug. · Bs ${fmtBs(st.totalBs)}) — para combinar A, B, C
+          </button>
+
+          ${state.betCart.length > 0 ? `
+            <div class="siete-card p-3.5 space-y-2 border-2 border-[#8E24AA]/40">
+              <div class="flex items-center justify-between">
+                <div class="text-xs font-extrabold text-[#4A148C]">🎟️ Jugadas en este Ticket (${state.betCart.length})</div>
+                <button type="button" onclick="clearBetCart()" class="text-[11px] font-bold text-red-600 underline cursor-pointer">Vaciar</button>
+              </div>
+              <div class="divide-y divide-[#EFEBF5] max-h-40 overflow-y-auto text-xs">
+                ${state.betCart.map((p, idx) => `
+                  <div class="py-1.5 flex items-center justify-between gap-2 tabular-nums">
+                    <span class="min-w-0 truncate"><strong class="font-mono text-[#2A0845]">${p.number}</strong> · <span class="text-[#6E6A7C]">${p.game}</span></span>
+                    <div class="flex items-center gap-2 shrink-0">
+                      <span class="font-extrabold text-[#4A148C]">Bs ${fmtBs(p.amountBs)}</span>
+                      <button type="button" onclick="removeCartPlay(${idx})" class="w-5 h-5 rounded-full bg-red-50 text-red-600 font-bold text-[10px] cursor-pointer">✕</button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+              <div class="pt-2 border-t border-[#EFEBF5] flex justify-between text-xs font-extrabold text-[#2A0845] tabular-nums">
+                <span>Total exacto del Ticket (${state.betCart.length} jugadas)</span>
+                <span class="text-[#8E24AA]">Bs ${fmtBs(getCartTotalBs())}</span>
+              </div>
+            </div>
+          ` : ''}
+
           <div class="siete-card p-3.5 space-y-2">
             <div class="text-xs font-bold text-[#6E6A7C] uppercase">Método de Pago (Lotería)</div>
             <div class="grid grid-cols-2 gap-2">
@@ -2850,9 +2904,13 @@
           </div>
 
           <button onclick="buyArrejuntao()" class="tap w-full py-4 rounded-[14px] bg-[#8E24AA] text-white font-bold text-sm shadow-lg cursor-pointer tabular-nums">
-            ${state.arrejuntaoPayMethod === 'TRANSFERENCIA'
-              ? `Ver Cuenta y Subir Transferencia · Bs ${fmtBs(st.totalBs)}`
-              : `Ver Datos y Subir Pago Móvil · Bs ${fmtBs(st.totalBs)}`}
+            ${(() => {
+              const payBs = state.betCart.length > 0 ? getCartTotalBs() : st.totalBs;
+              const qtyLabel = state.betCart.length > 0 ? ` (${state.betCart.length} jug.)` : '';
+              return state.arrejuntaoPayMethod === 'TRANSFERENCIA'
+                ? `Ver Cuenta y Subir Transferencia${qtyLabel} · Bs ${fmtBs(payBs)}`
+                : `Ver Datos y Subir Pago Móvil${qtyLabel} · Bs ${fmtBs(payBs)}`;
+            })()}
           </button>
         `;
       }
