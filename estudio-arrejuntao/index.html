@@ -138,27 +138,59 @@
         </div>
       </div>
 
-      <!-- Subir Video / Intro / Captura -->
-      <div class="rounded-2xl border border-dashed border-purple-300/30 bg-[#140525]/70 p-3.5 space-y-2.5">
+      <!-- Subir Video del Sorteo e Intro -->
+      <div class="rounded-2xl border border-dashed border-[#F8C54C]/45 bg-[#140525]/80 p-3.5 space-y-2.5">
         <div class="flex items-center justify-between gap-2 text-xs">
-          <span class="font-extrabold text-[#F0D25E]">🎞️ Subir Video del Sorteo (Opcional)</span>
-          <button type="button" onclick="clearUploadedMedia()" class="text-[11px] font-bold text-pink-300 hover:underline cursor-pointer">Quitar video</button>
+          <span class="font-extrabold text-[#F0D25E]">🎞️ Video del Sorteo e Intro</span>
+          <button type="button" onclick="clearUploadedMedia()" class="text-[11px] font-bold text-pink-300 hover:underline cursor-pointer">Quitar todo</button>
         </div>
-        <div id="media-status-label" class="text-[11px] text-purple-200/80 truncate">
-          Escenario Oficial TV 16:9 listo (puedes subir tu propio video o intro opcional)
+
+        <input id="file-intro" type="file" accept="video/*,image/*" class="hidden" onchange="handleIntroUpload(this)" />
+        <input id="file-video" type="file" accept="video/*" class="hidden" onchange="handleVideoUpload(this)" />
+        <input id="file-talento" type="file" accept="image/*,video/*" class="hidden" onchange="handleTalentoUpload(this)" />
+
+        <div id="media-status-list" class="space-y-1 text-[11px] text-purple-200/85">
+          <div>Escenario Oficial TV 16:9 listo · Sube tu Intro, Video del Sorteo y la Talento.</div>
         </div>
-        <div class="grid grid-cols-3 gap-2">
-          <label class="btn-ghost py-2 px-2 rounded-xl text-[11px] text-center cursor-pointer truncate">
-            <input type="file" accept="image/*,video/*" class="hidden" onchange="handleIntroUpload(this)" />
-            <span id="lbl-intro-btn">🖼️ Intro</span>
-          </label>
-          <label class="btn-ghost py-2 px-2 rounded-xl text-[11px] text-center cursor-pointer truncate">
-            <input type="file" accept="video/*" class="hidden" onchange="handleVideoUpload(this)" />
-            <span>📤 Video Sorteo</span>
-          </label>
-          <button type="button" onclick="downloadFinalSnapshot()" class="btn-ghost py-2 px-2 rounded-xl text-[11px] text-center cursor-pointer truncate">
-            🎛️ Captura Final
+
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="document.getElementById('file-intro').click()"
+            class="btn-ghost py-2.5 px-2 rounded-xl text-[11px] text-center cursor-pointer truncate border-[#F8C54C]/40">
+            <span id="lbl-intro-btn">🎬 Cargar Intro</span>
           </button>
+          <button type="button" onclick="document.getElementById('file-video').click()"
+            class="btn-ghost py-2.5 px-2 rounded-xl text-[11px] text-center cursor-pointer truncate border-[#F8C54C]/40">
+            <span id="lbl-video-btn">📤 Video Sorteo</span>
+          </button>
+          <button type="button" onclick="document.getElementById('file-talento').click()"
+            class="btn-ghost py-2.5 px-2 rounded-xl text-[11px] text-center cursor-pointer truncate border-[#F8C54C]/55 text-[#F8C54C]">
+            <span id="lbl-talento-btn">👩 Cargar Talento</span>
+          </button>
+          <button type="button" onclick="downloadFinalSnapshot()" class="btn-ghost py-2.5 px-2 rounded-xl text-[11px] text-center cursor-pointer truncate">
+            📸 Captura Final
+          </button>
+        </div>
+
+        <div class="grid grid-cols-12 gap-2 items-center pt-1 text-[11px]">
+          <select id="sel-video-layout" onchange="studio.videoLayout=this.value;" class="col-span-6 studio-input py-1.5 text-[11px]">
+            <option value="TV_FRAME">📺 Video en Monitor TV</option>
+            <option value="FULL_16_9">🎬 Video Pantalla Completa</option>
+          </select>
+          <select id="sel-talento-pos" onchange="studio.talentoPos=this.value;" class="col-span-6 studio-input py-1.5 text-[11px]">
+            <option value="RIGHT">👩 Talento Derecha</option>
+            <option value="LEFT">👩 Talento Izquierda</option>
+            <option value="HIDE">Ocultar Talento</option>
+          </select>
+        </div>
+        <div class="flex items-center justify-between text-[11px] pt-0.5">
+          <label class="inline-flex items-center gap-1.5 font-bold text-purple-100 cursor-pointer">
+            <input id="chk-video-audio" type="checkbox" checked onchange="syncVideoAudioMute()" class="accent-[#F8C54C] w-3.5 h-3.5" />
+            <span>🔊 Audio del Video</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 font-bold text-purple-100 cursor-pointer">
+            <input id="chk-chyron" type="checkbox" checked onchange="studio.showChyron=this.checked;" class="accent-[#F8C54C] w-3.5 h-3.5" />
+            <span>📺 Cintillo en Vivo</span>
+          </label>
         </div>
       </div>
 
@@ -317,7 +349,9 @@
         <!-- ESCENARIO 16:9 CANVAS -->
         <div id="stage-wrap" class="relative w-full aspect-video rounded-2xl overflow-hidden border border-[#F8C54C]/35 bg-[#120420] shadow-2xl">
           <canvas id="studio-canvas" width="1280" height="720" class="w-full h-full block"></canvas>
-          <video id="bg-video-el" class="hidden" playsinline muted loop crossorigin="anonymous"></video>
+          <video id="intro-video-el" class="hidden" playsinline></video>
+          <video id="bg-video-el" class="hidden" playsinline loop></video>
+          <video id="talento-video-el" class="hidden" playsinline muted loop></video>
           <div id="rec-indicator" class="hidden absolute top-3 right-3 px-3 py-1 rounded-full bg-red-600/90 text-white text-[11px] font-extrabold flex items-center gap-1.5 shadow-lg">
             <span class="w-2.5 h-2.5 rounded-full bg-white rec-dot"></span><span>GRABANDO HD (.WEBM)</span>
           </div>
@@ -421,8 +455,17 @@
       elapsedTotalSec: 0,
       publishedDraws: [],
       introImg: null,
+      introVideoLoaded: false,
+      introName: '',
+      introDurationSec: 5,
       hasCustomVideo: false,
       videoName: '',
+      videoLayout: 'TV_FRAME', // TV_FRAME | FULL_16_9
+      talentoImg: null,
+      talentoVideoLoaded: false,
+      talentoName: '',
+      talentoPos: 'RIGHT', // RIGHT | LEFT | HIDE
+      showChyron: true,
       signImgCache: {},
       animalImgCache: {},
       recorder: null,
@@ -433,7 +476,9 @@
 
     const canvas = document.getElementById('studio-canvas');
     const ctx = canvas.getContext('2d');
+    const introVideoEl = document.getElementById('intro-video-el');
     const bgVideoEl = document.getElementById('bg-video-el');
+    const talentoVideoEl = document.getElementById('talento-video-el');
 
     let toastTimer = null;
     function showToast(msg) {
@@ -545,18 +590,141 @@
       showToast('🎲 Sorteo aleatorio cargado en el estudio');
     }
 
+    function syncVideoAudioMute() {
+      const audioOn = document.getElementById('chk-video-audio')?.checked !== false;
+      introVideoEl.muted = !audioOn;
+      bgVideoEl.muted = !audioOn;
+    }
+
+    function updateMediaStatusUi() {
+      const listEl = document.getElementById('media-status-list');
+      const items = [];
+      if (studio.introName) {
+        const tag = studio.introVideoLoaded ? `Video Intro (${Math.round(studio.introDurationSec)}s)` : 'Imagen Intro';
+        items.push(`<div class="flex items-center justify-between gap-2 bg-emerald-500/15 border border-emerald-400/35 rounded-lg px-2.5 py-1 text-emerald-200"><span class="truncate">✅ <strong>${tag}:</strong> ${studio.introName}</span><button type="button" onclick="clearIntroMedia()" class="text-pink-300 font-extrabold cursor-pointer">✕</button></div>`);
+      }
+      if (studio.videoName) {
+        items.push(`<div class="flex items-center justify-between gap-2 bg-amber-400/15 border border-amber-300/40 rounded-lg px-2.5 py-1 text-amber-100"><span class="truncate">✅ <strong>Video Sorteo:</strong> ${studio.videoName}</span><button type="button" onclick="clearDrawVideo()" class="text-pink-300 font-extrabold cursor-pointer">✕</button></div>`);
+      }
+      if (studio.talentoName) {
+        items.push(`<div class="flex items-center justify-between gap-2 bg-fuchsia-500/20 border border-fuchsia-400/40 rounded-lg px-2.5 py-1 text-fuchsia-100"><span class="truncate">👩 <strong>Talento:</strong> ${studio.talentoName}</span><button type="button" onclick="clearTalentoMedia()" class="text-pink-300 font-extrabold cursor-pointer">✕</button></div>`);
+      }
+      if (!items.length) {
+        listEl.innerHTML = `<div>Escenario Oficial TV 16:9 listo · Sube tu Intro, Video del Sorteo y la Talento.</div>`;
+      } else {
+        listEl.innerHTML = items.join('');
+      }
+      document.getElementById('lbl-intro-btn').textContent = studio.introName ? '✅ Intro Cargado' : '🎬 Cargar Intro';
+      document.getElementById('lbl-video-btn').textContent = studio.videoName ? '✅ Video Cargado' : '📤 Video Sorteo';
+      document.getElementById('lbl-talento-btn').textContent = studio.talentoName ? '👩 Talento Activa' : '👩 Cargar Talento';
+    }
+
+    function handleTalentoUpload(input) {
+      const f = input.files && input.files[0];
+      if (!f) return;
+      const isVid = (f.type || '').startsWith('video/') || /\.(mp4|webm|mov|m4v)$/i.test(f.name);
+      studio.talentoName = f.name;
+      if (isVid) {
+        studio.talentoImg = null;
+        studio.talentoVideoLoaded = true;
+        talentoVideoEl.src = URL.createObjectURL(f);
+        talentoVideoEl.load();
+        talentoVideoEl.play().catch(() => {});
+        updateMediaStatusUi();
+        showToast(`👩 Video de Talento cargado: ${f.name}`);
+      } else {
+        studio.talentoVideoLoaded = false;
+        talentoVideoEl.pause();
+        talentoVideoEl.removeAttribute('src');
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const dataUrl = ev.target.result;
+          const img = new Image();
+          img.onload = () => {
+            studio.talentoImg = img;
+            updateMediaStatusUi();
+            showToast(`👩 Talento oficial cargada y guardada: ${f.name}`);
+          };
+          img.src = dataUrl;
+          // Guardar permanentemente en el servidor para que aparezca siempre al abrir /estudio
+          fetch('/api/estudio/talento', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ dataUrl })
+          }).catch(() => {});
+        };
+        reader.readAsDataURL(f);
+      }
+      input.value = '';
+    }
+
+    function clearTalentoMedia() {
+      studio.talentoImg = null;
+      studio.talentoVideoLoaded = false;
+      studio.talentoName = '';
+      talentoVideoEl.pause();
+      talentoVideoEl.removeAttribute('src');
+      updateMediaStatusUi();
+      showToast('Talento removida');
+    }
+
+    function loadSavedTalentoFromServer() {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        if (img.naturalWidth > 0) {
+          studio.talentoImg = img;
+          studio.talentoName = 'Presentadora Oficial El Arrejuntao';
+          updateMediaStatusUi();
+        }
+      };
+      img.src = `/api/estudio/talento?v=${Date.now()}`;
+    }
+
     function handleIntroUpload(input) {
       const f = input.files && input.files[0];
       if (!f) return;
       const url = URL.createObjectURL(f);
-      const img = new Image();
-      img.onload = () => {
-        studio.introImg = img;
-        document.getElementById('lbl-intro-btn').textContent = '🖼️ Intro Cargado';
-        document.getElementById('media-status-label').textContent = `Intro cargado: ${f.name}`;
-        showToast(`✓ Intro cargado: ${f.name}`);
-      };
-      img.src = url;
+      const isVid = (f.type || '').startsWith('video/') || /\.(mp4|webm|mov|m4v|ogv)$/i.test(f.name);
+      studio.introName = f.name;
+      if (isVid) {
+        studio.introImg = null;
+        studio.introVideoLoaded = true;
+        introVideoEl.src = url;
+        introVideoEl.loop = false;
+        syncVideoAudioMute();
+        introVideoEl.onloadedmetadata = () => {
+          if (introVideoEl.duration && isFinite(introVideoEl.duration)) {
+            studio.introDurationSec = Math.max(3, Math.min(25, introVideoEl.duration));
+            SCENES[0].duration = Math.round(studio.introDurationSec);
+          }
+          updateMediaStatusUi();
+        };
+        introVideoEl.load();
+        introVideoEl.currentTime = 0;
+        introVideoEl.play().catch(() => {
+          introVideoEl.muted = true;
+          introVideoEl.play().catch(() => {});
+        });
+        selectScene(0, false);
+        updateMediaStatusUi();
+        showToast(`✓ Video Intro cargado: ${f.name}`);
+      } else {
+        studio.introVideoLoaded = false;
+        introVideoEl.pause();
+        introVideoEl.removeAttribute('src');
+        const img = new Image();
+        img.onload = () => {
+          studio.introImg = img;
+          studio.introDurationSec = 5;
+          SCENES[0].duration = 5;
+          selectScene(0, false);
+          updateMediaStatusUi();
+          showToast(`✓ Imagen Intro cargada: ${f.name}`);
+        };
+        img.src = url;
+      }
+      input.value = '';
     }
 
     function handleVideoUpload(input) {
@@ -564,21 +732,47 @@
       if (!f) return;
       const url = URL.createObjectURL(f);
       bgVideoEl.src = url;
-      bgVideoEl.play().catch(() => {});
+      syncVideoAudioMute();
+      bgVideoEl.load();
+      bgVideoEl.currentTime = 0;
+      bgVideoEl.play().catch(() => {
+        bgVideoEl.muted = true;
+        bgVideoEl.play().catch(() => {});
+      });
       studio.hasCustomVideo = true;
       studio.videoName = f.name;
-      document.getElementById('media-status-label').textContent = `Video cargado: ${f.name}`;
+      if (studio.sceneIndex === 0 && !studio.introName) {
+        selectScene(1, false);
+      }
+      updateMediaStatusUi();
       showToast(`✓ Video del sorteo cargado: ${f.name}`);
+      input.value = '';
     }
 
-    function clearUploadedMedia() {
+    function clearIntroMedia() {
       studio.introImg = null;
+      studio.introVideoLoaded = false;
+      studio.introName = '';
+      studio.introDurationSec = 5;
+      SCENES[0].duration = 5;
+      introVideoEl.pause();
+      introVideoEl.removeAttribute('src');
+      updateMediaStatusUi();
+      showToast('Intro removido');
+    }
+
+    function clearDrawVideo() {
       studio.hasCustomVideo = false;
       studio.videoName = '';
       bgVideoEl.pause();
       bgVideoEl.removeAttribute('src');
-      document.getElementById('lbl-intro-btn').textContent = '🖼️ Intro';
-      document.getElementById('media-status-label').textContent = 'Escenario Oficial TV 16:9 listo (puedes subir tu propio video o intro opcional)';
+      updateMediaStatusUi();
+      showToast('Video del sorteo removido');
+    }
+
+    function clearUploadedMedia() {
+      clearIntroMedia();
+      clearDrawVideo();
       showToast('Video e intro removidos');
     }
 
@@ -682,10 +876,30 @@
       renderScenePills();
     }
 
+    function syncActiveVideosForScene() {
+      syncVideoAudioMute();
+      if (studio.sceneIndex === 0) {
+        if (studio.introVideoLoaded) {
+          try { introVideoEl.currentTime = 0; introVideoEl.play().catch(() => {}); } catch {}
+        }
+        if (studio.hasCustomVideo) {
+          try { bgVideoEl.pause(); } catch {}
+        }
+      } else {
+        if (studio.introVideoLoaded) {
+          try { introVideoEl.pause(); } catch {}
+        }
+        if (studio.hasCustomVideo) {
+          try { if (bgVideoEl.paused) bgVideoEl.play().catch(() => {}); } catch {}
+        }
+      }
+    }
+
     function selectScene(idx, speak = false) {
       studio.sceneIndex = Math.max(0, Math.min(SCENES.length - 1, idx));
       studio.sceneStartMs = performance.now();
       studio.spokenSceneIdx = speak ? -1 : studio.sceneIndex;
+      syncActiveVideosForScene();
       updateScriptPreview();
       if (speak) {
         studio.spokenSceneIdx = studio.sceneIndex;
@@ -700,6 +914,10 @@
       studio.sceneStartMs = performance.now();
       studio.broadcastStartMs = performance.now();
       studio.spokenSceneIdx = -1;
+      if (studio.hasCustomVideo) {
+        try { bgVideoEl.currentTime = 0; } catch {}
+      }
+      syncActiveVideosForScene();
       updateScriptPreview();
       showToast('▶️ Reproduciendo sorteo oficial en escenario 16:9');
     }
@@ -707,6 +925,8 @@
     function stopBroadcast() {
       studio.playing = false;
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      try { introVideoEl.pause(); } catch {}
+      try { bgVideoEl.pause(); } catch {}
       if (studio.recording) toggleRecordWebm();
       showToast('⏹ Transmisión detenida');
     }
@@ -826,8 +1046,19 @@
         c.beginPath(); c.arc(lx, ly, 30, 0, Math.PI * 2); c.fill();
       });
 
+      const hasTalento = studio.talentoPos !== 'HIDE' && (studio.talentoVideoLoaded || (studio.talentoImg && studio.talentoImg.complete && studio.talentoImg.naturalWidth > 0));
+      const tvW = hasTalento ? 740 : 700;
+      const tvH = 442;
+      const tvY = 82;
+      const tvX = hasTalento
+        ? (studio.talentoPos === 'RIGHT' ? 56 : W - 56 - tvW)
+        : 290;
+
       // Podio curvo blanco/oro debajo de la pantalla
-      const podX = 355, podY = 556, podW = 570, podH = 112;
+      const podW = hasTalento ? 620 : 570;
+      const podH = 104;
+      const podX = tvX + (tvW - podW) / 2;
+      const podY = tvY + tvH + 16;
       c.save();
       c.shadowColor = 'rgba(60, 38, 16, 0.28)';
       c.shadowBlur = 26;
@@ -846,7 +1077,6 @@
       c.stroke();
 
       // Marco dorado de la pantalla gigante TV
-      const tvX = 290, tvY = 98, tvW = 700, tvH = 442;
       c.save();
       c.shadowColor = 'rgba(35, 12, 50, 0.45)';
       c.shadowBlur = 32;
@@ -856,7 +1086,141 @@
       c.fill();
       c.restore();
 
-      return { tvX, tvY, tvW, tvH };
+      return { tvX, tvY, tvW, tvH, hasTalento };
+    }
+
+    function drawTalentoPresenter(c, W, H, tSec) {
+      const hasImg = studio.talentoImg && studio.talentoImg.complete && studio.talentoImg.naturalWidth > 0;
+      const hasVid = studio.talentoVideoLoaded && talentoVideoEl.readyState >= 2;
+      if (studio.talentoPos === 'HIDE' || (!hasImg && !hasVid)) return;
+
+      const isSpeaking = ('speechSynthesis' in window && window.speechSynthesis.speaking) || studio.playing;
+      const cardW = 392;
+      const cardH = 548;
+      const cardY = 66;
+      const cardX = studio.talentoPos === 'RIGHT' ? W - cardW - 44 : 44;
+
+      // Sombra y marco dorado televisivo de la presentadora
+      c.save();
+      c.shadowColor = isSpeaking ? 'rgba(248, 197, 76, 0.55)' : 'rgba(20, 4, 34, 0.5)';
+      c.shadowBlur = isSpeaking ? 34 : 22;
+      c.fillStyle = '#2A0845';
+      roundRectPath(c, cardX - 6, cardY - 6, cardW + 12, cardH + 12, 26);
+      c.fill();
+      c.restore();
+
+      // Clip interior con animación natural de respiración y movimiento de cámara al hablar
+      c.save();
+      roundRectPath(c, cardX, cardY, cardW, cardH, 22);
+      c.clip();
+
+      const src = hasVid ? talentoVideoEl : studio.talentoImg;
+      const srcW = hasVid ? talentoVideoEl.videoWidth : studio.talentoImg.naturalWidth;
+      const srcH = hasVid ? talentoVideoEl.videoHeight : studio.talentoImg.naturalHeight;
+      const breathZoom = isSpeaking ? (1.03 + Math.sin(tSec * 2.8) * 0.015) : (1.01 + Math.sin(tSec * 1.2) * 0.005);
+      const bobY = isSpeaking ? Math.sin(tSec * 5.2) * 2.5 : 0;
+
+      // Cover crop centrado en el rostro/busto
+      const scale = Math.max(cardW / srcW, cardH / srcH) * breathZoom;
+      const drawW = srcW * scale;
+      const drawH = srcH * scale;
+      const dx = cardX + (cardW - drawW) / 2;
+      const dy = cardY + Math.min(0, (cardH - drawH) * 0.2) + bobY;
+      c.drawImage(src, dx, dy, drawW, drawH);
+
+      // Degradado inferior para placa de presentadora + barras de voz
+      const plateGrad = c.createLinearGradient(cardX, cardY + cardH - 120, cardX, cardY + cardH);
+      plateGrad.addColorStop(0, 'rgba(22, 5, 38, 0)');
+      plateGrad.addColorStop(0.55, 'rgba(22, 5, 38, 0.82)');
+      plateGrad.addColorStop(1, 'rgba(22, 5, 38, 0.96)');
+      c.fillStyle = plateGrad;
+      c.fillRect(cardX, cardY + cardH - 120, cardW, 120);
+
+      // Pill EN VIVO arriba izquierda
+      c.fillStyle = 'rgba(213, 28, 41, 0.92)';
+      roundRectPath(c, cardX + 14, cardY + 14, 96, 28, 14);
+      c.fill();
+      c.fillStyle = '#FFFFFF';
+      c.beginPath();
+      c.arc(cardX + 30, cardY + 28, 4.5, 0, Math.PI * 2);
+      c.fill();
+      c.font = '800 11px "Plus Jakarta Sans", sans-serif';
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      c.fillText('EN VIVO', cardX + 42, cardY + 28);
+
+      // Barras ecualizadoras sincronizadas con la voz de la promotora
+      const barCount = 13;
+      const barBaseX = cardX + 24;
+      const barBaseY = cardY + cardH - 54;
+      for (let i = 0; i < barCount; i++) {
+        const amp = isSpeaking
+          ? (6 + Math.abs(Math.sin(tSec * 11 + i * 0.95)) * 18)
+          : 3;
+        c.fillStyle = i % 2 === 0 ? '#F8C54C' : '#F5A3F7';
+        roundRectPath(c, barBaseX + i * 9, barBaseY - amp, 5, amp, 2.5);
+        c.fill();
+      }
+
+      // Nombre / Cargo de la presentadora
+      c.fillStyle = '#F8C54C';
+      c.font = '800 13px "Plus Jakarta Sans", sans-serif';
+      c.textAlign = 'left';
+      c.fillText('PRESENTADORA OFICIAL', cardX + 24, cardY + cardH - 34);
+      c.fillStyle = '#FFFFFF';
+      c.font = '700 12px "Plus Jakarta Sans", sans-serif';
+      c.fillText('EL ARREJUNTAO · LOTERÍA DE COJEDES', cardX + 24, cardY + cardH - 16);
+
+      c.restore();
+
+      // Borde dorado exterior brillante
+      c.strokeStyle = isSpeaking ? '#F8C54C' : 'rgba(248, 197, 76, 0.72)';
+      c.lineWidth = isSpeaking ? 4 : 3;
+      roundRectPath(c, cardX, cardY, cardW, cardH, 22);
+      c.stroke();
+    }
+
+    function drawLiveChyron(c, W, H) {
+      if (!studio.showChyron) return;
+      const barH = 56;
+      const barY = H - barH - 14;
+      const barX = 28;
+      const barW = W - 56;
+
+      c.save();
+      c.shadowColor = 'rgba(10, 2, 20, 0.55)';
+      c.shadowBlur = 18;
+      const grad = c.createLinearGradient(barX, barY, barX + barW, barY);
+      grad.addColorStop(0, 'rgba(30, 5, 52, 0.95)');
+      grad.addColorStop(0.5, 'rgba(74, 20, 140, 0.94)');
+      grad.addColorStop(1, 'rgba(30, 5, 52, 0.95)');
+      c.fillStyle = grad;
+      roundRectPath(c, barX, barY, barW, barH, 16);
+      c.fill();
+      c.restore();
+
+      c.strokeStyle = 'rgba(248, 197, 76, 0.75)';
+      c.lineWidth = 2;
+      roundRectPath(c, barX, barY, barW, barH, 16);
+      c.stroke();
+
+      // Etiqueta izquierda dorada
+      c.fillStyle = '#F8C54C';
+      roundRectPath(c, barX + 10, barY + 10, 168, barH - 20, 10);
+      c.fill();
+      c.fillStyle = '#21063A';
+      c.font = '800 13px "Plus Jakarta Sans", sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText((SCENES[studio.sceneIndex]?.title || 'SORTEO').slice(0, 18), barX + 94, barY + barH / 2);
+
+      // Texto de lo que está anunciando la presentadora en sincronía con el video
+      c.fillStyle = '#FFFFFF';
+      c.font = '700 16px "Plus Jakarta Sans", sans-serif';
+      c.textAlign = 'left';
+      const scriptTxt = getSceneScript(studio.sceneIndex);
+      const clipped = scriptTxt.length > 96 ? scriptTxt.slice(0, 93) + '...' : scriptTxt;
+      c.fillText(clipped, barX + 194, barY + barH / 2);
     }
 
     function drawReelDigits(c, digitsStr, boxX, boxY, boxW, boxH, spinProgress, accentColor = '#FFFFFF') {
@@ -972,7 +1336,9 @@
       const innerH = tvH - 76;
 
       if (sc.id === 'INTRO') {
-        if (studio.introImg && studio.introImg.complete) {
+        if (studio.introVideoLoaded && introVideoEl.readyState >= 2) {
+          c.drawImage(introVideoEl, tvX, tvY + 47, tvW, tvH - 47);
+        } else if (studio.introImg && studio.introImg.complete) {
           c.drawImage(studio.introImg, tvX, tvY + 47, tvW, tvH - 47);
         } else {
           c.textAlign = 'center';
@@ -1128,6 +1494,7 @@
           if (studio.sceneIndex < SCENES.length - 1) {
             studio.sceneIndex += 1;
             studio.sceneStartMs = nowMs;
+            syncActiveVideosForScene();
             updateScriptPreview();
           } else {
             studio.playing = false;
@@ -1141,8 +1508,18 @@
         document.getElementById('scene-timer').textContent = `${Math.round(offsetBefore)}S / ${totalSec}S`;
       }
 
-      const tv = drawStudioBackdrop(ctx, canvas.width, canvas.height, nowMs / 1000);
-      drawTvScreenContent(ctx, tv, sceneElapsedSec, curDur);
+      if (studio.videoLayout === 'FULL_16_9' && ((curScene.id === 'INTRO' && (studio.introVideoLoaded || studio.introImg)) || (curScene.id !== 'INTRO' && studio.hasCustomVideo))) {
+        drawTvScreenContent(ctx, { tvX: 0, tvY: 0, tvW: canvas.width, tvH: canvas.height }, sceneElapsedSec, curDur);
+        if (curScene.id !== 'INTRO') {
+          drawTalentoPresenter(ctx, canvas.width, canvas.height, nowMs / 1000);
+        }
+        drawLiveChyron(ctx, canvas.width, canvas.height);
+      } else {
+        const tv = drawStudioBackdrop(ctx, canvas.width, canvas.height, nowMs / 1000);
+        drawTvScreenContent(ctx, tv, sceneElapsedSec, curDur);
+        drawTalentoPresenter(ctx, canvas.width, canvas.height, nowMs / 1000);
+        drawLiveChyron(ctx, canvas.width, canvas.height);
+      }
       requestAnimationFrame(animationLoop);
     }
 
@@ -1255,6 +1632,7 @@
     }
     syncFormToState();
     fetchPublishedDraws();
+    loadSavedTalentoFromServer();
     requestAnimationFrame(animationLoop);
   </script>
 </body>

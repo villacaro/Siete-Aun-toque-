@@ -691,13 +691,13 @@ function sendJson(res, status, obj, extraHeaders = {}) {
   res.end(body);
 }
 
-function readJsonBody(req) {
+function readJsonBody(req, maxBytes = 6 * 1024 * 1024) {
   return new Promise((resolve) => {
     const chunks = [];
     let size = 0;
     req.on('data', (chunk) => {
       size += chunk.length;
-      if (size < 3 * 1024 * 1024) chunks.push(chunk);
+      if (size < maxBytes) chunks.push(chunk);
     });
     req.on('end', () => {
       try {
@@ -1483,6 +1483,23 @@ const server = http.createServer(async (req, res) => {
     }
 
     // --- ESTUDIO GENERADOR DE VIDEO EL ARREJUNTAO (/estudio) ---
+    const TALENTO_DATA_FILE = path.join(DATA_DIR, 'talento-arrejuntao.jpg');
+    const TALENTO_STATIC_FILE = path.join(ROOT_DIR, 'estudio-arrejuntao', 'talento-arrejuntao.jpg');
+    if (pathname === '/api/estudio/talento' && req.method === 'GET') {
+      if (fs.existsSync(TALENTO_DATA_FILE)) return serveStaticFile(req, res, TALENTO_DATA_FILE);
+      if (fs.existsSync(TALENTO_STATIC_FILE)) return serveStaticFile(req, res, TALENTO_STATIC_FILE);
+      return sendJson(res, 404, { ok: false });
+    }
+    if (pathname === '/api/estudio/talento' && req.method === 'POST') {
+      const body = await readJsonBody(req, 6 * 1024 * 1024);
+      const dataUrl = String(body.dataUrl || '');
+      const idx = dataUrl.indexOf('base64,');
+      if (idx < 0) return sendJson(res, 400, { ok: false, error: 'Imagen inválida' });
+      const buf = Buffer.from(dataUrl.slice(idx + 7), 'base64');
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+      fs.writeFileSync(TALENTO_DATA_FILE, buf);
+      return sendJson(res, 200, { ok: true, bytes: buf.length });
+    }
     if (pathname === '/api/estudio/draws' && req.method === 'GET') {
       return sendJson(res, 200, { ok: true, draws: syncState.estudioDraws || [] });
     }
