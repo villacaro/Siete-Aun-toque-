@@ -1,0 +1,1261 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#19052D" />
+  <link rel="icon" href="/aplicacion-primera-fase/icon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <title>*siete — Estudio Generador de Video · El Arrejuntao (Lotería de Cojedes)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg-deep: #150427;
+      --bg-card: #1F0838;
+      --bg-input: #130423;
+      --border-soft: rgba(230, 211, 92, 0.22);
+      --gold: #F0D25E;
+      --gold-strong: #F8C54C;
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at 80% 10%, rgba(124, 34, 170, 0.38) 0%, transparent 45%),
+                  linear-gradient(160deg, #120322 0%, #20073A 52%, #2B094C 100%);
+      color: #F6F2FF;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .font-editorial { font-family: 'Fraunces', Georgia, serif; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .studio-card {
+      background: rgba(24, 7, 44, 0.86);
+      border: 1px solid rgba(196, 155, 255, 0.22);
+      border-radius: 20px;
+      box-shadow: 0 18px 42px rgba(8, 2, 16, 0.45);
+    }
+    .studio-input {
+      width: 100%;
+      background: #140525;
+      border: 1px solid rgba(196, 155, 255, 0.24);
+      border-radius: 12px;
+      padding: 0.62rem 0.85rem;
+      color: #FFFFFF;
+      font-weight: 700;
+      font-size: 14px;
+      outline: none;
+      transition: border-color .15s ease, box-shadow .15s ease;
+    }
+    .studio-input:focus {
+      border-color: var(--gold-strong);
+      box-shadow: 0 0 0 3px rgba(248, 197, 76, 0.16);
+    }
+    .btn-gold {
+      background: linear-gradient(135deg, #F5DA6B 0%, #E4B93B 100%);
+      color: #21063A;
+      font-weight: 800;
+      transition: filter .15s ease, transform .1s ease;
+    }
+    .btn-gold:hover { filter: brightness(1.06); }
+    .btn-gold:active { transform: scale(0.985); }
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(196, 155, 255, 0.26);
+      color: #EFE8FF;
+      font-weight: 700;
+      transition: background .15s ease, border-color .15s ease;
+    }
+    .btn-ghost:hover {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(248, 197, 76, 0.55);
+    }
+    input[type="range"] {
+      accent-color: #F8C54C;
+    }
+    select option {
+      background: #1A0630;
+      color: #FFFFFF;
+    }
+    .rec-dot {
+      animation: pulseRec 1s infinite;
+    }
+    @keyframes pulseRec {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.25; }
+    }
+  </style>
+</head>
+<body>
+  <div id="toast" class="fixed top-4 right-4 z-50 hidden rounded-2xl bg-[#2A0845] text-[#F8C54C] px-4 py-3 text-xs font-extrabold shadow-2xl border border-[#F8C54C]/60"></div>
+
+  <!-- CABECERA OFICIAL -->
+  <header class="border-b border-white/10 bg-[#140424]/85 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <a href="/primera-fase/admin" class="flex items-center gap-2 no-underline shrink-0" title="Ir al Panel Administrativo">
+          <svg viewBox="0 0 5 5" class="w-6 h-6" fill="#F8C54C" aria-hidden="true">
+            <rect x="2" y="0" width="1" height="5"/>
+            <rect x="1" y="2" width="3" height="1"/>
+            <rect x="0" y="1" width="1" height="1"/>
+            <rect x="4" y="1" width="1" height="1"/>
+            <rect x="0" y="3" width="1" height="1"/>
+            <rect x="4" y="3" width="1" height="1"/>
+          </svg>
+          <span class="font-editorial text-xl font-bold text-[#F8C54C]">siete</span>
+        </a>
+        <span class="text-white/25">|</span>
+        <span class="text-xs sm:text-sm font-semibold text-purple-100 truncate">
+          Estudio Generador de Video · El Arrejuntao (Lotería de Cojedes)
+        </span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btn-sync-official" type="button" onclick="loadLatestOfficialResults()"
+          class="btn-ghost px-3.5 py-2 rounded-full text-xs cursor-pointer">
+          📡 Cargar Oficial
+        </button>
+        <button id="btn-play-top" type="button" onclick="startBroadcast()"
+          class="btn-gold px-5 py-2 rounded-full text-xs sm:text-sm shadow-lg cursor-pointer inline-flex items-center gap-1.5">
+          <span>▷</span><span>Reproducir Sorteo</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- CONTENIDO PRINCIPAL 2 COLUMNAS -->
+  <main class="max-w-[1440px] mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+    <!-- COLUMNA IZQUIERDA: 1. CARGAR SORTEO OFICIAL -->
+    <section class="lg:col-span-5 xl:col-span-4 studio-card p-5 space-y-4">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#F0D25E]">1. CARGAR SORTEO OFICIAL</div>
+          <h1 class="text-xl font-extrabold text-white mt-0.5">Datos de la Jornada</h1>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button type="button" onclick="clearForm()" class="btn-ghost px-3 py-1.5 rounded-full text-xs cursor-pointer">Limpiar</button>
+          <button type="button" onclick="fillRandomDraw()" class="btn-ghost px-3 py-1.5 rounded-full text-xs cursor-pointer">Aleatorio</button>
+        </div>
+      </div>
+
+      <!-- Subir Video / Intro / Captura -->
+      <div class="rounded-2xl border border-dashed border-purple-300/30 bg-[#140525]/70 p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <span class="font-extrabold text-[#F0D25E]">🎞️ Subir Video del Sorteo (Opcional)</span>
+          <button type="button" onclick="clearUploadedMedia()" class="text-[11px] font-bold text-pink-300 hover:underline cursor-pointer">Quitar video</button>
+        </div>
+        <div id="media-status-label" class="text-[11px] text-purple-200/80 truncate">
+          Escenario Oficial TV 16:9 listo (puedes subir tu propio video o intro opcional)
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <label class="btn-ghost py-2 px-2 rounded-xl text-[11px] text-center cursor-pointer truncate">
+            <input type="file" accept="image/*,video/*" class="hidden" onchange="handleIntroUpload(this)" />
+            <span id="lbl-intro-btn">🖼️ Intro</span>
+          </label>
+          <label class="btn-ghost py-2 px-2 rounded-xl text-[11px] text-center cursor-pointer truncate">
+            <input type="file" accept="video/*" class="hidden" onchange="handleVideoUpload(this)" />
+            <span>📤 Video Sorteo</span>
+          </label>
+          <button type="button" onclick="downloadFinalSnapshot()" class="btn-ghost py-2 px-2 rounded-xl text-[11px] text-center cursor-pointer truncate">
+            🎛️ Captura Final
+          </button>
+        </div>
+      </div>
+
+      <!-- Hora, Fecha, N° Sorteo -->
+      <div class="grid grid-cols-3 gap-2.5">
+        <div>
+          <label class="block text-[11px] font-semibold text-purple-200/80 mb-1">Hora</label>
+          <select id="inp-hour" onchange="syncFormToState()" class="studio-input text-xs">
+            <option value="10:00 AM">10:00 AM</option>
+            <option value="1:00 PM">1:00 PM</option>
+            <option value="4:00 PM">4:00 PM</option>
+            <option value="7:00 PM">7:00 PM</option>
+            <option value="11:00 PM" selected>11:00 PM</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-purple-200/80 mb-1">Fecha</label>
+          <input id="inp-date" type="date" onchange="syncFormToState()" class="studio-input text-xs tabular-nums" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-purple-200/80 mb-1">N° Sorteo</label>
+          <input id="inp-draw-num" type="text" placeholder="Ej: 0001" oninput="syncFormToState()" class="studio-input text-xs text-center tabular-nums" />
+        </div>
+      </div>
+
+      <!-- Resultados Numéricos -->
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-[11px] font-semibold text-purple-200/80 mb-1">Triple A (3 dígitos)</label>
+          <input id="inp-triple-a" type="text" inputmode="numeric" maxlength="3" value="777"
+            oninput="this.value=this.value.replace(/\D/g,'').slice(0,3); syncFormToState();"
+            class="studio-input text-center text-lg text-[#F8C54C] tracking-widest tabular-nums" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-purple-200/80 mb-1">Triple B (3 dígitos)</label>
+          <input id="inp-triple-b" type="text" inputmode="numeric" maxlength="3" value="321"
+            oninput="this.value=this.value.replace(/\D/g,'').slice(0,3); syncFormToState();"
+            class="studio-input text-center text-lg tracking-widest tabular-nums" />
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-semibold text-purple-200/80 mb-1">Triple + Signo (3 dígitos)</label>
+          <input id="inp-triple-signo" type="text" inputmode="numeric" maxlength="3" value="579"
+            oninput="this.value=this.value.replace(/\D/g,'').slice(0,3); syncFormToState();"
+            class="studio-input text-center text-lg tracking-widest tabular-nums" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-purple-200/80 mb-1">Signo Zodiacal</label>
+          <select id="inp-signo" onchange="syncFormToState()" class="studio-input text-xs">
+            <option value="">Seleccionar signo...</option>
+            <option value="ARI">♈ Aries</option>
+            <option value="TAU">♉ Tauro</option>
+            <option value="GEM">♊ Géminis</option>
+            <option value="CAN">♋ Cáncer</option>
+            <option value="LEO" selected>♌ Leo</option>
+            <option value="VIR">♍ Virgo</option>
+            <option value="LIB">♎ Libra</option>
+            <option value="ESC">♏ Escorpio</option>
+            <option value="SAG">♐ Sagitario</option>
+            <option value="CAP">♑ Capricornio</option>
+            <option value="ACU">♒ Acuario</option>
+            <option value="PIS">♓ Piscis</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-semibold text-purple-200/80 mb-1">El Arrimao (4 dígitos)</label>
+          <input id="inp-arrimao" type="text" inputmode="numeric" maxlength="4" value="0441"
+            oninput="this.value=this.value.replace(/\D/g,'').slice(0,4); syncFormToState();"
+            class="studio-input text-center text-lg tracking-widest tabular-nums" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-purple-200/80 mb-1">El Pegadito (5 dígitos)</label>
+          <input id="inp-pegadito" type="text" inputmode="numeric" maxlength="5" value="11021"
+            oninput="this.value=this.value.replace(/\D/g,'').slice(0,5); syncFormToState();"
+            class="studio-input text-center text-lg tracking-widest tabular-nums" />
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-semibold text-purple-200/80 mb-1">Animalito N° (00–75)</label>
+          <input id="inp-animal-num" type="text" maxlength="2" value="05"
+            oninput="handleAnimalNumInput(this.value)"
+            class="studio-input text-center text-lg tracking-widest tabular-nums" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-purple-200/80 mb-1">Nombre del Animalito (77 opciones)</label>
+          <input id="inp-animal-name" type="text" value="LEÓN" placeholder="EJ: JAGUAR"
+            oninput="syncFormToState()"
+            class="studio-input text-center text-sm uppercase" />
+        </div>
+      </div>
+
+      <!-- VOZ DE LA PROMOTORA (SINCRONIZADA) -->
+      <div class="pt-3 border-t border-white/10 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#F0D25E]">VOZ DE LA PROMOTORA (SINCRONIZADA)</span>
+          <label class="inline-flex items-center gap-1.5 text-xs font-bold cursor-pointer">
+            <input id="chk-voice" type="checkbox" checked class="accent-[#F8C54C] w-4 h-4" />
+            <span>Activar Voz</span>
+          </label>
+        </div>
+
+        <select id="sel-voice-mode" onchange="updateScriptPreview()" class="studio-input text-xs">
+          <option value="RESULTS">Leer Resultados del Sorteo Ingresados</option>
+          <option value="TV_FULL">Guión Completo Presentadora Oficial TV</option>
+          <option value="FAST">Lectura Rápida y Directa</option>
+        </select>
+
+        <div class="grid grid-cols-12 gap-2 items-center">
+          <div class="col-span-6">
+            <select id="sel-tts-voice" class="studio-input text-xs py-2"></select>
+          </div>
+          <div class="col-span-6 flex items-center gap-2 text-xs">
+            <span class="text-purple-200/80 shrink-0">Ritmo:</span>
+            <input id="rng-rate" type="range" min="0.7" max="1.35" step="0.05" value="1.0"
+              oninput="document.getElementById('lbl-rate').textContent=Number(this.value).toFixed(1)+'x';" class="w-full" />
+            <span id="lbl-rate" class="text-[#F8C54C] font-extrabold tabular-nums w-8 text-right">1.0x</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 text-xs">
+          <span class="text-purple-200/80 shrink-0">Espera al mostrar resultado:</span>
+          <input id="rng-wait" type="range" min="0.6" max="3.5" step="0.2" value="1.6"
+            oninput="document.getElementById('lbl-wait').textContent=Number(this.value).toFixed(1)+'s';" class="flex-1" />
+          <span id="lbl-wait" class="text-[#F8C54C] font-extrabold tabular-nums w-9 text-right">1.6s</span>
+        </div>
+      </div>
+
+      <button type="button" onclick="publishCurrentDraw()"
+        class="btn-gold w-full py-3.5 rounded-2xl text-sm shadow-xl cursor-pointer flex items-center justify-center gap-2">
+        <span>✓</span><span>Publicar Sorteo y Actualizar Estudio</span>
+      </button>
+    </section>
+
+    <!-- COLUMNA DERECHA: 2. ESTUDIO TELEVISIVO 16:9 + ÚLTIMOS SORTEOS -->
+    <section class="lg:col-span-7 xl:col-span-8 space-y-5">
+      <div class="studio-card p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#F0D25E]">2. ESTUDIO TELEVISIVO 16:9</div>
+            <h2 class="text-xl font-extrabold text-white mt-0.5">Transmisión en Escenario Oficial</h2>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="toggleFullscreenStage()" class="btn-ghost px-3.5 py-2 rounded-xl text-xs cursor-pointer">
+              ↙ Pantalla Completa
+            </button>
+            <button type="button" onclick="stopBroadcast()" class="btn-ghost px-3.5 py-2 rounded-xl text-xs cursor-pointer">
+              ⏹ Detener
+            </button>
+            <button id="btn-record" type="button" onclick="toggleRecordWebm()" class="btn-gold px-4 py-2 rounded-xl text-xs cursor-pointer inline-flex items-center gap-1.5 shadow">
+              <span>📹</span><span id="lbl-record">Grabar y Descargar (.webm)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- ESCENARIO 16:9 CANVAS -->
+        <div id="stage-wrap" class="relative w-full aspect-video rounded-2xl overflow-hidden border border-[#F8C54C]/35 bg-[#120420] shadow-2xl">
+          <canvas id="studio-canvas" width="1280" height="720" class="w-full h-full block"></canvas>
+          <video id="bg-video-el" class="hidden" playsinline muted loop crossorigin="anonymous"></video>
+          <div id="rec-indicator" class="hidden absolute top-3 right-3 px-3 py-1 rounded-full bg-red-600/90 text-white text-[11px] font-extrabold flex items-center gap-1.5 shadow-lg">
+            <span class="w-2.5 h-2.5 rounded-full bg-white rec-dot"></span><span>GRABANDO HD (.WEBM)</span>
+          </div>
+        </div>
+
+        <!-- GUIÓN Y LÍNEA DE TIEMPO POR ESCENAS -->
+        <div class="rounded-2xl bg-[#130423] border border-white/10 p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span id="scene-badge" class="font-extrabold uppercase tracking-wider text-[#F0D25E]">0. INTRO</span>
+            <span id="scene-timer" class="font-extrabold tabular-nums text-purple-200/80">0S / 48S</span>
+          </div>
+          <div id="scene-script" class="text-sm font-medium text-purple-50 leading-relaxed min-h-[24px]">
+            Bienvenidos al sorteo oficial de El Arrejuntao, Lotería de Cojedes, a través de Asterisco Siete.
+          </div>
+          <div id="scene-pills" class="flex flex-wrap gap-1.5 pt-1"></div>
+        </div>
+      </div>
+
+      <!-- ÚLTIMOS SORTEOS PUBLICADOS -->
+      <div class="studio-card p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-base font-extrabold text-white">Últimos Sorteos Publicados</h3>
+          <span class="text-xs text-purple-200/70">Haz clic para cargar en el estudio</span>
+        </div>
+        <div id="published-draws-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const ZODIAC_LIST = {
+      ARI: { name: 'Aries',       sym: '♈' },
+      TAU: { name: 'Tauro',       sym: '♉' },
+      GEM: { name: 'Géminis',     sym: '♊' },
+      CAN: { name: 'Cáncer',      sym: '♋' },
+      LEO: { name: 'Leo',         sym: '♌' },
+      VIR: { name: 'Virgo',       sym: '♍' },
+      LIB: { name: 'Libra',       sym: '♎' },
+      ESC: { name: 'Escorpio',    sym: '♏' },
+      SAG: { name: 'Sagitario',   sym: '♐' },
+      CAP: { name: 'Capricornio', sym: '♑' },
+      ACU: { name: 'Acuario',     sym: '♒' },
+      PIS: { name: 'Piscis',      sym: '♓' }
+    };
+
+    const ANIMALITOS = [
+      ['0', 'Delfín'], ['00', 'Ballena'], ['01', 'Carnero'], ['02', 'Toro'], ['03', 'Ciempiés'], ['04', 'Alacrán'],
+      ['05', 'León'], ['06', 'Rana'], ['07', 'Perico'], ['08', 'Ratón'], ['09', 'Águila'], ['10', 'Tigre'],
+      ['11', 'Gato'], ['12', 'Caballo'], ['13', 'Mono'], ['14', 'Paloma'], ['15', 'Zorro'], ['16', 'Oso'],
+      ['17', 'Pavo'], ['18', 'Burro'], ['19', 'Chivo'], ['20', 'Cochino'], ['21', 'Gallo'], ['22', 'Camello'],
+      ['23', 'Cebra'], ['24', 'Iguana'], ['25', 'Gallina'], ['26', 'Vaca'], ['27', 'Perro'], ['28', 'Zamuro'],
+      ['29', 'Elefante'], ['30', 'Caimán'], ['31', 'Lapa'], ['32', 'Ardilla'], ['33', 'Pescado'], ['34', 'Venado'],
+      ['35', 'Jirafa'], ['36', 'Culebra'], ['37', 'Tortuga'], ['38', 'Búfalo'], ['39', 'Lechuza'], ['40', 'Avispa'],
+      ['41', 'Canguro'], ['42', 'Tucán'], ['43', 'Mariposa'], ['44', 'Chigüire'], ['45', 'Garza'], ['46', 'Puma'],
+      ['47', 'Pavo Real'], ['48', 'Puercoespín'], ['49', 'Pereza'], ['50', 'Canario'], ['51', 'Pelícano'], ['52', 'Pulpo'],
+      ['53', 'Caracol'], ['54', 'Grillo'], ['55', 'Oso Hormiguero'], ['56', 'Tiburón'], ['57', 'Pato'], ['58', 'Hormiga'],
+      ['59', 'Pantera'], ['60', 'Camaleón'], ['61', 'Panda'], ['62', 'Cachicamo'], ['63', 'Cangrejo'], ['64', 'Gavilán'],
+      ['65', 'Araña'], ['66', 'Lobo'], ['67', 'Avestruz'], ['68', 'Jaguar'], ['69', 'Conejo'], ['70', 'Bisonte'],
+      ['71', 'Guacamaya'], ['72', 'Gorila'], ['73', 'Hipopótamo'], ['74', 'Turpial'], ['75', 'Guácharo']
+    ];
+
+    const SCENES = [
+      { id: 'INTRO',         pill: 'Intro',           title: 'INTRO',          duration: 5 },
+      { id: 'TRIPLE_A',      pill: '1. Triple A',     title: '1. TRIPLE A',    duration: 6 },
+      { id: 'TRIPLE_B',      pill: '2. Triple B',     title: '2. TRIPLE B',    duration: 6 },
+      { id: 'TRIPLE_SIGNO',  pill: '3. Triple+Signo', title: '3. TRIPLE+SIGNO',duration: 7 },
+      { id: 'ARRIMAO',       pill: '4. El Arrimao',   title: '4. EL ARRIMAO',  duration: 6 },
+      { id: 'PEGADITO',      pill: '5. El Pegadito',  title: '5. EL PEGADITO', duration: 7 },
+      { id: 'ANIMALITO',     pill: '6. Animalito',    title: '6. ANIMALITO',   duration: 7 },
+      { id: 'RESUMEN',       pill: '7. Resumen Final',title: '7. RESUMEN FINAL',duration: 8 }
+    ];
+
+    function todayVeIso() {
+      const ve = new Date(Date.now() - 4 * 3600 * 1000);
+      return `${ve.getUTCFullYear()}-${String(ve.getUTCMonth() + 1).padStart(2, '0')}-${String(ve.getUTCDate()).padStart(2, '0')}`;
+    }
+
+    function fmtDateSlash(iso) {
+      if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || '';
+      return `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+    }
+
+    const studio = {
+      draw: {
+        hour: '11:00 PM',
+        date: todayVeIso(),
+        drawNumber: '0001',
+        tripleA: '777',
+        tripleB: '321',
+        tripleSigno: '579',
+        signo: 'LEO',
+        arrimao: '0441',
+        pegadito: '11021',
+        animalNum: '05',
+        animalName: 'LEÓN'
+      },
+      sceneIndex: 0,
+      playing: false,
+      sceneStartMs: performance.now(),
+      broadcastStartMs: performance.now(),
+      elapsedTotalSec: 0,
+      publishedDraws: [],
+      introImg: null,
+      hasCustomVideo: false,
+      videoName: '',
+      signImgCache: {},
+      animalImgCache: {},
+      recorder: null,
+      recordedChunks: [],
+      recording: false,
+      spokenSceneIdx: -1
+    };
+
+    const canvas = document.getElementById('studio-canvas');
+    const ctx = canvas.getContext('2d');
+    const bgVideoEl = document.getElementById('bg-video-el');
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function getSignImage(abbrev) {
+      if (!abbrev) return null;
+      if (studio.signImgCache[abbrev]) return studio.signImgCache[abbrev];
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.src = `/demo/app-movil/signos/${abbrev}.png`;
+      studio.signImgCache[abbrev] = img;
+      return img;
+    }
+
+    function getAnimalImage(codeRaw) {
+      const s = String(codeRaw || '0').trim();
+      const key = s === '00' ? '00' : s === '0' ? '0' : String(parseInt(s, 10) || 0);
+      if (studio.animalImgCache[key]) return studio.animalImgCache[key];
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.src = `/demo/app-movil/animales-thumb/${key}.png`;
+      studio.animalImgCache[key] = img;
+      return img;
+    }
+
+    function lookupAnimalName(code) {
+      const clean = String(code || '').trim();
+      const exact = ANIMALITOS.find(a => a[0] === clean || (clean.length === 1 && a[0] === '0' + clean));
+      return exact ? exact[1].toUpperCase() : '';
+    }
+
+    function handleAnimalNumInput(val) {
+      const clean = val.replace(/\D/g, '').slice(0, 2);
+      document.getElementById('inp-animal-num').value = clean;
+      const found = lookupAnimalName(clean);
+      if (found) document.getElementById('inp-animal-name').value = found;
+      syncFormToState();
+    }
+
+    function syncFormToState() {
+      studio.draw = {
+        hour: document.getElementById('inp-hour').value,
+        date: document.getElementById('inp-date').value || todayVeIso(),
+        drawNumber: document.getElementById('inp-draw-num').value.trim(),
+        tripleA: document.getElementById('inp-triple-a').value.trim(),
+        tripleB: document.getElementById('inp-triple-b').value.trim(),
+        tripleSigno: document.getElementById('inp-triple-signo').value.trim(),
+        signo: document.getElementById('inp-signo').value,
+        arrimao: document.getElementById('inp-arrimao').value.trim(),
+        pegadito: document.getElementById('inp-pegadito').value.trim(),
+        animalNum: document.getElementById('inp-animal-num').value.trim(),
+        animalName: document.getElementById('inp-animal-name').value.trim().toUpperCase()
+      };
+      if (studio.draw.signo) getSignImage(studio.draw.signo);
+      if (studio.draw.animalNum) getAnimalImage(studio.draw.animalNum);
+      updateScriptPreview();
+    }
+
+    function applyDrawToForm(d) {
+      document.getElementById('inp-hour').value = d.hour || '11:00 PM';
+      document.getElementById('inp-date').value = d.date || todayVeIso();
+      document.getElementById('inp-draw-num').value = d.drawNumber || '';
+      document.getElementById('inp-triple-a').value = d.tripleA || '';
+      document.getElementById('inp-triple-b').value = d.tripleB || '';
+      document.getElementById('inp-triple-signo').value = d.tripleSigno || '';
+      document.getElementById('inp-signo').value = d.signo || '';
+      document.getElementById('inp-arrimao').value = d.arrimao || '';
+      document.getElementById('inp-pegadito').value = d.pegadito || '';
+      document.getElementById('inp-animal-num').value = d.animalNum || '';
+      document.getElementById('inp-animal-name').value = d.animalName || '';
+      syncFormToState();
+    }
+
+    function clearForm() {
+      applyDrawToForm({
+        hour: document.getElementById('inp-hour').value,
+        date: todayVeIso(),
+        drawNumber: '',
+        tripleA: '', tripleB: '', tripleSigno: '', signo: '',
+        arrimao: '', pegadito: '', animalNum: '', animalName: ''
+      });
+      showToast('Campos limpiados');
+    }
+
+    function fillRandomDraw() {
+      const randDigits = (n) => String(Math.floor(Math.random() * Math.pow(10, n))).padStart(n, '0');
+      const signs = Object.keys(ZODIAC_LIST);
+      const anim = ANIMALITOS[Math.floor(Math.random() * ANIMALITOS.length)];
+      applyDrawToForm({
+        hour: document.getElementById('inp-hour').value,
+        date: document.getElementById('inp-date').value || todayVeIso(),
+        drawNumber: String(Math.floor(100 + Math.random() * 899)).padStart(4, '0'),
+        tripleA: randDigits(3),
+        tripleB: randDigits(3),
+        tripleSigno: randDigits(3),
+        signo: signs[Math.floor(Math.random() * signs.length)],
+        arrimao: randDigits(4),
+        pegadito: randDigits(5),
+        animalNum: anim[0],
+        animalName: anim[1].toUpperCase()
+      });
+      studio.sceneStartMs = performance.now();
+      showToast('🎲 Sorteo aleatorio cargado en el estudio');
+    }
+
+    function handleIntroUpload(input) {
+      const f = input.files && input.files[0];
+      if (!f) return;
+      const url = URL.createObjectURL(f);
+      const img = new Image();
+      img.onload = () => {
+        studio.introImg = img;
+        document.getElementById('lbl-intro-btn').textContent = '🖼️ Intro Cargado';
+        document.getElementById('media-status-label').textContent = `Intro cargado: ${f.name}`;
+        showToast(`✓ Intro cargado: ${f.name}`);
+      };
+      img.src = url;
+    }
+
+    function handleVideoUpload(input) {
+      const f = input.files && input.files[0];
+      if (!f) return;
+      const url = URL.createObjectURL(f);
+      bgVideoEl.src = url;
+      bgVideoEl.play().catch(() => {});
+      studio.hasCustomVideo = true;
+      studio.videoName = f.name;
+      document.getElementById('media-status-label').textContent = `Video cargado: ${f.name}`;
+      showToast(`✓ Video del sorteo cargado: ${f.name}`);
+    }
+
+    function clearUploadedMedia() {
+      studio.introImg = null;
+      studio.hasCustomVideo = false;
+      studio.videoName = '';
+      bgVideoEl.pause();
+      bgVideoEl.removeAttribute('src');
+      document.getElementById('lbl-intro-btn').textContent = '🖼️ Intro';
+      document.getElementById('media-status-label').textContent = 'Escenario Oficial TV 16:9 listo (puedes subir tu propio video o intro opcional)';
+      showToast('Video e intro removidos');
+    }
+
+    function downloadFinalSnapshot() {
+      selectScene(SCENES.length - 1, false);
+      setTimeout(() => {
+        const a = document.createElement('a');
+        a.download = `ElArrejuntao_${studio.draw.date}_${studio.draw.hour.replace(/[:\s]/g,'')}.png`;
+        a.href = canvas.toDataURL('image/png');
+        a.click();
+        showToast('📸 Captura HD 16:9 descargada');
+      }, 150);
+    }
+
+    // =========================================================================
+    // GUIÓN Y VOZ DE LA PROMOTORA (SINCRONIZADA)
+    // =========================================================================
+    function getSceneScript(sceneIdx) {
+      const d = studio.draw;
+      const mode = document.getElementById('sel-voice-mode')?.value || 'RESULTS';
+      const signoName = ZODIAC_LIST[d.signo]?.name || d.signo || 'sin signo';
+      const dateStr = fmtDateSlash(d.date);
+      const id = SCENES[sceneIdx]?.id;
+
+      if (id === 'INTRO') {
+        if (mode === 'FAST') return `Sorteo El Arrejuntao, ${d.hour}, fecha ${dateStr}.`;
+        return `Bienvenidos a la transmisión oficial de El Arrejuntao, Lotería de Cojedes, sorteo de las ${d.hour} del ${dateStr}, presentado por Asterisco Siete.`;
+      }
+      if (id === 'TRIPLE_A') {
+        return `En Triple A, el resultado ganador es el ${d.tripleA ? d.tripleA.split('').join(' ') : 'pendiente'}.`;
+      }
+      if (id === 'TRIPLE_B') {
+        return `En Triple B, el número favorecido es el ${d.tripleB ? d.tripleB.split('').join(' ') : 'pendiente'}.`;
+      }
+      if (id === 'TRIPLE_SIGNO') {
+        return `En Triple más Signo, el resultado es el ${d.tripleSigno ? d.tripleSigno.split('').join(' ') : 'pendiente'}, signo ${signoName}.`;
+      }
+      if (id === 'ARRIMAO') {
+        return `En El Arrimao de cuatro cifras, el ganador es el ${d.arrimao ? d.arrimao.split('').join(' ') : 'pendiente'}.`;
+      }
+      if (id === 'PEGADITO') {
+        return `Premio mayor con El Pegadito de cinco cifras: ${d.pegadito ? d.pegadito.split('').join(' ') : 'pendiente'}.`;
+      }
+      if (id === 'ANIMALITO') {
+        return `En el Animalito ganador, número ${d.animalNum || '00'}, ${d.animalName || 'Animalito'}.`;
+      }
+      return `Resumen oficial de las ${d.hour}: Triple A ${d.tripleA}, Triple B ${d.tripleB}, Triple más Signo ${d.tripleSigno} ${signoName}, y Animalito ${d.animalNum} ${d.animalName}. Juega en Asterisco Siete.`;
+    }
+
+    function speakText(text) {
+      if (!document.getElementById('chk-voice').checked) return;
+      if (!('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'es-ES';
+        u.rate = parseFloat(document.getElementById('rng-rate').value) || 1.0;
+        const selIdx = parseInt(document.getElementById('sel-tts-voice').value, 10);
+        const voices = window.speechSynthesis.getVoices();
+        if (!isNaN(selIdx) && voices[selIdx]) u.voice = voices[selIdx];
+        window.speechSynthesis.speak(u);
+      } catch {}
+    }
+
+    function populateVoices() {
+      if (!('speechSynthesis' in window)) return;
+      const sel = document.getElementById('sel-tts-voice');
+      const voices = window.speechSynthesis.getVoices();
+      const esVoices = voices
+        .map((v, idx) => ({ v, idx }))
+        .filter(x => (x.v.lang || '').toLowerCase().startsWith('es'));
+      const list = esVoices.length ? esVoices : voices.map((v, idx) => ({ v, idx })).slice(0, 12);
+      if (!list.length) {
+        sel.innerHTML = `<option value="-1">Voz Español (Sistema)</option>`;
+        return;
+      }
+      sel.innerHTML = list.map(x => `<option value="${x.idx}">${x.v.name} (${x.v.lang})</option>`).join('');
+      const googleEs = list.find(x => x.v.name.toLowerCase().includes('google') && x.v.lang.toLowerCase().startsWith('es'));
+      if (googleEs) sel.value = String(googleEs.idx);
+    }
+
+    function totalBroadcastSec() {
+      const waitBonus = parseFloat(document.getElementById('rng-wait')?.value || 1.6);
+      return Math.round(SCENES.reduce((a, s) => a + s.duration + (s.id !== 'INTRO' ? waitBonus : 0), 0));
+    }
+
+    function renderScenePills() {
+      const wrap = document.getElementById('scene-pills');
+      wrap.innerHTML = SCENES.map((s, idx) => `
+        <button type="button" onclick="selectScene(${idx}, true)"
+          class="px-3 py-1.5 rounded-full text-xs font-extrabold cursor-pointer transition ${studio.sceneIndex === idx ? 'bg-[#F8C54C] text-[#21063A] shadow' : 'bg-white/5 text-purple-200 border border-white/10 hover:bg-white/10'}">
+          ${s.pill}
+        </button>
+      `).join('');
+    }
+
+    function updateScriptPreview() {
+      const sc = SCENES[studio.sceneIndex] || SCENES[0];
+      document.getElementById('scene-badge').textContent = sc.title;
+      document.getElementById('scene-script').textContent = getSceneScript(studio.sceneIndex);
+      renderScenePills();
+    }
+
+    function selectScene(idx, speak = false) {
+      studio.sceneIndex = Math.max(0, Math.min(SCENES.length - 1, idx));
+      studio.sceneStartMs = performance.now();
+      studio.spokenSceneIdx = speak ? -1 : studio.sceneIndex;
+      updateScriptPreview();
+      if (speak) {
+        studio.spokenSceneIdx = studio.sceneIndex;
+        speakText(getSceneScript(studio.sceneIndex));
+      }
+    }
+
+    function startBroadcast() {
+      syncFormToState();
+      studio.playing = true;
+      studio.sceneIndex = 0;
+      studio.sceneStartMs = performance.now();
+      studio.broadcastStartMs = performance.now();
+      studio.spokenSceneIdx = -1;
+      updateScriptPreview();
+      showToast('▶️ Reproduciendo sorteo oficial en escenario 16:9');
+    }
+
+    function stopBroadcast() {
+      studio.playing = false;
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      if (studio.recording) toggleRecordWebm();
+      showToast('⏹ Transmisión detenida');
+    }
+
+    function toggleFullscreenStage() {
+      const el = document.getElementById('stage-wrap');
+      if (!document.fullscreenElement) {
+        el.requestFullscreen?.().catch(() => {});
+      } else {
+        document.exitFullscreen?.().catch(() => {});
+      }
+    }
+
+    function toggleRecordWebm() {
+      if (studio.recording) {
+        try { studio.recorder.stop(); } catch {}
+        studio.recording = false;
+        document.getElementById('rec-indicator').classList.add('hidden');
+        document.getElementById('lbl-record').textContent = 'Grabar y Descargar (.webm)';
+        return;
+      }
+      if (!canvas.captureStream || !window.MediaRecorder) {
+        return showToast('Tu navegador no soporta grabación directa .webm');
+      }
+      try {
+        const stream = canvas.captureStream(30);
+        const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+          ? 'video/webm;codecs=vp9'
+          : 'video/webm';
+        studio.recordedChunks = [];
+        studio.recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 4_500_000 });
+        studio.recorder.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) studio.recordedChunks.push(ev.data);
+        };
+        studio.recorder.onstop = () => {
+          const blob = new Blob(studio.recordedChunks, { type: 'video/webm' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `ElArrejuntao_${studio.draw.date}_${studio.draw.hour.replace(/[:\s]/g,'')}.webm`;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 5000);
+          showToast('✓ Video HD (.webm) descargado correctamente');
+        };
+        studio.recorder.start();
+        studio.recording = true;
+        document.getElementById('rec-indicator').classList.remove('hidden');
+        document.getElementById('lbl-record').textContent = 'Detener y Guardar (.webm)';
+        startBroadcast();
+      } catch (err) {
+        showToast('No se pudo iniciar la grabación: ' + err.message);
+      }
+    }
+
+    // =========================================================================
+    // MOTOR GRÁFICO 16:9 (1280x720) — ESCENARIO TELEVISIVO OFICIAL *SIETE
+    // =========================================================================
+    function roundRectPath(c, x, y, w, h, r) {
+      c.beginPath();
+      c.moveTo(x + r, y);
+      c.arcTo(x + w, y, x + w, y + h, r);
+      c.arcTo(x + w, y + h, x, y + h, r);
+      c.arcTo(x, y + h, x, y, r);
+      c.arcTo(x, y, x + w, y, r);
+      c.closePath();
+    }
+
+    function drawStudioBackdrop(c, W, H, tSec) {
+      // Fondo elegante estudio crema / mármol / oro (como escenario TV oficial)
+      const bg = c.createLinearGradient(0, 0, W, H);
+      bg.addColorStop(0, '#D8C7AF');
+      bg.addColorStop(0.5, '#EFE5D6');
+      bg.addColorStop(1, '#CDB799');
+      c.fillStyle = bg;
+      c.fillRect(0, 0, W, H);
+
+      // Paneles acanalados cálidos a los lados
+      c.fillStyle = 'rgba(130, 95, 58, 0.16)';
+      for (let x = 20; x < W; x += 26) {
+        if (x > 260 && x < W - 260) continue;
+        c.fillRect(x, 0, 10, H * 0.78);
+      }
+
+      // Columnas iluminadas izquierda y derecha
+      const drawPillar = (px, pw) => {
+        const pg = c.createLinearGradient(px, 0, px + pw, 0);
+        pg.addColorStop(0, '#CBB89D');
+        pg.addColorStop(0.45, '#FBF7F0');
+        pg.addColorStop(1, '#B89E7C');
+        c.fillStyle = pg;
+        c.fillRect(px, 20, pw, H * 0.72);
+        c.fillStyle = '#D9AF4A';
+        c.fillRect(px - 4, 20, pw + 8, 12);
+        c.fillRect(px - 4, H * 0.72 + 12, pw + 8, 10);
+      };
+      drawPillar(190, 74);
+      drawPillar(W - 264, 74);
+
+      // Suelo reflejante del estudio
+      const floor = c.createLinearGradient(0, H * 0.74, 0, H);
+      floor.addColorStop(0, '#E4D5BE');
+      floor.addColorStop(1, '#BFA98C');
+      c.fillStyle = floor;
+      c.fillRect(0, H * 0.74, W, H * 0.26);
+
+      // Lámparas doradas colgantes izquierda
+      const lamps = [[120, 150], [155, 225], [100, 260], [148, 315]];
+      lamps.forEach(([lx, ly], idx) => {
+        c.strokeStyle = 'rgba(180, 140, 65, 0.55)';
+        c.lineWidth = 2;
+        c.beginPath(); c.moveTo(lx, 0); c.lineTo(lx, ly); c.stroke();
+        const glow = c.createRadialGradient(lx, ly, 2, lx, ly, 28 + Math.sin(tSec * 2 + idx) * 3);
+        glow.addColorStop(0, 'rgba(255, 245, 200, 0.95)');
+        glow.addColorStop(0.4, 'rgba(248, 197, 76, 0.45)');
+        glow.addColorStop(1, 'rgba(248, 197, 76, 0)');
+        c.fillStyle = glow;
+        c.beginPath(); c.arc(lx, ly, 30, 0, Math.PI * 2); c.fill();
+      });
+
+      // Podio curvo blanco/oro debajo de la pantalla
+      const podX = 355, podY = 556, podW = 570, podH = 112;
+      c.save();
+      c.shadowColor = 'rgba(60, 38, 16, 0.28)';
+      c.shadowBlur = 26;
+      c.shadowOffsetY = 12;
+      const podGrad = c.createLinearGradient(podX, podY, podX + podW, podY);
+      podGrad.addColorStop(0, '#D8CCB9');
+      podGrad.addColorStop(0.5, '#FAF6EE');
+      podGrad.addColorStop(1, '#CEBEA6');
+      c.fillStyle = podGrad;
+      roundRectPath(c, podX, podY, podW, podH, 36);
+      c.fill();
+      c.restore();
+      c.strokeStyle = '#D9B14C';
+      c.lineWidth = 3;
+      roundRectPath(c, podX + 8, podY + 8, podW - 16, podH - 16, 30);
+      c.stroke();
+
+      // Marco dorado de la pantalla gigante TV
+      const tvX = 290, tvY = 98, tvW = 700, tvH = 442;
+      c.save();
+      c.shadowColor = 'rgba(35, 12, 50, 0.45)';
+      c.shadowBlur = 32;
+      c.shadowOffsetY = 14;
+      c.fillStyle = '#C9A145';
+      roundRectPath(c, tvX - 10, tvY - 10, tvW + 20, tvH + 20, 18);
+      c.fill();
+      c.restore();
+
+      return { tvX, tvY, tvW, tvH };
+    }
+
+    function drawReelDigits(c, digitsStr, boxX, boxY, boxW, boxH, spinProgress, accentColor = '#FFFFFF') {
+      const chars = (digitsStr || '').split('');
+      const count = Math.max(1, chars.length);
+      const gap = 14;
+      const cellW = Math.min(118, (boxW - gap * (count - 1)) / count);
+      const totalW = cellW * count + gap * (count - 1);
+      let startX = boxX + (boxW - totalW) / 2;
+
+      chars.forEach((ch, idx) => {
+        const cx = startX + idx * (cellW + gap);
+        // Tarjeta oscura del rodillo
+        const g = c.createLinearGradient(cx, boxY, cx, boxY + boxH);
+        g.addColorStop(0, '#4E0C0C');
+        g.addColorStop(0.5, '#6D1414');
+        g.addColorStop(1, '#3D0808');
+        c.fillStyle = g;
+        roundRectPath(c, cx, boxY, cellW, boxH, 14);
+        c.fill();
+        c.strokeStyle = 'rgba(248, 197, 76, 0.72)';
+        c.lineWidth = 2.5;
+        c.stroke();
+
+        // Efecto rodillo girando por dígito escalonado
+        const lockPoint = 0.25 + (idx / Math.max(1, count)) * 0.45;
+        const settled = spinProgress >= lockPoint;
+        const targetDigit = /^\d$/.test(ch) ? parseInt(ch, 10) : 0;
+
+        c.save();
+        roundRectPath(c, cx + 3, boxY + 3, cellW - 6, boxH - 6, 11);
+        c.clip();
+        c.fillStyle = accentColor;
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        const fontSize = count >= 5 ? 74 : count === 4 ? 86 : 104;
+        c.font = `800 ${fontSize}px "Plus Jakarta Sans", sans-serif`;
+
+        if (settled) {
+          c.fillText(ch, cx + cellW / 2, boxY + boxH / 2 + 4);
+        } else {
+          const speed = (lockPoint - spinProgress) * 28;
+          const offsetY = (speed % 1) * boxH;
+          const dMid = (targetDigit + Math.floor(speed)) % 10;
+          const dPrev = (dMid + 9) % 10;
+          const dNext = (dMid + 1) % 10;
+          c.globalAlpha = 0.45;
+          c.fillText(String(dPrev), cx + cellW / 2, boxY + boxH / 2 - boxH * 0.55 + offsetY);
+          c.globalAlpha = 0.95;
+          c.fillText(String(dMid), cx + cellW / 2, boxY + boxH / 2 + offsetY - boxH * 0.15);
+          c.globalAlpha = 0.45;
+          c.fillText(String(dNext), cx + cellW / 2, boxY + boxH / 2 + boxH * 0.55 + offsetY);
+        }
+        c.restore();
+      });
+    }
+
+    function drawTvScreenContent(c, tv, sceneElapsedSec, sceneDuration) {
+      const { tvX, tvY, tvW, tvH } = tv;
+      const d = studio.draw;
+      const sc = SCENES[studio.sceneIndex] || SCENES[0];
+      const spinProgress = Math.min(1, sceneElapsedSec / Math.max(1.2, parseFloat(document.getElementById('rng-wait')?.value || 1.6) + 0.6));
+
+      c.save();
+      roundRectPath(c, tvX, tvY, tvW, tvH, 10);
+      c.clip();
+
+      // Fondo pantalla TV: rojo vino real / morado si video no está activo
+      if (studio.hasCustomVideo && bgVideoEl.readyState >= 2) {
+        c.drawImage(bgVideoEl, tvX, tvY, tvW, tvH);
+        c.fillStyle = 'rgba(26, 6, 40, 0.45)';
+        c.fillRect(tvX, tvY, tvW, tvH);
+      } else {
+        const scrGrad = c.createRadialGradient(tvX + tvW / 2, tvY + tvH * 0.45, 40, tvX + tvW / 2, tvY + tvH / 2, tvW * 0.72);
+        scrGrad.addColorStop(0, '#9B1C1C');
+        scrGrad.addColorStop(0.65, '#6B1014');
+        scrGrad.addColorStop(1, '#3B0612');
+        c.fillStyle = scrGrad;
+        c.fillRect(tvX, tvY, tvW, tvH);
+      }
+
+      // Barra superior blanca/crema dentro de la pantalla TV
+      c.fillStyle = '#FBF7F0';
+      c.fillRect(tvX, tvY, tvW, 44);
+      c.fillStyle = '#D9AF4A';
+      c.fillRect(tvX, tvY + 44, tvW, 3);
+
+      // Marca *siete + resultados acumulados arriba
+      c.fillStyle = '#2A0845';
+      c.font = '800 17px "Fraunces", serif';
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      c.fillText('* siete · EL ARREJUNTAO', tvX + 16, tvY + 23);
+
+      // Chips de resultados ya revelados
+      c.font = '800 13px "Plus Jakarta Sans", sans-serif';
+      c.fillStyle = '#8B1A1A';
+      let chipX = tvX + 245;
+      if (studio.sceneIndex >= 1 && d.tripleA) {
+        c.fillText(`A: ${d.tripleA}`, chipX, tvY + 23);
+        chipX += 70;
+      }
+      if (studio.sceneIndex >= 2 && d.tripleB) {
+        c.fillText(`B: ${d.tripleB}`, chipX, tvY + 23);
+      }
+
+      c.textAlign = 'right';
+      c.fillStyle = '#4A148C';
+      c.font = '700 13px "Plus Jakarta Sans", sans-serif';
+      c.fillText(`${d.hour}  ·  ${fmtDateSlash(d.date)}  ·  #${d.drawNumber || '0001'}`, tvX + tvW - 16, tvY + 23);
+
+      const innerY = tvY + 62;
+      const innerH = tvH - 76;
+
+      if (sc.id === 'INTRO') {
+        if (studio.introImg && studio.introImg.complete) {
+          c.drawImage(studio.introImg, tvX, tvY + 47, tvW, tvH - 47);
+        } else {
+          c.textAlign = 'center';
+          c.fillStyle = '#F8C54C';
+          c.font = '800 18px "Plus Jakarta Sans", sans-serif';
+          c.fillText('LOTERÍA DE COJEDES · TRANSMISIÓN OFICIAL', tvX + tvW / 2, innerY + 68);
+          c.fillStyle = '#FFFFFF';
+          c.font = '800 58px "Fraunces", serif';
+          c.fillText('EL ARREJUNTAO', tvX + tvW / 2, innerY + 152);
+          c.fillStyle = '#F8C54C';
+          c.font = '800 28px "Plus Jakarta Sans", sans-serif';
+          c.fillText(`SORTEO ${d.hour} · ${fmtDateSlash(d.date)}`, tvX + tvW / 2, innerY + 225);
+          c.fillStyle = 'rgba(255,255,255,0.85)';
+          c.font = '600 17px "Plus Jakarta Sans", sans-serif';
+          c.fillText('Resultados Oficiales en Vivo · *siete A un toque', tvX + tvW / 2, innerY + 286);
+        }
+      } else if (sc.id === 'TRIPLE_A') {
+        c.textAlign = 'center';
+        c.fillStyle = '#F8C54C';
+        c.font = '800 32px "Plus Jakarta Sans", sans-serif';
+        c.fillText('TRIPLE A', tvX + tvW / 2, innerY + 46);
+        drawReelDigits(c, (d.tripleA || '---').padEnd(3, '-'), tvX + 110, innerY + 95, tvW - 220, 210, spinProgress, '#F8C54C');
+      } else if (sc.id === 'TRIPLE_B') {
+        c.textAlign = 'center';
+        c.fillStyle = '#F8C54C';
+        c.font = '800 32px "Plus Jakarta Sans", sans-serif';
+        c.fillText('TRIPLE B', tvX + tvW / 2, innerY + 46);
+        drawReelDigits(c, (d.tripleB || '---').padEnd(3, '-'), tvX + 110, innerY + 95, tvW - 220, 210, spinProgress, '#FFFFFF');
+      } else if (sc.id === 'TRIPLE_SIGNO') {
+        c.textAlign = 'center';
+        c.fillStyle = '#F8C54C';
+        c.font = '800 32px "Plus Jakarta Sans", sans-serif';
+        c.fillText('TRIPLE + SIGNO', tvX + tvW / 2, innerY + 46);
+        drawReelDigits(c, (d.tripleSigno || '---').padEnd(3, '-'), tvX + 55, innerY + 95, 410, 210, spinProgress, '#FFFFFF');
+        // Medalla del Signo Zodiacal a la derecha (como en tu diseño)
+        const sx = tvX + 485, sy = innerY + 95, sw = 165, sh = 210;
+        c.fillStyle = '#4A0C0C';
+        roundRectPath(c, sx, sy, sw, sh, 14);
+        c.fill();
+        c.strokeStyle = 'rgba(248, 197, 76, 0.78)';
+        c.lineWidth = 2.5;
+        c.stroke();
+        const sImg = getSignImage(d.signo);
+        const sMeta = ZODIAC_LIST[d.signo] || { name: 'SIGNO', sym: '✨' };
+        if (sImg && sImg.complete && sImg.naturalWidth > 0) {
+          c.save();
+          c.beginPath();
+          c.arc(sx + sw / 2, sy + 88, 56, 0, Math.PI * 2);
+          c.clip();
+          c.drawImage(sImg, sx + sw / 2 - 56, sy + 32, 112, 112);
+          c.restore();
+        } else {
+          c.fillStyle = '#F8C54C';
+          c.font = '700 62px serif';
+          c.fillText(sMeta.sym, sx + sw / 2, sy + 95);
+        }
+        c.fillStyle = '#F8C54C';
+        c.font = '800 20px "Plus Jakarta Sans", sans-serif';
+        c.fillText(sMeta.name.toUpperCase(), sx + sw / 2, sy + 178);
+      } else if (sc.id === 'ARRIMAO') {
+        c.textAlign = 'center';
+        c.fillStyle = '#F8C54C';
+        c.font = '800 32px "Plus Jakarta Sans", sans-serif';
+        c.fillText('EL ARRIMAO (6.000 x 1)', tvX + tvW / 2, innerY + 46);
+        drawReelDigits(c, (d.arrimao || '----').padEnd(4, '-'), tvX + 65, innerY + 95, tvW - 130, 210, spinProgress, '#93C5FD');
+      } else if (sc.id === 'PEGADITO') {
+        c.textAlign = 'center';
+        c.fillStyle = '#F8C54C';
+        c.font = '800 32px "Plus Jakarta Sans", sans-serif';
+        c.fillText('🏆 EL PEGADITO · PREMIO MAYOR (60.000 x 1)', tvX + tvW / 2, innerY + 46);
+        drawReelDigits(c, (d.pegadito || '-----').padEnd(5, '-'), tvX + 40, innerY + 95, tvW - 80, 210, spinProgress, '#F8C54C');
+      } else if (sc.id === 'ANIMALITO') {
+        c.textAlign = 'center';
+        c.fillStyle = '#F8C54C';
+        c.font = '800 30px "Plus Jakarta Sans", sans-serif';
+        c.fillText('ANIMALITO GANADOR', tvX + tvW / 2, innerY + 38);
+
+        const cardX = tvX + 185, cardY = innerY + 62, cardW = 330, cardH = 285;
+        const cg = c.createLinearGradient(cardX, cardY, cardX, cardY + cardH);
+        cg.addColorStop(0, '#F5DC73');
+        cg.addColorStop(1, '#C99B24');
+        c.fillStyle = cg;
+        roundRectPath(c, cardX, cardY, cardW, cardH, 22);
+        c.fill();
+        c.fillStyle = '#2A0845';
+        c.font = '800 46px "Plus Jakarta Sans", sans-serif';
+        c.fillText(`#${d.animalNum || '00'}`, cardX + cardW / 2, cardY + 46);
+
+        const aImg = getAnimalImage(d.animalNum);
+        if (aImg && aImg.complete && aImg.naturalWidth > 0) {
+          c.drawImage(aImg, cardX + cardW / 2 - 78, cardY + 68, 156, 156);
+        }
+        c.fillStyle = '#2A0845';
+        roundRectPath(c, cardX + 24, cardY + 232, cardW - 48, 38, 12);
+        c.fill();
+        c.fillStyle = '#F8C54C';
+        c.font = '800 20px "Plus Jakarta Sans", sans-serif';
+        c.fillText((d.animalName || 'ANIMALITO').toUpperCase(), cardX + cardW / 2, cardY + 252);
+      } else {
+        // 7. RESUMEN FINAL
+        c.textAlign = 'center';
+        c.fillStyle = '#F8C54C';
+        c.font = '800 24px "Plus Jakarta Sans", sans-serif';
+        c.fillText(`RESUMEN OFICIAL · SORTEO ${d.hour} (${fmtDateSlash(d.date)})`, tvX + tvW / 2, innerY + 26);
+
+        const boxes = [
+          ['TRIPLE A', d.tripleA || '---', '#F8C54C'],
+          ['TRIPLE B', d.tripleB || '---', '#FFFFFF'],
+          ['TRIPLE + SIGNO', `${d.tripleSigno || '---'} ${(ZODIAC_LIST[d.signo]?.name || '').toUpperCase()}`, '#F5A3F7'],
+          ['EL ARRIMAO', d.arrimao || '----', '#93C5FD'],
+          ['EL PEGADITO', d.pegadito || '-----', '#F8C54C'],
+          ['ANIMALITO', `#${d.animalNum || '00'} ${d.animalName || ''}`, '#4ADE80']
+        ];
+        boxes.forEach((b, i) => {
+          const col = i % 3;
+          const row = Math.floor(i / 3);
+          const bx = tvX + 28 + col * 218;
+          const by = innerY + 58 + row * 142;
+          c.fillStyle = 'rgba(26, 6, 40, 0.72)';
+          roundRectPath(c, bx, by, 204, 124, 16);
+          c.fill();
+          c.strokeStyle = 'rgba(248, 197, 76, 0.55)';
+          c.lineWidth = 2;
+          c.stroke();
+          c.fillStyle = '#E6D35C';
+          c.font = '700 12px "Plus Jakarta Sans", sans-serif';
+          c.fillText(b[0], bx + 102, by + 30);
+          c.fillStyle = b[2];
+          c.font = b[1].length > 10 ? '800 21px "Plus Jakarta Sans", sans-serif' : '800 36px "Plus Jakarta Sans", sans-serif';
+          c.fillText(b[1], bx + 102, by + 82);
+        });
+      }
+
+      c.restore();
+    }
+
+    function animationLoop(nowMs) {
+      const waitBonus = parseFloat(document.getElementById('rng-wait')?.value || 1.6);
+      const curScene = SCENES[studio.sceneIndex] || SCENES[0];
+      const curDur = curScene.duration + (curScene.id !== 'INTRO' ? waitBonus : 0);
+      const sceneElapsedSec = (nowMs - studio.sceneStartMs) / 1000;
+
+      if (studio.playing) {
+        if (studio.spokenSceneIdx !== studio.sceneIndex) {
+          studio.spokenSceneIdx = studio.sceneIndex;
+          speakText(getSceneScript(studio.sceneIndex));
+        }
+        const totalSec = totalBroadcastSec();
+        const elapsedAll = Math.min(totalSec, Math.floor((nowMs - studio.broadcastStartMs) / 1000));
+        document.getElementById('scene-timer').textContent = `${elapsedAll}S / ${totalSec}S`;
+
+        if (sceneElapsedSec >= curDur) {
+          if (studio.sceneIndex < SCENES.length - 1) {
+            studio.sceneIndex += 1;
+            studio.sceneStartMs = nowMs;
+            updateScriptPreview();
+          } else {
+            studio.playing = false;
+            if (studio.recording) toggleRecordWebm();
+            showToast('✓ Transmisión oficial finalizada');
+          }
+        }
+      } else {
+        const totalSec = totalBroadcastSec();
+        const offsetBefore = SCENES.slice(0, studio.sceneIndex).reduce((a, s) => a + s.duration + (s.id !== 'INTRO' ? waitBonus : 0), 0);
+        document.getElementById('scene-timer').textContent = `${Math.round(offsetBefore)}S / ${totalSec}S`;
+      }
+
+      const tv = drawStudioBackdrop(ctx, canvas.width, canvas.height, nowMs / 1000);
+      drawTvScreenContent(ctx, tv, sceneElapsedSec, curDur);
+      requestAnimationFrame(animationLoop);
+    }
+
+    // =========================================================================
+    // PUBLICACIÓN EN SERVIDOR Y CARGA DE ÚLTIMOS SORTEOS OFICIALES
+    // =========================================================================
+    function renderPublishedDraws() {
+      const grid = document.getElementById('published-draws-grid');
+      if (!studio.publishedDraws.length) {
+        grid.innerHTML = `<div class="col-span-2 text-xs text-purple-200/70 py-4 text-center">Aún no hay sorteos publicados. Toca "Publicar Sorteo y Actualizar Estudio" para guardarlo aquí.</div>`;
+        return;
+      }
+      grid.innerHTML = studio.publishedDraws.slice(0, 8).map((d, idx) => `
+        <button type="button" onclick="loadPublishedDraw(${idx})"
+          class="rounded-2xl bg-[#130423] border border-white/15 hover:border-[#F8C54C]/70 p-3.5 text-left transition cursor-pointer space-y-1">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="font-extrabold text-[#F8C54C] tabular-nums">${fmtDateSlash(d.date)} · ${d.hour}</span>
+            <span class="text-[11px] text-purple-200/70 tabular-nums">Sorteo #${d.drawNumber || '—'}</span>
+          </div>
+          <div class="text-xs font-bold text-white tabular-nums">
+            A: ${d.tripleA || '--'} · B: ${d.tripleB || '--'} · ${d.tripleSigno || '--'} ${d.signo || ''} · #${d.animalNum || '--'} ${d.animalName || ''}
+          </div>
+        </button>
+      `).join('');
+    }
+
+    function loadPublishedDraw(idx) {
+      const d = studio.publishedDraws[idx];
+      if (!d) return;
+      applyDrawToForm(d);
+      studio.sceneStartMs = performance.now();
+      showToast(`✓ Sorteo ${fmtDateSlash(d.date)} · ${d.hour} cargado en el estudio`);
+    }
+
+    async function fetchPublishedDraws() {
+      try {
+        const res = await fetch('/api/estudio/draws', { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data.draws)) {
+            studio.publishedDraws = data.draws;
+            renderPublishedDraws();
+            return;
+          }
+        }
+      } catch {}
+      try {
+        const local = JSON.parse(localStorage.getItem('siete_estudio_draws') || '[]');
+        if (Array.isArray(local)) studio.publishedDraws = local;
+      } catch {}
+      renderPublishedDraws();
+    }
+
+    async function publishCurrentDraw() {
+      syncFormToState();
+      const entry = { ...studio.draw, publishedAt: new Date().toISOString() };
+      studio.publishedDraws.unshift(entry);
+      studio.publishedDraws = studio.publishedDraws.slice(0, 30);
+      try { localStorage.setItem('siete_estudio_draws', JSON.stringify(studio.publishedDraws)); } catch {}
+      renderPublishedDraws();
+      try {
+        await fetch('/api/estudio/draws', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(entry)
+        });
+      } catch {}
+      studio.sceneStartMs = performance.now();
+      showToast('✓ Sorteo publicado y estudio actualizado');
+    }
+
+    async function loadLatestOfficialResults() {
+      showToast('📡 Consultando último sorteo oficial de El Arrejuntao...');
+      try {
+        const res = await fetch(`/api/arrejuntao/results?date=${encodeURIComponent(todayVeIso())}`, { cache: 'no-store' });
+        const data = await res.json();
+        const draws = Array.isArray(data.draws) ? data.draws : [];
+        if (!draws.length) {
+          return showToast('Aún no hay resultados publicados para hoy en elarrejuntao.com');
+        }
+        const latest = draws[draws.length - 1];
+        const bySlug = {};
+        (latest.results || []).forEach(r => { if (r.game?.slug) bySlug[r.game.slug] = r; });
+        const tsParts = String(bySlug['triple-signo']?.result_value || '').trim().split(/\s+/);
+        const animVal = String(bySlug['animalito']?.result_value || '05').trim();
+        applyDrawToForm({
+          hour: latest.draw_time || '11:00 PM',
+          date: todayVeIso(),
+          drawNumber: String(latest.draw_number || ''),
+          tripleA: bySlug['triple-a']?.result_value || '',
+          tripleB: bySlug['triple-b']?.result_value || '',
+          tripleSigno: tsParts[0] || '',
+          signo: (tsParts[1] || '').toUpperCase().slice(0, 3),
+          arrimao: bySlug['el-arrimao']?.result_value || '',
+          pegadito: bySlug['el-pegadito']?.result_value || '',
+          animalNum: animVal,
+          animalName: (bySlug['animalito']?.symbol?.name || lookupAnimalName(animVal) || '').toUpperCase()
+        });
+        showToast(`✓ Cargado sorteo oficial #${latest.draw_number} (${latest.draw_time})`);
+      } catch {
+        showToast('No se pudo conectar con resultados oficiales');
+      }
+    }
+
+    // INIT
+    document.getElementById('inp-date').value = todayVeIso();
+    populateVoices();
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = populateVoices;
+    }
+    syncFormToState();
+    fetchPublishedDraws();
+    requestAnimationFrame(animationLoop);
+  </script>
+</body>
+</html>

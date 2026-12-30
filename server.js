@@ -19,6 +19,7 @@ const KIOSK_FILE = path.join(ROOT_DIR, 'demo', 'kiosco-demo.html');
 const MOBILE_FILE = path.join(ROOT_DIR, 'demo', 'app-movil', 'index.html');
 const FASE1_FILE = path.join(ROOT_DIR, 'aplicacion-primera-fase', 'index.html');
 const FASE1_ADMIN_FILE = path.join(ROOT_DIR, 'aplicacion-primera-fase', 'admin.html');
+const ESTUDIO_FILE = path.join(ROOT_DIR, 'estudio-arrejuntao', 'index.html');
 const ACCESS_FILE = path.join(ROOT_DIR, 'demo', 'acceso-presentacion.html');
 const ADMIN_USERS_FILE = path.join(ROOT_DIR, 'demo', 'admin-usuarios.html');
 const PDVSA_FILE = path.join(ROOT_DIR, 'demo', 'vista-pdvsa.html');
@@ -344,7 +345,8 @@ function loadState() {
         v1FraudLogs: Array.isArray(parsed.v1FraudLogs) ? parsed.v1FraudLogs : [],
         v1TreasuryMovements: Array.isArray(parsed.v1TreasuryMovements) ? parsed.v1TreasuryMovements : [],
         v1Clients: Array.isArray(parsed.v1Clients) && parsed.v1Clients.length ? parsed.v1Clients : defaultState.v1Clients,
-        v1BankConfig: { ...defaultState.v1BankConfig, ...(parsed.v1BankConfig || {}) }
+        v1BankConfig: { ...defaultState.v1BankConfig, ...(parsed.v1BankConfig || {}) },
+        estudioDraws: Array.isArray(parsed.estudioDraws) ? parsed.estudioDraws : []
       };
     }
   } catch (err) {
@@ -1480,6 +1482,31 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, overrides: syncState.stationOverrides });
     }
 
+    // --- ESTUDIO GENERADOR DE VIDEO EL ARREJUNTAO (/estudio) ---
+    if (pathname === '/api/estudio/draws' && req.method === 'GET') {
+      return sendJson(res, 200, { ok: true, draws: syncState.estudioDraws || [] });
+    }
+    if (pathname === '/api/estudio/draws' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const entry = {
+        hour: String(body.hour || '11:00 PM').trim(),
+        date: String(body.date || todayISO()).trim(),
+        drawNumber: String(body.drawNumber || '').trim(),
+        tripleA: String(body.tripleA || '').trim(),
+        tripleB: String(body.tripleB || '').trim(),
+        tripleSigno: String(body.tripleSigno || '').trim(),
+        signo: String(body.signo || '').trim(),
+        arrimao: String(body.arrimao || '').trim(),
+        pegadito: String(body.pegadito || '').trim(),
+        animalNum: String(body.animalNum || '').trim(),
+        animalName: String(body.animalName || '').trim(),
+        publishedAt: new Date().toISOString()
+      };
+      syncState.estudioDraws = [entry, ...(syncState.estudioDraws || [])].slice(0, 40);
+      saveState(syncState);
+      return sendJson(res, 201, { ok: true, draw: entry, draws: syncState.estudioDraws });
+    }
+
     // --- RUTAS PRINCIPALES ---
     if (pathname === '/' || pathname === '/index.html') {
       return serveStaticFile(req, res, KIOSK_FILE);
@@ -1506,6 +1533,14 @@ const server = http.createServer(async (req, res) => {
       pathname === '/admin-primera-fase'
     ) {
       return serveStaticFile(req, res, FASE1_ADMIN_FILE);
+    }
+    if (
+      pathname === '/estudio' ||
+      pathname === '/estudio/' ||
+      pathname === '/estudio-video' ||
+      pathname === '/estudio-video/'
+    ) {
+      return serveStaticFile(req, res, ESTUDIO_FILE);
     }
     if (pathname === '/acceso' || pathname === '/login') {
       return serveStaticFile(req, res, ACCESS_FILE);
@@ -1553,7 +1588,8 @@ const server = http.createServer(async (req, res) => {
     const allowedDemo = path.resolve(ROOT_DIR, 'demo') + path.sep;
     const allowedDocs = path.resolve(ROOT_DIR, 'docs') + path.sep;
     const allowedFase1 = path.resolve(ROOT_DIR, 'aplicacion-primera-fase') + path.sep;
-    if (!safePath.startsWith(allowedDemo) && !safePath.startsWith(allowedDocs) && !safePath.startsWith(allowedFase1)) {
+    const allowedEstudio = path.resolve(ROOT_DIR, 'estudio-arrejuntao') + path.sep;
+    if (!safePath.startsWith(allowedDemo) && !safePath.startsWith(allowedDocs) && !safePath.startsWith(allowedFase1) && !safePath.startsWith(allowedEstudio)) {
       res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
       return res.end('403 Forbidden');
     }
@@ -1572,6 +1608,7 @@ server.listen(PORT, HOST, () => {
   console.log(`  App Movil:         http://localhost:${PORT}/movil`);
   console.log(`  Primera Fase v1.0: http://localhost:${PORT}/primera-fase`);
   console.log(`  Admin v1.0:        http://localhost:${PORT}/primera-fase/admin`);
+  console.log(`  Estudio Video:     http://localhost:${PORT}/estudio`);
   console.log(`  Panel SuperAdmin:  http://localhost:${PORT}/admin-usuarios`);
   console.log(`  Acceso Privado:    http://localhost:${PORT}/acceso`);
 });
