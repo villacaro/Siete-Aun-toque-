@@ -1485,6 +1485,146 @@ const server = http.createServer(async (req, res) => {
     // --- ESTUDIO GENERADOR DE VIDEO EL ARREJUNTAO (/estudio) ---
     const TALENTO_DATA_FILE = path.join(DATA_DIR, 'talento-arrejuntao.jpg');
     const TALENTO_STATIC_FILE = path.join(ROOT_DIR, 'estudio-arrejuntao', 'talento-arrejuntao.jpg');
+    const AI_CONFIG_FILE = path.join(DATA_DIR, 'ai-config.json');
+
+    function getStudioGeminiKey() {
+      if (process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim()) {
+        return process.env.GEMINI_API_KEY.trim();
+      }
+      try {
+        if (fs.existsSync(AI_CONFIG_FILE)) {
+          const parsed = JSON.parse(fs.readFileSync(AI_CONFIG_FILE, 'utf8'));
+          if (parsed && parsed.geminiApiKey) return String(parsed.geminiApiKey).trim();
+        }
+      } catch {}
+      return '';
+    }
+
+    function postHttpsJson(urlStr, payloadObj, extraHeaders = {}) {
+      return new Promise((resolve, reject) => {
+        const body = Buffer.from(JSON.stringify(payloadObj), 'utf8');
+        const u = new URL(urlStr);
+        const reqOut = https.request(
+          {
+            hostname: u.hostname,
+            path: u.pathname + u.search,
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Content-Length': body.length,
+              ...extraHeaders
+            },
+            timeout: 25000
+          },
+          (resp) => {
+            const chunks = [];
+            resp.on('data', (c) => chunks.push(c));
+            resp.on('end', () => {
+              const txt = Buffer.concat(chunks).toString('utf8');
+              try {
+                resolve({ status: resp.statusCode || 500, json: JSON.parse(txt) });
+              } catch {
+                resolve({ status: resp.statusCode || 500, text: txt });
+              }
+            });
+          }
+        );
+        reqOut.on('error', reject);
+        reqOut.on('timeout', () => reqOut.destroy(new Error('Timeout IA')));
+        reqOut.write(body);
+        reqOut.end();
+      });
+    }
+
+    if (pathname === '/api/estudio/ai-status' && req.method === 'GET') {
+      return sendJson(res, 200, { ok: true, hasGeminiKey: Boolean(getStudioGeminiKey()) });
+    }
+
+    if (pathname === '/api/estudio/ai-key' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const key = String(body.apiKey || '').trim();
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+      fs.writeFileSync(AI_CONFIG_FILE, JSON.stringify({ geminiApiKey: key }, null, 2), { encoding: 'utf8', mode: 0o600 });
+      return sendJson(res, 200, { ok: true, hasGeminiKey: Boolean(key) });
+    }
+
+    if (pathname === '/api/estudio/ai-analyze' && req.method === 'POST') {
+      const body = await readJsonBody(req, 10 * 1024 * 1024);
+      const frames = Array.isArray(body.frames) ? body.frames.slice(0, 6) : [];
+      const apiKey = getStudioGeminiKey();
+      if (!apiKey) {
+        return sendJson(res, 200, { ok: false, fallbackOcr: true, reason: 'Sin clave Gemini configurada; usando OCR local integrado.' });
+      }
+      if (!frames.length) {
+        return sendJson(res, 400, { ok: false, error: 'No se recibieron fotogramas del video.' });
+      }
+      try {
+        const parts = [
+          {
+            text:
+              'Eres un Agente IA Presentador oficial de la lotería venezolana "El Arrejuntao (Lotería de Cojedes)". ' +
+              'Analiza los fotogramas de este video oficial del sorteo (presta especial atención al tablero final de RESULTADOS) ' +
+              'y extrae con máxima precisión TODOS los resultados visibles. ' +
+              'Devuelve ÚNICAMENTE un objeto JSON válido (sin markdown, sin texto extra) con estas claves exactas:\n' +
+              '{\n' +
+              '  "hour": "ej. 7:00 PM o 11:00 PM",\n' +
+              '  "date": "YYYY-MM-DD (convierte DD/MM/YYYY a YYYY-MM-DD)",\n' +
+              '  "drawNumber": "ej. 0001",\n' +
+              '  "tripleA": "3 dígitos exactos o vacío",\n' +
+              '  "tripleB": "3 dígitos exactos o vacío",\n' +
+              '  "tripleSigno": "3 dígitos exactos o vacío",\n' +
+              '  "signo": "código de 3 letras: ARI, TAU, GEM, CAN, LEO, VIR, LIB, ESC, SAG, CAP, ACU o PIS",\n' +
+              '  "arrimao": "4 dígitos exactos o vacío",\n' +
+              '  "pegadito": "5 dígitos exactos o vacío",\n' +
+              '  "animalNum": "2 dígitos ej. 68 o 05 o 00",\n' +
+              '  "animalName": "nombre en MAYÚSCULAS ej. JAGUAR",\n' +
+              '  "presenterScript": {\n' +
+              '    "intro": "saludo corto y natural de presentadora venezolana",\n' +
+              '    "tripleA": "frase anunciando Triple A",\n' +
+              '    "tripleB": "frase anunciando Triple B",\n' +
+              '    "tripleSigno": "frase anunciando Triple + Signo",\n' +
+              '    "arrimao": "frase anunciando El Arrimao",\n' +
+              '    "pegadito": "frase anunciando El Pegadito",\n' +
+              '    "animalito": "frase anunciando el Animalito ganador",\n' +
+              '    "resumen": "cierre breve resumiendo los resultados"\n' +
+              '  }\n' +
+              '}'
+          }
+        ];
+        for (const fUrl of frames) {
+          const idx = String(fUrl || '').indexOf('base64,');
+          if (idx > 0) {
+            const mime = String(fUrl).slice(5, idx - 1).split(';')[0] || 'image/jpeg';
+            parts.push({ inlineData: { mimeType: mime, data: String(fUrl).slice(idx + 7) } });
+          }
+        }
+
+        const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+        let parsedResult = null;
+        let lastErr = '';
+        for (const mdl of models) {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${mdl}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const resp = await postHttpsJson(url, {
+            contents: [{ role: 'user', parts }],
+            generationConfig: { temperature: 0.1, responseMimeType: 'application/json' }
+          });
+          const rawTxt = resp?.json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          if (resp.status === 200 && rawTxt) {
+            const cleanJson = rawTxt.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+            parsedResult = JSON.parse(cleanJson);
+            break;
+          }
+          lastErr = resp?.json?.error?.message || `HTTP ${resp.status}`;
+        }
+        if (parsedResult) {
+          return sendJson(res, 200, { ok: true, engine: 'GEMINI_VISION', result: parsedResult });
+        }
+        return sendJson(res, 200, { ok: false, fallbackOcr: true, reason: lastErr || 'Gemini no devolvió JSON' });
+      } catch (err) {
+        return sendJson(res, 200, { ok: false, fallbackOcr: true, reason: err.message });
+      }
+    }
+
     if (pathname === '/api/estudio/talento' && req.method === 'GET') {
       if (fs.existsSync(TALENTO_DATA_FILE)) return serveStaticFile(req, res, TALENTO_DATA_FILE);
       if (fs.existsSync(TALENTO_STATIC_FILE)) return serveStaticFile(req, res, TALENTO_STATIC_FILE);

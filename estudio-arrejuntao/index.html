@@ -10,6 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <title>*siete — Estudio Generador de Video · El Arrejuntao (Lotería de Cojedes)</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <style>
     :root {
       --bg-deep: #150427;
@@ -182,15 +183,43 @@
             <option value="HIDE">Ocultar Talento</option>
           </select>
         </div>
-        <div class="flex items-center justify-between text-[11px] pt-0.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] pt-0.5">
           <label class="inline-flex items-center gap-1.5 font-bold text-purple-100 cursor-pointer">
             <input id="chk-video-audio" type="checkbox" checked onchange="syncVideoAudioMute()" class="accent-[#F8C54C] w-3.5 h-3.5" />
-            <span>🔊 Audio del Video</span>
+            <span>🔊 Audio Video</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 font-bold text-purple-100 cursor-pointer">
+            <input id="chk-reels-over" type="checkbox" onchange="studio.showReelsOverVideo=this.checked;" class="accent-[#F8C54C] w-3.5 h-3.5" />
+            <span>🎰 Rodillos encima</span>
           </label>
           <label class="inline-flex items-center gap-1.5 font-bold text-purple-100 cursor-pointer">
             <input id="chk-chyron" type="checkbox" checked onchange="studio.showChyron=this.checked;" class="accent-[#F8C54C] w-3.5 h-3.5" />
-            <span>📺 Cintillo en Vivo</span>
+            <span>📺 Cintillo</span>
           </label>
+        </div>
+
+        <!-- AGENTE IA DE RECONOCIMIENTO DEL VIDEO OFICIAL -->
+        <div class="rounded-xl bg-[#1E0838] border border-[#F8C54C]/40 p-2.5 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-[11px] font-extrabold text-[#F8C54C] flex items-center gap-1.5">
+              <span>🤖 Agente IA Presentadora</span>
+              <span id="ai-engine-badge" class="px-1.5 py-0.5 rounded bg-white/10 text-[9px] text-purple-100">OCR + Visión</span>
+            </div>
+            <button id="btn-ai-scan" type="button" onclick="analyzeUploadedVideoWithAI()"
+              class="px-2.5 py-1 rounded-lg bg-[#F8C54C] text-[#21063A] text-[10px] font-extrabold cursor-pointer">
+              🔍 Leer Resultados del Video
+            </button>
+          </div>
+          <div id="ai-status-msg" class="text-[11px] text-purple-100/90 leading-snug">
+            Al subir el <strong>Video Sorteo</strong>, el Agente IA reconoce los números automáticamente para que la Talento los anuncie sin tapar el video.
+          </div>
+          <details class="text-[10px] text-purple-200/80">
+            <summary class="cursor-pointer font-bold text-[#F0D25E]">🔑 Configurar Gemini Vision IA (opcional · máxima precisión)</summary>
+            <div class="mt-2 flex gap-1.5">
+              <input id="inp-gemini-key" type="password" placeholder="Pega tu API Key de Gemini..." class="studio-input py-1.5 text-[11px] flex-1" />
+              <button type="button" onclick="saveStudioGeminiKey()" class="btn-gold px-3 py-1.5 rounded-lg text-[10px] cursor-pointer shrink-0">Guardar</button>
+            </div>
+          </details>
         </div>
       </div>
 
@@ -460,7 +489,11 @@
       introDurationSec: 5,
       hasCustomVideo: false,
       videoName: '',
+      videoDurationSec: 0,
       videoLayout: 'TV_FRAME', // TV_FRAME | FULL_16_9
+      showReelsOverVideo: false, // Al subir video oficial, NO tapar los números del video por defecto
+      aiScripts: null,
+      aiBusy: false,
       talentoImg: null,
       talentoVideoLoaded: false,
       talentoName: '',
@@ -733,6 +766,16 @@
       const url = URL.createObjectURL(f);
       bgVideoEl.src = url;
       syncVideoAudioMute();
+      bgVideoEl.onloadedmetadata = () => {
+        if (bgVideoEl.duration && isFinite(bgVideoEl.duration)) {
+          studio.videoDurationSec = bgVideoEl.duration;
+          // Ajustar tiempos de los 7 bloques de voz para ir sincronizados al video oficial
+          const seg = Math.max(3, Math.round((bgVideoEl.duration / 7) * 10) / 10);
+          for (let i = 1; i < SCENES.length; i++) SCENES[i].duration = seg;
+        }
+        // Lanzar automáticamente el Agente IA de reconocimiento al cargar el video oficial
+        setTimeout(() => analyzeUploadedVideoWithAI(), 250);
+      };
       bgVideoEl.load();
       bgVideoEl.currentTime = 0;
       bgVideoEl.play().catch(() => {
@@ -741,12 +784,243 @@
       });
       studio.hasCustomVideo = true;
       studio.videoName = f.name;
+      studio.showReelsOverVideo = false;
+      const chkReels = document.getElementById('chk-reels-over');
+      if (chkReels) chkReels.checked = false;
       if (studio.sceneIndex === 0 && !studio.introName) {
         selectScene(1, false);
       }
       updateMediaStatusUi();
-      showToast(`✓ Video del sorteo cargado: ${f.name}`);
+      showToast(`✓ Video oficial cargado: ${f.name} · Iniciando Agente IA...`);
       input.value = '';
+    }
+
+    async function checkAiStatus() {
+      try {
+        const res = await fetch('/api/estudio/ai-status', { cache: 'no-store' });
+        const d = await res.json();
+        const badge = document.getElementById('ai-engine-badge');
+        if (badge) {
+          badge.textContent = d.hasGeminiKey ? '✨ Gemini Vision Activo' : 'OCR Local Integrado';
+          badge.className = d.hasGeminiKey
+            ? 'px-1.5 py-0.5 rounded bg-emerald-500/25 text-[9px] text-emerald-200 font-extrabold'
+            : 'px-1.5 py-0.5 rounded bg-white/10 text-[9px] text-purple-100';
+        }
+      } catch {}
+    }
+
+    async function saveStudioGeminiKey() {
+      const val = document.getElementById('inp-gemini-key')?.value?.trim() || '';
+      try {
+        const res = await fetch('/api/estudio/ai-key', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ apiKey: val })
+        });
+        if (res.ok) {
+          document.getElementById('inp-gemini-key').value = '';
+          await checkAiStatus();
+          showToast(val ? '✓ Clave Gemini Vision IA guardada de forma segura' : 'Clave Gemini removida');
+          if (val && studio.hasCustomVideo) analyzeUploadedVideoWithAI();
+        }
+      } catch {
+        showToast('Error guardando la clave IA');
+      }
+    }
+
+    async function extractFramesFromVideoUrl(videoUrl) {
+      return new Promise((resolve) => {
+        const probe = document.createElement('video');
+        probe.muted = true;
+        probe.playsInline = true;
+        probe.src = videoUrl;
+        const frames = [];
+        const off = document.createElement('canvas');
+        off.width = 960;
+        off.height = 540;
+        const octx = off.getContext('2d');
+
+        probe.onloadedmetadata = async () => {
+          const dur = probe.duration && isFinite(probe.duration) ? probe.duration : 10;
+          // Capturar principalmente el tablero final de resultados (92%, 97%) + escenas intermedias (30%, 62%)
+          const points = [
+            Math.max(0.2, dur * 0.94),
+            Math.max(0.2, dur * 0.85),
+            Math.max(0.2, dur * 0.62),
+            Math.max(0.2, dur * 0.30)
+          ];
+          for (const t of points) {
+            await new Promise((resSeek) => {
+              const timer = setTimeout(resSeek, 1500);
+              probe.onseeked = () => {
+                clearTimeout(timer);
+                try {
+                  octx.drawImage(probe, 0, 0, off.width, off.height);
+                  frames.push(off.toDataURL('image/jpeg', 0.86));
+                } catch {}
+                resSeek();
+              };
+              try { probe.currentTime = Math.min(dur - 0.05, t); } catch { clearTimeout(timer); resSeek(); }
+            });
+          }
+          resolve(frames);
+        };
+        probe.onerror = () => resolve(frames);
+        probe.load();
+      });
+    }
+
+    function parseDrawResultsFromOcrText(rawText) {
+      const txt = String(rawText || '').toUpperCase().replace(/[|]/g, ' ');
+      const out = {};
+      // Hora
+      const hm = txt.match(/\b(10:00\s*A\.?M|1:00\s*P\.?M|01:00\s*P\.?M|4:00\s*P\.?M|04:00\s*P\.?M|7:00\s*P\.?M|07:00\s*P\.?M|11:00\s*P\.?M)\b/);
+      if (hm) out.hour = hm[1].replace(/\s+/g, ' ').replace(/\./g, '').replace(/^0/, '');
+      // Fecha DD/MM/YYYY -> YYYY-MM-DD
+      const dm = txt.match(/\b(\d{2})\/(\d{2})\/(20\d{2})\b/);
+      if (dm) out.date = `${dm[3]}-${dm[2]}-${dm[1]}`;
+      // Sorteo #
+      const sm = txt.match(/SORTEO[\s#:.-]*(\d{3,5})/);
+      if (sm) out.drawNumber = sm[1];
+      // Triple A / Triple B
+      const ta = txt.match(/TRIPLE\s*A[\s:\n\r-]*(\d{3})/);
+      if (ta) out.tripleA = ta[1];
+      const tb = txt.match(/TRIPLE\s*B[\s:\n\r-]*(\d{3})/);
+      if (tb) out.tripleB = tb[1];
+      // Triple + Signo
+      const ts = txt.match(/TRIPLE\s*[\+MÁAS]*\s*SIGNO[\s:\n\r-]*(\d{3})/);
+      if (ts) out.tripleSigno = ts[1];
+      // Signo zodiacal por nombre
+      const signNames = [
+        ['ARI', /ARIES/], ['TAU', /TAURO/], ['GEM', /G[EÉ]MINIS/], ['CAN', /C[AÁ]NCER/],
+        ['LEO', /\bLEO\b/], ['VIR', /VIRGO/], ['LIB', /LIBRA/], ['ESC', /ESCORPIO/],
+        ['SAG', /SAGITARIO/], ['CAP', /CAPRICORNIO/], ['ACU', /ACUARIO/], ['PIS', /PISCIS/]
+      ];
+      for (const [code, rx] of signNames) {
+        if (rx.test(txt)) { out.signo = code; break; }
+      }
+      // El Arrimao (4 cifras) y El Pegadito (5 cifras)
+      const ar = txt.match(/ARRIMAO[\s:\n\r-]*(\d{4})/);
+      if (ar) out.arrimao = ar[1];
+      const pg = txt.match(/PEGADITO[\s:\n\r-]*(\d{5})/);
+      if (pg) out.pegadito = pg[1];
+      // Animalito
+      const an = txt.match(/ANIMALITO[\s:\n\r#-]*(\d{1,2})/);
+      if (an) {
+        out.animalNum = an[1].length === 1 && an[1] !== '0' ? '0' + an[1] : an[1];
+        const foundName = lookupAnimalName(out.animalNum);
+        if (foundName) out.animalName = foundName;
+      } else {
+        for (const [code, name] of ANIMALITOS) {
+          const norm = name.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+          const normTxt = txt.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+          if (norm.length >= 4 && new RegExp(`\\b${norm}\\b`).test(normTxt)) {
+            out.animalNum = code;
+            out.animalName = name.toUpperCase();
+            break;
+          }
+        }
+      }
+      return out;
+    }
+
+    function applyRecognizedResults(r, engineLabel) {
+      const merged = { ...studio.draw };
+      if (r.hour) {
+        const cleanH = String(r.hour).toUpperCase().replace(/\./g, '').replace(/^0/, '').trim();
+        const opts = ['10:00 AM', '1:00 PM', '4:00 PM', '7:00 PM', '11:00 PM'];
+        const matchH = opts.find(o => o === cleanH || o.replace(/^0/, '') === cleanH);
+        if (matchH) merged.hour = matchH;
+      }
+      if (r.date && /^\d{4}-\d{2}-\d{2}$/.test(r.date)) merged.date = r.date;
+      if (r.drawNumber) merged.drawNumber = String(r.drawNumber).replace(/\D/g, '').slice(0, 6);
+      if (r.tripleA) merged.tripleA = String(r.tripleA).replace(/\D/g, '').slice(0, 3);
+      if (r.tripleB) merged.tripleB = String(r.tripleB).replace(/\D/g, '').slice(0, 3);
+      if (r.tripleSigno) merged.tripleSigno = String(r.tripleSigno).replace(/\D/g, '').slice(0, 3);
+      if (r.signo && ZODIAC_LIST[String(r.signo).toUpperCase().slice(0, 3)]) {
+        merged.signo = String(r.signo).toUpperCase().slice(0, 3);
+      }
+      if (r.arrimao) merged.arrimao = String(r.arrimao).replace(/\D/g, '').slice(0, 4);
+      if (r.pegadito) merged.pegadito = String(r.pegadito).replace(/\D/g, '').slice(0, 5);
+      if (r.animalNum !== undefined && String(r.animalNum).trim() !== '') {
+        merged.animalNum = String(r.animalNum).replace(/\D/g, '').slice(0, 2);
+      }
+      if (r.animalName) {
+        merged.animalName = String(r.animalName).toUpperCase().trim();
+      } else if (merged.animalNum) {
+        const looked = lookupAnimalName(merged.animalNum);
+        if (looked) merged.animalName = looked;
+      }
+      if (r.presenterScript && typeof r.presenterScript === 'object') {
+        studio.aiScripts = r.presenterScript;
+      }
+      applyDrawToForm(merged);
+      const summary = [
+        merged.tripleA ? `A:${merged.tripleA}` : '',
+        merged.tripleB ? `B:${merged.tripleB}` : '',
+        merged.tripleSigno ? `T+S:${merged.tripleSigno} ${merged.signo || ''}` : '',
+        merged.animalNum ? `#${merged.animalNum} ${merged.animalName}` : ''
+      ].filter(Boolean).join(' · ');
+      document.getElementById('ai-status-msg').innerHTML =
+        `<span class="text-emerald-300 font-extrabold">✅ Reconocido (${engineLabel}):</span> ${summary || 'Datos cargados'}. Listo para que la Talento lo presente.`;
+      showToast(`🤖 Agente IA leyó el video: ${summary}`);
+    }
+
+    async function analyzeUploadedVideoWithAI() {
+      if (!studio.hasCustomVideo || !bgVideoEl.src) {
+        return showToast('Primero sube el Video del Sorteo (📤 Video Sorteo)');
+      }
+      if (studio.aiBusy) return;
+      studio.aiBusy = true;
+      const statusEl = document.getElementById('ai-status-msg');
+      const btn = document.getElementById('btn-ai-scan');
+      if (btn) btn.textContent = '⏳ Analizando...';
+      if (statusEl) statusEl.innerHTML = `<span class="text-[#F8C54C] font-bold">🤖 Agente IA extrayendo fotogramas del video oficial y leyendo resultados...</span>`;
+
+      try {
+        const frames = await extractFramesFromVideoUrl(bgVideoEl.src);
+        if (!frames.length) throw new Error('No se pudieron extraer fotogramas del video.');
+
+        // 1. Intentar primero Gemini Vision IA en el servidor (si tiene clave)
+        const resp = await fetch('/api/estudio/ai-analyze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ frames, videoDurationSec: studio.videoDurationSec })
+        });
+        const data = await resp.json();
+        if (data && data.ok && data.result) {
+          applyRecognizedResults(data.result, 'Gemini Vision IA');
+          studio.aiBusy = false;
+          if (btn) btn.textContent = '🔍 Leer Resultados del Video';
+          return;
+        }
+
+        // 2. Respaldo automático sin API key: Motor OCR Visión integrado (Tesseract.js)
+        if (statusEl) statusEl.innerHTML = `<span class="text-[#F8C54C] font-bold">🤖 Escaneando tablero de resultados en el video oficial (Visión OCR)...</span>`;
+        if (window.Tesseract) {
+          let combinedText = '';
+          // Analizar el fotograma final (tablero de resultados) + penúltimo
+          for (const frame of frames.slice(0, 2)) {
+            const ocr = await window.Tesseract.recognize(frame, 'spa', { logger: () => {} });
+            combinedText += '\n' + (ocr?.data?.text || '');
+          }
+          const parsed = parseDrawResultsFromOcrText(combinedText);
+          const foundKeys = Object.keys(parsed);
+          if (foundKeys.length > 0) {
+            applyRecognizedResults(parsed, 'Agente IA OCR');
+          } else {
+            statusEl.innerHTML = `<span class="text-amber-300 font-bold">⚠️ OCR no pudo leer texto claro en este video.</span> Puedes configurar tu clave <strong>Gemini Vision IA</strong> abajo para lectura 100% automática o ajustar los números manualmente.`;
+            showToast('Ajusta o configura Gemini Vision IA para lectura 100% precisa');
+          }
+        } else {
+          statusEl.innerHTML = `<span class="text-amber-300 font-bold">⚠️ Configura tu API Key de Gemini abajo para activar la lectura IA automática.</span>`;
+        }
+      } catch (err) {
+        if (statusEl) statusEl.innerHTML = `<span class="text-pink-300 font-bold">Aviso IA:</span> ${err.message}`;
+      } finally {
+        studio.aiBusy = false;
+        if (btn) btn.textContent = '🔍 Leer Resultados del Video';
+      }
     }
 
     function clearIntroMedia() {
@@ -796,6 +1070,13 @@
       const signoName = ZODIAC_LIST[d.signo]?.name || d.signo || 'sin signo';
       const dateStr = fmtDateSlash(d.date);
       const id = SCENES[sceneIdx]?.id;
+      const aiMap = {
+        INTRO: 'intro', TRIPLE_A: 'tripleA', TRIPLE_B: 'tripleB', TRIPLE_SIGNO: 'tripleSigno',
+        ARRIMAO: 'arrimao', PEGADITO: 'pegadito', ANIMALITO: 'animalito', RESUMEN: 'resumen'
+      };
+      if (studio.aiScripts && id && studio.aiScripts[aiMap[id]]) {
+        return studio.aiScripts[aiMap[id]];
+      }
 
       if (id === 'INTRO') {
         if (mode === 'FAST') return `Sorteo El Arrejuntao, ${d.hour}, fecha ${dateStr}.`;
@@ -1288,11 +1569,31 @@
       roundRectPath(c, tvX, tvY, tvW, tvH, 10);
       c.clip();
 
-      // Fondo pantalla TV: rojo vino real / morado si video no está activo
-      if (studio.hasCustomVideo && bgVideoEl.readyState >= 2) {
+      // Si hay Video Oficial subido y "Rodillos encima" está desactivado -> MOSTRAR EL VIDEO OFICIAL 100% LIMPIO SIN NADA ENCIMA
+      const isCleanOfficialVideo = studio.hasCustomVideo && bgVideoEl.readyState >= 2 && sc.id !== 'INTRO' && !studio.showReelsOverVideo;
+      if (isCleanOfficialVideo) {
         c.drawImage(bgVideoEl, tvX, tvY, tvW, tvH);
+        c.restore();
+        return;
+      }
+
+      // Si es escena INTRO y subió video o imagen de Intro -> MOSTRAR EL INTRO 100% LIMPIO SIN BARRAS ENCIMA
+      if (sc.id === 'INTRO' && studio.introVideoLoaded && introVideoEl.readyState >= 2) {
+        c.drawImage(introVideoEl, tvX, tvY, tvW, tvH);
+        c.restore();
+        return;
+      }
+      if (sc.id === 'INTRO' && studio.introImg && studio.introImg.complete && studio.introImg.naturalWidth > 0) {
+        c.drawImage(studio.introImg, tvX, tvY, tvW, tvH);
+        c.restore();
+        return;
+      }
+
+      // Fondo pantalla TV (modo manual sin video oficial o con rodillos encima)
+      if (studio.hasCustomVideo && bgVideoEl.readyState >= 2 && sc.id !== 'INTRO') {
+        c.drawImage(bgVideoEl, tvX, tvY + 47, tvW, tvH - 47);
         c.fillStyle = 'rgba(26, 6, 40, 0.45)';
-        c.fillRect(tvX, tvY, tvW, tvH);
+        c.fillRect(tvX, tvY + 47, tvW, tvH - 47);
       } else {
         const scrGrad = c.createRadialGradient(tvX + tvW / 2, tvY + tvH * 0.45, 40, tvX + tvW / 2, tvY + tvH / 2, tvW * 0.72);
         scrGrad.addColorStop(0, '#9B1C1C');
@@ -1302,7 +1603,7 @@
         c.fillRect(tvX, tvY, tvW, tvH);
       }
 
-      // Barra superior blanca/crema dentro de la pantalla TV
+      // Barra superior blanca/crema dentro de la pantalla TV (solo cuando NO hay video limpio)
       c.fillStyle = '#FBF7F0';
       c.fillRect(tvX, tvY, tvW, 44);
       c.fillStyle = '#D9AF4A';
@@ -1633,6 +1934,7 @@
     syncFormToState();
     fetchPublishedDraws();
     loadSavedTalentoFromServer();
+    checkAiStatus();
     requestAnimationFrame(animationLoop);
   </script>
 </body>
